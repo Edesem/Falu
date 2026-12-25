@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import balance from '../sim/balance.json';
 import { canAfford, searchSpots } from '../sim/building';
 import { effectiveBuildingCost, houseGrowthFactor } from '../sim/cultures';
@@ -125,7 +125,10 @@ export function BuildMenu() {
   const { state, version } = game;
   const room = useRoom(state, version);
   const { tool, setTool, buildCategory: category, setBuildCategory: setCategory, notify, openPanel } = useUi();
-  const [house, setHouseState] = useState<HouseOptions>(DEFAULT_HOUSE);
+  const [chosen, setHouseState] = useState<HouseOptions>(DEFAULT_HOUSE);
+  // A Saxon village lays only shingle roofs, so that is what its houses are priced and built with.
+  const saxon = state.identity === 'saxon';
+  const house = useMemo<HouseOptions>(() => (saxon ? { ...chosen, roof: 'shingle' } : chosen), [saxon, chosen]);
   // Keep a house tool that is already picked in step with the choices.
   const setHouse = (next: HouseOptions) => {
     setHouseState(next);
@@ -284,7 +287,7 @@ export function BuildMenu() {
             </div>
             <div className="select-row">
               <span aria-hidden="true">Roof</span>
-              <PixelSelect label="Roof" value={house.roof} options={ROOFS} onPick={(roof) => setHouse({ ...house, roof })} />
+              <PixelSelect label="Roof" value={house.roof} options={saxon ? ROOFS.filter((r) => r.value === 'shingle') : ROOFS} onPick={(roof) => setHouse({ ...house, roof })} />
             </div>
             <label>
               <input type="checkbox" checked={house.porch} onChange={(e) => setHouse({ ...house, porch: e.target.checked })} /> Porch

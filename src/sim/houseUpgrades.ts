@@ -71,6 +71,16 @@ export function otherPrice(state: GameState, id: UpgradeId): Price | null {
   return alt && !holds(state, alt) && Object.keys(alt).every((good) => hasLearned(state, good)) ? alt : null;
 }
 
+/** Whether the house is Saxon: any house of a Saxon village, else by the family in it, or the one that last made it theirs. */
+export function isSaxonHouse(state: GameState, b: Building): boolean {
+  if (b.kind !== 'house') return false;
+  const family = state.families.find((f) => f.id === b.familyId);
+  return state.identity === 'saxon' || (family ? family.culture : b.prideCulture) === 'saxon';
+}
+
+/** The upgrades that change what a roof is made of. */
+export const isRoofUpgrade = (id: UpgradeId): boolean => id === 'shingleRoof' || id === 'thatchRoof';
+
 /** Why this house cannot take the upgrade as it stands (already has it), or null. */
 function haveProblem(house: HouseOptions, id: UpgradeId, value?: string): string | null {
   const has =
@@ -97,6 +107,7 @@ export function upgradeProblem(state: GameState, buildingId: number, id: Upgrade
   const spec = specOf(id);
   if (!spec) return 'No such upgrade';
   if (b.upgrade) return busyWith(b.upgrade);
+  if (isRoofUpgrade(id) && isSaxonHouse(state, b)) return 'A Saxon house always has a red shingle roof';
   if (!state.progression.taken.includes(spec.node)) return `Learn ${nodeById(spec.node).name} first`;
   if (id === 'whitewash' && (!value || !Object.hasOwn(WASH_COLOURS, value))) return 'Choose one of the whitewash colours';
   if ([...inscriptionOf(id, inscription)].length > balance.houseUpgrades.maxInscription) return `The inscription is too long (at most ${balance.houseUpgrades.maxInscription} letters)`;

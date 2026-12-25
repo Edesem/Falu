@@ -143,3 +143,11 @@ describe('upgradeProblem', () => {
     expect(upgradeProblem(s, h.id, 'porch')).toMatch(/Learn Porches/);
   });
 });
+
+describe('the roof of a Saxon house', () => {
+  it.each(['thatchRoof', 'shingleRoof'] as const)('is not for sale: no %s upgrade', (upgrade) => {
+    const { s, h } = setup();
+    s.families.find((f) => f.id === h.familyId)!.culture = 'saxon';
+    expect(up(s, h, upgrade)).toBe('A Saxon house always has a red shingle roof');
+  });
+});
