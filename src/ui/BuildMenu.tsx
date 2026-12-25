@@ -19,11 +19,13 @@ import { useGame } from './useGame';
 const SIZES: PixelOption<HouseOptions['size']>[] = [{ value: 'small', label: 'Small (5)' }, { value: 'large', label: 'Large (8)' }];
 const ROOFS: PixelOption<HouseOptions['roof']>[] = [{ value: 'thatch', label: 'Thatch' }, { value: 'shingle', label: 'Shingle' }];
 
+const CLEAR_COST = fmtCost(balance.nodes.bush.clearCost);
+
 const TOOL_INFO = {
   plot: { label: 'House plot', icon: 'plot', title: 'Mark a plot for a house' },
   path: { label: 'Path', icon: 'path', title: 'Drag to draw a path' },
   plant: { label: 'Plant trees', icon: 'plant', title: '' },
-  remove: { label: 'Remove', icon: 'remove', title: 'Remove a path, an empty plot or an unfinished site' },
+  remove: { label: 'Remove', icon: 'remove', title: `Remove a path, an empty plot, an unfinished site or a berry bush (${CLEAR_COST})` },
 } as const satisfies Record<string, { label: string; icon: IconName; title: string }>;
 
 /** Stands in for a building's picture until it is drawn: the icon of the work done there, or of the thing itself. */
@@ -186,7 +188,7 @@ export function BuildMenu() {
     : tool?.type === 'plot' ? `${press} beside a path to mark a plot. ${stop}`
     : tool?.type === 'plant' ? `${press} open meadow to plant a sapling (${balance.nodes.plant.cost.wood} wood each). It can be cut after ${balance.nodes.plant.cuttableYears * SEASONS.length} seasons. ${stop}`
     : tool?.type === 'building' ? (touch ? 'Tap the map to try a spot, then press Place.' : 'Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.')
-    : tool?.type === 'remove' ? `${press} a path, an empty plot or an unfinished site to remove it. ${stop}`
+    : tool?.type === 'remove' ? `${press} a path, an empty plot, an unfinished site or a berry bush (${CLEAR_COST}) to remove it. ${stop}`
     : '';
 
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);

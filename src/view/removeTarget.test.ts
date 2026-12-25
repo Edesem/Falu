@@ -1,6 +1,7 @@
 import { addBuilding, markPlot } from '../sim/building';
+import type { GameNode } from '../sim/nodes';
 import { createFullVillage } from '../sim/state';
-import { removeTarget } from './removeTarget';
+import { removeSpot, removeTarget } from './removeTarget';
 
 describe('removeTarget', () => {
   const village = () => {
@@ -35,5 +36,26 @@ describe('removeTarget', () => {
 
   it('finds nothing in open country', () => {
     expect(removeTarget(village(), 3, 3)).toBeNull();
+  });
+
+  const bush: GameNode = { id: 9000, kind: 'bush', x: 3, y: 3, amount: 5 };
+
+  it('picks a berry bush, but not a stone or a bush still under the fog', () => {
+    const s = village();
+    s.explored = s.explored.map(() => 1);
+    s.nodes = [bush, { id: 9001, kind: 'stone', x: 6, y: 3, amount: 5 }];
+    expect(removeTarget(s, 3.2, 3)).toEqual({ type: 'clearBush', id: 9000 });
+    expect(removeTarget(s, 3.8, 3)).toBeNull();
+    expect(removeTarget(s, 6, 3)).toBeNull();
+    s.explored = s.explored.map(() => 0);
+    expect(removeTarget(s, 3.2, 3)).toBeNull();
+  });
+
+  it('takes a click on the leaves for the bush, not for the ground seen behind them', () => {
+    const s = village();
+    s.nodes = [bush, { id: 9001, kind: 'stone', x: 6, y: 3, amount: 5 }];
+    expect(removeSpot(s, 9000, [3, 2])).toEqual([3, 3]);
+    expect(removeSpot(s, 9001, [6, 2])).toEqual([6, 2]);
+    expect(removeSpot(s, undefined, [3, 2])).toEqual([3, 2]);
   });
 });

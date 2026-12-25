@@ -50,7 +50,7 @@ import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
 import { compileInBackground, warmUpBuildings } from './warmUp';
 import { warmUpPreviews } from './buildingPreview';
-import { removeAt, removeTarget } from './removeTarget';
+import { removeAt, removeSpot, removeTarget } from './removeTarget';
 import { wind } from './crops';
 import { Birds, carryCarolLantern, Smoke, Weather } from './effects';
 import { animateFestivalDecor } from './greenFire';
@@ -1055,7 +1055,8 @@ export function VillageView() {
       // Whatever the left button was doing (a tool, a path stroke, a box, a sheep) ends here.
       if (leftLetGoInChord(e)) onUp(e);
       const tool = uiRef.current.tool;
-      const at = pointUnder(e);
+      const ground = pointUnder(e);
+      const at = ground && tool?.type === 'remove' ? removeSpot(store.state, pickAt(e)?.nodeId, ground) : ground;
       if (tool?.type === 'path') brush.move(at, e.shiftKey);
       // A selected villager: show a pointing cursor over anything they can be sent to.
       const hasVillagers = selectedVillagerIds(uiRef.current.selection).length > 0;
@@ -1277,7 +1278,8 @@ export function VillageView() {
         const at = onMap && appliesOnRelease(toolPressedAt, { x: e.clientX, y: e.clientY }, e.button) ? pointUnder(e) : null;
         toolPressedAt = null;
         const { tool } = uiRef.current;
-        if (at && tool?.type === 'building' && stagesOnTap(tool, e.pointerType)) uiRef.current.setTool({ ...tool, at: { x: at[0], y: at[1] } });
+        if (at && tool?.type === 'remove') applyTool(...removeSpot(store.state, pickAt(e)?.nodeId, at));
+        else if (at && tool?.type === 'building' && stagesOnTap(tool, e.pointerType)) uiRef.current.setTool({ ...tool, at: { x: at[0], y: at[1] } });
         else if (at) applyTool(at[0], at[1]);
       }
       const down = pressedAt;

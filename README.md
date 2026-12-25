@@ -20,7 +20,7 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
 - **Build**: paint curved paths with a brush and Confirm them (size it with `[` and `]`, switch to Erase to trim; hold Shift for a straight line, Esc to cancel), mark long house plots beside them (5 wood each; a villager has to build a plot first, about 10 seconds for one, faster with more), then place houses
   on plots and storehouses on open land. Nothing snaps to a grid: R/E turn a building clockwise and Q
   anticlockwise (Alt+wheel too), and the Remove tool takes back a path, an empty plot or an
-  unfinished site. A finished building can be turned where it stands, for free, with Turn left and Turn
+  unfinished site, and clears a berry bush out of the way (5 wood). A finished building can be turned where it stands, for free, with Turn left and Turn
   right on its card (15 degrees a press); houses keep facing their street. Move on the card sets a building
   down somewhere else (a house on another empty plot): it costs a tenth of its price, and the builders
   take the old one down before they raise it again. Until then it does nothing, though a storehouse
