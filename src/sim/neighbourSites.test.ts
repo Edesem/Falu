@@ -275,3 +275,26 @@ describe('turning a building that already stands in a village', () => {
     expect(applyCommand(s, { type: 'rotateBuilding', buildingId: b.id, steps: 1 })).toMatch(/tree/i);
   });
 });
+
+describe('the ground a found village stands on', () => {
+  const on = (s: GameState, i: number) =>
+    s.nodes.filter((n) => n.kind !== 'sheep' && Math.hypot(n.x - s.neighbours[i].x, n.y - s.neighbours[i].y) <= N.radius);
+  const planted = () => {
+    const s = createInitialState(3);
+    const { x, y } = s.neighbours[0];
+    s.nodes.push({ id: s.nextId++, kind: 'tree', x: x + 1, y, amount: 10 });
+    return s;
+  };
+
+  it('is cleared of trees when it is found', () => {
+    const s = planted();
+    find(s, 0);
+    expect(on(s, 0)).toEqual([]);
+  });
+
+  it('is cleared in a save that already knew the village', () => {
+    const s = planted();
+    s.neighbours[0].foundOn = 1;
+    expect(on(deserialize(serialize(s)), 0)).toEqual([]);
+  });
+});

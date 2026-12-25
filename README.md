@@ -69,7 +69,8 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   their own job. Seven pieces by Christmas Eve earn 10 Renown and 5 days of joy.
 - **Market day** (twice a season): every map has 3 to 6 neighbouring villages
   hidden under the fog. Send someone out to find them; a trader tells you which
-  way to look, and the market opens once you know one. Each is usually rich in what it is known
+  way to look, and the market opens once you know one. A found village shows
+  its church and houses on the map. Each is usually rich in what it is known
   for, and bigger villages trade more. Culture mix and identity change prices.
   Trade and help win each neighbour's friendship, which closes the culture
   price gap, gets you a little more for what you sell, and slowly fades.

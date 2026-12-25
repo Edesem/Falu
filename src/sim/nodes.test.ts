@@ -149,7 +149,9 @@ describe('saves', () => {
     // Saves that old never held a sign: loading adds it, after the nodes are laid out.
     old.buildings = old.buildings.filter((b: { kind: string }) => b.kind !== 'villageSign');
     const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 2, state: old }));
-    expect(loaded.nodes).toEqual(fresh.nodes);
+    // Loading puts the neighbouring villages on the map, clearing what stood there.
+    const stays = fresh.nodes.filter((n) => loaded.neighbours.every((v) => Math.hypot(n.x - v.x, n.y - v.y) > balance.neighbours.radius));
+    expect(loaded.nodes).toEqual(stays);
     expect(loaded.resources.stone).toBe(0);
   });
 });

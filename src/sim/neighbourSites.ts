@@ -72,6 +72,12 @@ export function placeNeighbours(s: GameState): void {
   }
 }
 
+/** Clears the trees, bushes and stones off the ground the found villages stand on, so none pokes through a house. */
+export function clearVillageGround(s: GameState): void {
+  const found = s.neighbours.filter((n) => n.foundOn !== undefined);
+  s.nodes = s.nodes.filter((node) => node.kind === 'sheep' || found.every((n) => Math.hypot(node.x - n.x, node.y - n.y) > N.radius));
+}
+
 /** Finds any neighbour any of whose ground has been seen, and tells of it. Returns whether there was one. */
 export function noticeNeighbours(s: GameState): boolean {
   let found = false;
@@ -83,6 +89,7 @@ export function noticeNeighbours(s: GameState): boolean {
     s.news.push(text);
     addLog(s, 'place', text, { chronicle: true });
   }
+  if (found) clearVillageGround(s);
   return found;
 }
 
