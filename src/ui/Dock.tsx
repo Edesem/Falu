@@ -70,6 +70,8 @@ export function Dock() {
       // A held key repeats; and while a dialog is up, the panels behind it stay as they are.
       if (!isGameKey(e) || e.repeat || document.querySelector('.modal-backdrop')) return;
       if (e.key === 'Escape') {
+        // Something on the map took it first: a drawing being dropped keeps its tool.
+        if (e.defaultPrevented) return;
         if (open) audio?.tap('close');
         return setOpen(null);
       }

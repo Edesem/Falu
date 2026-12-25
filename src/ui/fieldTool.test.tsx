@@ -9,6 +9,7 @@ import { bareWorld } from '../sim/testing/testPose';
 import { touchesFor } from '../view/cameraPan';
 import { fieldTool } from '../view/fieldDraft';
 import { BuildMenu } from './BuildMenu';
+import { Dock } from './Dock';
 import { FieldBar } from './FieldBar';
 import { Inspector } from './Inspector';
 import { UiProvider, useUi, type Tool } from './uiState';
@@ -115,6 +116,22 @@ describe('the card of a field', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove field' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove for good' }));
     expect(store.state.buildings).toHaveLength(0);
+  });
+});
+
+describe('Esc while drawing with the Build menu open', () => {
+  it('leaves the menu and the tool alone when the drawing has taken the key', () => {
+    show(village(), <Dock />);
+    fireEvent.keyDown(window, { key: '1' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Jobs' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Field/ }));
+    const take = (e: KeyboardEvent) => e.preventDefault();
+    window.addEventListener('keydown', take, { capture: true });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    window.removeEventListener('keydown', take, { capture: true });
+    expect(tool).toEqual(fieldTool());
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(tool).toBeNull();
   });
 });
 
