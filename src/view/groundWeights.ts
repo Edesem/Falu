@@ -17,7 +17,6 @@ import type { GameState } from '../sim/state';
 import { distanceToPolygon, type Obb } from '../sim/geom';
 import { foundLayouts } from '../sim/neighbourLayout';
 import { laidSamples } from '../sim/paths';
-import { wearCells, wearGrid } from '../sim/wear';
 import balance from '../sim/balance.json';
 import { dirtyRect, type Feature } from './dirtyRect';
 import { densityAt, forestDensity, wildTrees, type DensityGrid } from './forestDensity';
@@ -100,17 +99,10 @@ export function forestWeight(density: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** The dirt weight of worn ground: nothing under `visibleFrom`, rising smoothly to `dirtMax` at `fullAt`. */
-export function wearDirt(wear: number): number {
-  const t = clamp01((wear - balance.wear.visibleFrom) / (balance.wear.fullAt - balance.wear.visibleFrom));
-  return t * t * (3 - 2 * t) * balance.wear.dirtMax;
-}
-
 const pathDistScratch = createScratch();
 const pathAlongScratch = createScratch();
 const gardenScratch = createScratch();
 const rowScratch = createScratch();
-const wearScratch = createScratch();
 const densityMemo = createKeyedMemo<DensityGrid>();
 
 /** Distance from a point to an oriented box (negative inside, by how far in from the nearest side). */
@@ -239,28 +231,6 @@ export function updateGroundWeights(
         }
       }
   }
-  // Foot-path wear: each worn cell spreads over the texels within one cell of its centre (a tent, so neighbours blend
-  // smoothly), only for the cells that touch the rect.
-  const worn = wearScratch.get(W * H);
-  fillRect(worn, W, box, 0);
-  const { cell: wc } = wearGrid(s.map);
-  const reachTx = Math.ceil(wc * WEIGHT_PX);
-  for (const c of wearCells(s)) {
-    const tcx = c.x * WEIGHT_PX;
-    const tcy = c.y * WEIGHT_PX;
-    const tx0 = Math.max(x0, Math.floor(tcx) - reachTx);
-    const tx1 = Math.min(x1, Math.ceil(tcx) + reachTx);
-    const ty0 = Math.max(y0, Math.floor(tcy) - reachTx);
-    const ty1 = Math.min(y1, Math.ceil(tcy) + reachTx);
-    for (let ty = ty0; ty < ty1; ty++) {
-      const ky = 1 - Math.abs(ty + 0.5 - tcy) / (wc * WEIGHT_PX);
-      if (ky <= 0) continue;
-      for (let tx = tx0; tx < tx1; tx++) {
-        const kx = 1 - Math.abs(tx + 0.5 - tcx) / (wc * WEIGHT_PX);
-        if (kx > 0) worn[ty * W + tx] += c.level * kx * ky;
-      }
-    }
-  }
   const pathHalf = balance.paths.width / 2;
   const pathSoft = balance.paths.softEdge;
 
@@ -270,9 +240,7 @@ export function updateGroundWeights(
       const x = (tx + 0.5) / WEIGHT_PX;
       const i = ty * W + tx;
       const pd = pathDist[i];
-      const made = pd < pathHalf + pathSoft ? coverage(pd, pathHalf, pathSoft) : 0;
-      // Worn ground is a weaker, softer path: it shows once the wear passes `visibleFrom` and never gets past `dirtMax`.
-      const path = Math.max(made, wearDirt(worn[i]));
+      const path = pd < pathHalf + pathSoft ? coverage(pd, pathHalf, pathSoft) : 0;
       const lakeW = Math.max(regionWeight(lakeNear, x, y), banks ? banks[i] : 0);
       const pitW = lakeW > 0.999 ? 0 : regionWeight(pitNear, x, y);
       const gardenW = garden[i];

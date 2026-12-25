@@ -382,7 +382,7 @@ function arrivalToday(s: GameState, lead: Lead, home: Spot): number {
 
 /**
  * The fraction of today until which a stroller is still on the way back from where an order or a finished build left them
- * (`lead`), or undefined when they are not. That walk wears the ground and opens the fog; the strolling after it does not.
+ * (`lead`), or undefined when they are not. That walk opens the fog; the strolling after it does not.
  * One that is still under way when the working day ends runs on into the evening, to the end of the day.
  */
 export function walkingBackUntil(s: GameState, v: Villager): number | undefined {
