@@ -375,3 +375,53 @@ describe('TopBar: the menu on a short screen', () => {
     expect(document.querySelector<HTMLElement>('.menu-popup')!.style.maxHeight).toBe('223px');
   });
 });
+
+describe('TopBar: resources and products apart', () => {
+  const withBread = () => {
+    const store = new GameStore();
+    unlockAll(store.state);
+    store.state.products.bread = 12;
+    return store;
+  };
+
+  it('keeps the main resources and the products in two named rows', () => {
+    renderWith(<TopBar />, withBread());
+    const resources = within(screen.getByRole('group', { name: 'Resources' }));
+    const products = within(screen.getByRole('group', { name: 'Products' }));
+    expect(resources.getByTestId('res-food')).toBeTruthy();
+    expect(resources.queryByTestId('res-bread')).toBeNull();
+    expect(products.getByTestId('res-bread').textContent).toContain('Bread');
+    expect(products.queryByTestId('res-food')).toBeNull();
+  });
+
+  it('has no products row until there is a product', () => {
+    renderWith(<TopBar />);
+    expect(screen.queryByRole('group', { name: 'Products' })).toBeNull();
+  });
+
+  it('puts a picture beside every stock', () => {
+    const store = withBread();
+    store.state.resources.coins = 5;
+    renderWith(<TopBar />, store);
+    expect(screen.getByTestId('res-food').querySelector('.good-icon[data-good="food"] svg')).toBeTruthy();
+    expect(screen.getByTestId('res-bread').querySelector('.good-icon[data-good="bread"] svg')).toBeTruthy();
+    expect(screen.getByTestId('res-coins').querySelector('svg.coin')).toBeTruthy();
+  });
+
+  it('keeps the daily loss apart from the days left, so a narrow screen can drop it', () => {
+    const store = new GameStore();
+    store.state.resources.food = 5;
+    renderWith(<TopBar />, store);
+    const food = screen.getByTestId('res-food');
+    expect(food.querySelector('.rate')!.textContent).toMatch(/\/day/);
+    expect(food.querySelector('.rate')!.textContent).not.toMatch(/left/);
+    expect(food.getAttribute('title')).toMatch(/\/day/);
+  });
+
+  it('keeps idle villagers and the menu on the first row, above the stocks', () => {
+    renderWith(<TopBar />);
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    const food = screen.getByTestId('res-food');
+    expect(menu.compareDocumentPosition(food) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

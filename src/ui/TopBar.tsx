@@ -10,7 +10,8 @@ import { dailyDelta } from '../sim/tick';
 import { graphics } from '../view/graphics';
 import { goodName, visibleProducts } from '../sim/workshops';
 import balance from '../sim/balance.json';
-import { Icon, type IconName } from './icons';
+import { Coin, Icon, type IconName } from './icons';
+import { GoodIcon } from './goodIcons';
 import { useAudio } from './audio';
 import { AudioDialog } from './AudioDialog';
 import { PictureChoices } from './PictureChoices';
@@ -85,21 +86,50 @@ const ALWAYS_SHOWN: readonly string[] = ['food', 'wood'];
 /** A stock that would last longer than a season is not worth a warning. */
 const WARN_WITHIN_DAYS = balance.daysPerSeason;
 
-/** One stock in the top bar. Its rate shows only when it would run out within a season, with how long it will last; the full rate is in the tooltip. */
+/**
+ * One stock in the top bar: its picture, name and amount. Its rate shows only when it would run out within a season, with
+ * how long it will last; the full rate is in the tooltip, and a narrow window drops it from the bar (`.rate`).
+ */
 function Stock({ id, name, stock, delta }: { id: string; name: string; stock: number; delta: number }) {
   const losing = Math.round(delta * 10) < 0 && stock / -delta <= WARN_WITHIN_DAYS;
   const runway = losing ? runwayText(stock, delta) : null;
   return (
     <span className={`resource${losing ? ' losing' : ''}`} data-testid={`res-${id}`} title={`${name}: ${fmtDelta(delta)}`}>
-      {name} <b>{fmt(stock)}</b>
-      {losing && (
-        <small className="neg">
-          {' '}
-          {fmtDelta(delta)}
-          {runway && ` · ${runway}`}
-        </small>
+      {id === 'coins' ? (
+        <span className="coin-plate">
+          <Coin />
+        </span>
+      ) : (
+        <GoodIcon good={id} label={name} />
       )}
+      <span className="stock-name">{name}</span>{' '}
+      <span className="stock-amount">
+        <b>{fmt(stock)}</b>
+        {losing && (
+          <small className="neg">
+            {' '}
+            <span className="rate">
+              {fmtDelta(delta)}
+              {runway && ' · '}
+            </span>
+            {runway}
+          </small>
+        )}
+      </span>
     </span>
+  );
+}
+
+/** One named row of stocks. An empty one is left out. */
+function Lane({ name, stocks }: { name: string; stocks: React.ReactNode[] }) {
+  if (stocks.length === 0) return null;
+  return (
+    <div className="lane" role="group" aria-label={name}>
+      <span className="lane-name" aria-hidden="true">
+        {name}
+      </span>
+      <span className="lane-stocks">{stocks}</span>
+    </div>
   );
 }
 
@@ -205,82 +235,90 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
           );
         })}
       </span>
-      <span className="resources">
-        {RESOURCES.filter((r) => {
-          const show = ALWAYS_SHOWN.includes(r) || seen.current.has(r) || state.resources[r] > 0 || Math.round(delta[r] * 10) !== 0;
-          if (show) seen.current.add(r);
-          return show;
-        }).map((r) => (
-          <Stock key={r} id={r} name={RESOURCE_LABELS[r]} stock={state.resources[r]} delta={delta[r]} />
-        ))}
-        {visibleProducts(state)
-          .filter((id) => (state.products[id] ?? 0) > 0 || Math.round((delta[id] ?? 0) * 10) !== 0)
-          .map((id) => (
-            <Stock key={id} id={id} name={goodName(id)} stock={Math.floor((state.products[id] ?? 0) + 1e-9) /* never more than a choice can spend */} delta={delta[id] ?? 0} />
-          ))}
-      </span>
-      {idle.length > 0 && (
-        <button
-          className="idle-count"
-          aria-label={`${idle.length} idle villagers: select next`}
-          title="Go to the next idle villager"
-          onClick={selectNextIdle}
-        >
-          <Icon name="idle" size={16} /> {idle.length} idle
-        </button>
-      )}
-      <span className="menu" ref={menu}>
-        <button ref={menuButton} aria-label="Menu" title="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
-          <Icon name="menu" size={18} />
-        </button>
-        {menuOpen && (
-          <div className="menu-popup" ref={popup}>
-            {sound && (
-              <>
-                <h3>Sound</h3>
-                <button
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    // Focus returns here when the window closes; the button being clicked is about to go.
-                    menuButton.current?.focus();
-                    setMenuOpen(false);
-                    setAudioOpen(true);
-                  }}
-                >
-                  Audio settings…
-                </button>
-              </>
-            )}
-            <h3>Picture</h3>
-            <button aria-label="Lighting effects" aria-pressed={fx.effects} title="Bloom, sun haze and colour grading. Turn off on slower machines." onClick={() => graphics.set({ ...fx, effects: !fx.effects })}>
-              Lighting effects
-            </button>
-            <button aria-label="Pixel look" aria-pressed={fx.pixelLook} title="Draws the village like the menus: big square pixels, the map's colours and dark outlines. Colours and outlines need lighting effects on." onClick={() => graphics.set({ ...fx, pixelLook: !fx.pixelLook })}>
-              Pixel look
-            </button>
-            <PictureChoices compact />
-            <h3>Game</h3>
-            <label className="cozy" title="Shortages only slow things down; nobody leaves">
-              <input
-                type="checkbox"
-                aria-label="Cozy"
-                checked={state.settings.cozy}
-                onChange={(e) => game.dispatch({ type: 'setCozy', cozy: e.target.checked })}
-              />{' '}
-              Cozy mode
-            </label>
-            <CompetitionChoice compact value={state.settings.competition} onChange={(competition) => game.dispatch({ type: 'setCompetition', competition })} />
-            {onNewGame && (
-              <>
-                <hr />
-                <button title="Keeps a checkpoint that only Save replaces" onClick={() => { game.save(undefined, 'manual'); setMenuOpen(false); }}>Save</button>
-                <button title="Goes back to your last Save" disabled={!game.hasSave(undefined, 'manual')} onClick={() => { game.load(undefined, 'manual'); setMenuOpen(false); }}>Load</button>
-                <button onClick={() => { setMenuOpen(false); onNewGame(); }}>Main menu</button>
-              </>
-            )}
-          </div>
+      <span className="bar-end">
+        {idle.length > 0 && (
+          <button
+            className="idle-count"
+            aria-label={`${idle.length} idle villagers: select next`}
+            title="Go to the next idle villager"
+            onClick={selectNextIdle}
+          >
+            <Icon name="idle" size={16} /> {idle.length} idle
+          </button>
         )}
+        <span className="menu" ref={menu}>
+          <button ref={menuButton} aria-label="Menu" title="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+            <Icon name="menu" size={18} />
+          </button>
+          {menuOpen && (
+            <div className="menu-popup" ref={popup}>
+              {sound && (
+                <>
+                  <h3>Sound</h3>
+                  <button
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      // Focus returns here when the window closes; the button being clicked is about to go.
+                      menuButton.current?.focus();
+                      setMenuOpen(false);
+                      setAudioOpen(true);
+                    }}
+                  >
+                    Audio settings…
+                  </button>
+                </>
+              )}
+              <h3>Picture</h3>
+              <button aria-label="Lighting effects" aria-pressed={fx.effects} title="Bloom, sun haze and colour grading. Turn off on slower machines." onClick={() => graphics.set({ ...fx, effects: !fx.effects })}>
+                Lighting effects
+              </button>
+              <button aria-label="Pixel look" aria-pressed={fx.pixelLook} title="Draws the village like the menus: big square pixels, the map's colours and dark outlines. Colours and outlines need lighting effects on." onClick={() => graphics.set({ ...fx, pixelLook: !fx.pixelLook })}>
+                Pixel look
+              </button>
+              <PictureChoices compact />
+              <h3>Game</h3>
+              <label className="cozy" title="Shortages only slow things down; nobody leaves">
+                <input
+                  type="checkbox"
+                  aria-label="Cozy"
+                  checked={state.settings.cozy}
+                  onChange={(e) => game.dispatch({ type: 'setCozy', cozy: e.target.checked })}
+                />{' '}
+                Cozy mode
+              </label>
+              <CompetitionChoice compact value={state.settings.competition} onChange={(competition) => game.dispatch({ type: 'setCompetition', competition })} />
+              {onNewGame && (
+                <>
+                  <hr />
+                  <button title="Keeps a checkpoint that only Save replaces" onClick={() => { game.save(undefined, 'manual'); setMenuOpen(false); }}>Save</button>
+                  <button title="Goes back to your last Save" disabled={!game.hasSave(undefined, 'manual')} onClick={() => { game.load(undefined, 'manual'); setMenuOpen(false); }}>Load</button>
+                  <button onClick={() => { setMenuOpen(false); onNewGame(); }}>Main menu</button>
+                </>
+              )}
+            </div>
+          )}
+        </span>
       </span>
+      <div className="stocks">
+        <Lane
+          name="Resources"
+          stocks={RESOURCES.filter((r) => {
+            const show = ALWAYS_SHOWN.includes(r) || seen.current.has(r) || state.resources[r] > 0 || Math.round(delta[r] * 10) !== 0;
+            if (show) seen.current.add(r);
+            return show;
+          }).map((r) => (
+            <Stock key={r} id={r} name={RESOURCE_LABELS[r]} stock={state.resources[r]} delta={delta[r]} />
+          ))}
+        />
+        <Lane
+          name="Products"
+          stocks={visibleProducts(state)
+            .filter((id) => (state.products[id] ?? 0) > 0 || Math.round((delta[id] ?? 0) * 10) !== 0)
+            .map((id) => (
+              <Stock key={id} id={id} name={goodName(id)} stock={Math.floor((state.products[id] ?? 0) + 1e-9) /* never more than a choice can spend */} delta={delta[id] ?? 0} />
+            ))}
+        />
+      </div>
       {audioOpen && <AudioDialog onClose={() => setAudioOpen(false)} />}
     </header>
   );
