@@ -173,15 +173,21 @@ describe('MarketDay readability', () => {
     for (const row of rows) expect(row.querySelector('.good-icon .icon')).not.toBeNull();
   });
 
-  it('shows food, wood, cloth and wine as coloured pictures, and the other goods as icons', () => {
+  it('draws every good as an icon of its own, in one colour and at one size', () => {
     const { store, dialog } = openedMarket();
     // Bread, cheese and wine are only traded once they are learned.
     store.state.progression.taken.push(...Object.values(balance.products).flatMap((p) => ('learnedWith' in p ? [p.learnedWith] : [])));
     show(new RegExp(`^${store.state.neighbours[1].name}`));
-    const table = within(dialog).getByRole('table');
-    const width = (good: string) => table.querySelector(`.good-icon[data-good="${good}"] svg`)?.getAttribute('width');
-    for (const good of ['food', 'wood', 'cloth', 'wine']) expect(width(good), good).toBe('24');
-    for (const good of ['stone', 'bread', 'cheese']) expect(width(good), good).toBe('18');
+    const plates = [...within(dialog).getByRole('table').querySelectorAll<HTMLElement>('.good-icon')];
+    const goods = plates.map((plate) => plate.dataset.good);
+    expect(goods).toEqual(expect.arrayContaining(['food', 'wood', 'cloth', 'wine', 'stone', 'cheese', 'palinka']));
+    for (const plate of plates) {
+      const svg = plate.querySelector('svg')!;
+      expect(svg.getAttribute('width'), plate.dataset.good).toBe('18');
+      expect(svg.getAttribute('fill'), plate.dataset.good).toBe('currentColor');
+      expect(svg.querySelectorAll('[fill]'), plate.dataset.good).toHaveLength(0);
+    }
+    expect(new Set(plates.map((plate) => plate.querySelector('path')!.getAttribute('d'))).size).toBe(plates.length);
   });
 
   it('shows the purse with a coin and how much of each good you have', () => {
