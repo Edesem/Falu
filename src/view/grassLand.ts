@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shapeDistance } from '../sim/fieldShape';
 import { beyondLawn } from './greenGround';
 import balance from '../sim/balance.json';
 import { aabbOfObb, obbPointDistance, type Aabb } from '../sim/geom';
@@ -127,7 +128,8 @@ export class GrassLand {
         for (let i = Math.max(i0, Math.floor((a.minX - reach + G.margin) * CLEAR_PER_UNIT)); i <= Math.min(i1, Math.ceil((a.maxX + reach + G.margin) * CLEAR_PER_UNIT)); i++)
           if (distance((i + 0.5) / CLEAR_PER_UNIT - G.margin, (j + 0.5) / CLEAR_PER_UNIT - G.margin) < reach) this.clearData[j * this.clearW + i] = 0;
     };
-    for (const b of [...s.buildings, ...foundLayouts(s).flatMap(({ layout }) => layout.pieces.filter((p) => p.kind !== 'linden'))]) cut(aabbOfObb(b), WALL_GAP, b.kind === 'green' ? (x, z) => beyondLawn(b, x, z) : (x, z) => obbPointDistance(b, [x, z]));
+    for (const b of [...s.buildings, ...foundLayouts(s).flatMap(({ layout }) => layout.pieces.filter((p) => p.kind !== 'linden'))])
+      cut(aabbOfObb(b), WALL_GAP, b.kind === 'green' ? (x, z) => beyondLawn(b, x, z) : 'shape' in b && b.shape ? (x, z) => Math.max(0, shapeDistance([x, z], b.shape!)) : (x, z) => obbPointDistance(b, [x, z]));
     // Only the trunk's foot: the wood's own floor is in the ground's map.
     const trunk = balance.nodes.treeClearance / 2;
     for (const n of s.nodes) if (n.kind === 'tree') cut({ minX: n.x, minY: n.y, maxX: n.x, maxY: n.y }, trunk, (x, z) => Math.hypot(x - n.x, z - n.y));

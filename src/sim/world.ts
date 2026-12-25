@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { distanceToPolygon, obbOverlap, pointInObb, pointInPolygon, type Obb } from './geom';
 import { inStream, streamDistance } from './streams';
+import { buildingHitsBox, inShape } from './fieldShape';
 import type { Building, GameMap, Plot, Region, Stream } from './map';
 import type { GameNode } from './nodes';
 import { anyTreeWithin, treesWithin } from './nodeIndex';
@@ -152,7 +153,7 @@ export function treesNear(world: Pick<World, 'nodes'>, x: number, y: number, r: 
 export function obstaclesOverlapping(world: Pick<World, 'plots' | 'buildings'>, box: Obb): ({ kind: 'plot'; plot: Plot } | { kind: 'building'; building: Building })[] {
   return [
     ...world.plots.filter((p) => obbOverlap(box, p)).map((plot) => ({ kind: 'plot' as const, plot })),
-    ...world.buildings.filter((b) => obbOverlap(box, b)).map((building) => ({ kind: 'building' as const, building })),
+    ...world.buildings.filter((b) => buildingHitsBox(b, box)).map((building) => ({ kind: 'building' as const, building })),
   ];
 }
 
@@ -164,7 +165,7 @@ export function isOpenGround(world: World, x: number, y: number, treeCounts?: (n
   const { map } = world;
   if (x < 0 || y < 0 || x > map.width || y > map.height) return false;
   if (inWater(map, x, y) || inRegion(map, 'clay', x, y)) return false;
-  if (world.plots.some((p) => pointInObb([x, y], p)) || world.buildings.some((b) => pointInObb([x, y], b))) return false;
+  if (world.plots.some((p) => pointInObb([x, y], p)) || world.buildings.some((b) => (b.shape ? inShape([x, y], b.shape) : pointInObb([x, y], b)))) return false;
   if (map.paths.some((p) => distanceToPath(p, x, y, p.width / 2) <= p.width / 2)) return false;
   return !anyTreeWithin(world.nodes, x, y, TREE_CLEARANCE, treeCounts);
 }

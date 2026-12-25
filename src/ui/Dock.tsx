@@ -6,6 +6,7 @@ import { FestivalPanel } from './FestivalPanel';
 import { JobBoard } from './JobBoard';
 import { Icon, type IconName } from './icons';
 import { KnowHow } from './KnowHow';
+import { FieldBar } from './FieldBar';
 import { MoveBar } from './MoveBar';
 import { RegionPanel } from './RegionPanel';
 import { useAudio } from './audio';
@@ -69,6 +70,8 @@ export function Dock() {
       // A held key repeats; and while a dialog is up, the panels behind it stay as they are.
       if (!isGameKey(e) || e.repeat || document.querySelector('.modal-backdrop')) return;
       if (e.key === 'Escape') {
+        // Something on the map took it first: a drawing being dropped keeps its tool.
+        if (e.defaultPrevented) return;
         if (open) audio?.tap('close');
         return setOpen(null);
       }
@@ -86,6 +89,7 @@ export function Dock() {
   return (
     <div className="dock-area">
       <MoveBar />
+      <FieldBar />
       {current && (
         <div className={`dock-panel ${current.id}-panel`} key={`${current.id} ${about?.n ?? ''}`}>
           <button className="small close" aria-label="Close panel" onClick={() => setOpen(null)}>

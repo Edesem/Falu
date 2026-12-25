@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { generateTerrain, type TerrainStyle } from './terrain';
 import type { GameNode } from './nodes';
+import type { Pt } from './geom';
 import type { Rect } from './villagePlan';
 import type { HungarianStyle } from './regionalStyles';
 import type { Culture, Resources, WorkJob } from './state';
@@ -156,9 +157,26 @@ export const SHUTTER_COLOURS = ['#3b6ea5', '#2f7d4f', '#a83a32', '#6b4f2a'];
 
 export const DEFAULT_HOUSE: HouseOptions = { size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5' };
 
-/** Changes when any building is turned where it stands, which adds no building and no id, for caches to key on. */
-export function turnKey(buildings: readonly Pick<Building, 'id' | 'rot'>[]): number {
-  return buildings.reduce((h, b) => Math.imul(h ^ Math.imul(b.id, 0x9e3779b1) ^ Math.round(b.rot * 1e6), 0x01000193), 0x811c9dc5);
+const shapeHashes = new WeakMap<Pt[][], number>();
+
+/** A field's outline as one number. Shapes are replaced, never edited, so each is read once. */
+export function shapeHash(shape: Pt[][] | undefined): number {
+  if (!shape) return 0;
+  let h = shapeHashes.get(shape);
+  if (h === undefined) {
+    h = 0x811c9dc5;
+    for (const ring of shape) {
+      h = Math.imul(h ^ ring.length, 0x01000193);
+      for (const [x, y] of ring) h = Math.imul(Math.imul(h ^ Math.round(x * 1000), 0x01000193) ^ Math.round(y * 1000), 0x01000193);
+    }
+    shapeHashes.set(shape, h);
+  }
+  return h;
+}
+
+/** Changes when any building is turned where it stands or a field is redrawn, which may add no building and no id, for caches to key on. */
+export function turnKey(buildings: readonly Pick<Building, 'id' | 'rot' | 'shape'>[]): number {
+  return buildings.reduce((h, b) => Math.imul(h ^ Math.imul(b.id, 0x9e3779b1) ^ Math.round(b.rot * 1e6) ^ shapeHash(b.shape), 0x01000193), 0x811c9dc5);
 }
 
 export interface Building {
@@ -171,6 +189,8 @@ export interface Building {
   rot: number;
   w: number;
   h: number;
+  /** A field's outline in world units: the outer ring first, then any holes. Absent: the plain box (older saves, `placeBuilding`). Replaced, never edited in place. */
+  shape?: Pt[][];
   /** What the player paid for the site, refunded if it is cancelled. */
   paid?: Partial<Resources>;
   /** Stumps and picked-clean bushes cleared for this site, put back if it is cancelled. Absent in older saves (none). */

@@ -14,6 +14,11 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   nearer, so a storehouse by the forest saves them the walk. A woodcutter's hut takes wood, a quarry
   stone and a gatherers' hut food, so a load goes there too when it is the shorter walk. The barn grows with the village, into a
   village barn, a village hall and at last a town hall, and holds more each time.
+- **Fields**: pick Field in the Build menu and click the corners (click the first one again,
+  double-click or press Enter to finish), or drag out a rectangle. Draw beside or over a field to
+  extend it: it grows into one field. Use Cut away (in the bar or on the field's card) to take part
+  of it back, or Remove field for all of it. There is room for one farmer for every 112.5 m². Backspace
+  takes back a corner, Esc drops the drawing. A field is redrawn, not moved or turned.
 - **Forests**: a tree that is cut down is gone, stump and all, and no wood grows back on its own.
   Use **Plant trees** to bring a wood back; a sapling can be cut after two seasons. Clearing a
   forest for good is one way to shape your land.
@@ -25,7 +30,7 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   down somewhere else (a house on another empty plot): it costs a tenth of its price, and the builders
   take the old one down before they raise it again. Until then it does nothing, though a storehouse
   keeps holding its goods. The move can be called off, with the materials back, while the old one
-  still stands. The village sign moves at once, for free; the barn never moves. Fields go on open land, reed beds by the pond (or a river or creek), clay
+  still stands. The village sign moves at once, for free; the barn never moves. Reed beds go by the pond (or a river or creek), clay
   pits on clay, the hut by the forest, the green beside the street. Villagers walk faster on a paved path and keep to the paths when it is not much further. A new path is
   only marked out until a builder paves it, a metre a second, at no cost. Builders
   raise each site through foundation, walls, roof and whitewash. Some maps have a river, a creek or a big lake and some have none; paths may cross a stream (a bridge or a ford) but buildings cannot stand in one. A house also

@@ -9,7 +9,7 @@ import { builderSite } from './houseUpgrades';
 import { applyBuilderWork, storageCap } from './building';
 import { buildSpeedFor, recoveryBonus, craftBonus } from './cultures';
 import { folkRegionYield } from './folkRegions';
-import { JOB_SPECS, buildPointsPerSecond, canWork, hasRoomFor as jobHasRoom } from './jobs';
+import { JOB_SPECS, buildPointsPerSecond, canWork, hasRoomFor as jobHasRoom, workerOutputMultiplier } from './jobs';
 import { NODE_YIELD, bearsBerries, gatherable, isSapling, takeFromNode, type GameNode, type NodeKind } from './nodes';
 import { fonoOpen } from './fonoAttendance';
 import { fullName } from './names';
@@ -17,8 +17,9 @@ import { noteBuilt } from './unlocks';
 import { creditWork, signOff } from './credit';
 import { obbPolylineDistance, pointInObb, type Obb } from './geom';
 import { buildSpot } from './slots';
-import { inSolid, solidBox, WORKED_INSIDE } from './solid';
+import { covers, inSolid, solidBox, WORKED_INSIDE } from './solid';
 import { turnKey, type Building, type Plot } from './map';
+import { farmerPlaces, mergeField } from './fields';
 import { inRegion, inWater } from './world';
 import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE, hasWayOut, wayOutCheck } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
@@ -539,20 +540,21 @@ export function endTask(s: GameState, v: Villager, dayFraction = s.dayClock, { r
  */
 export function endOrdersInside(s: GameState, b: Building, what = `the new ${b.kind === 'house' ? 'house' : 'building'}`): void {
   // Someone waiting by a finished building does not stand inside the walls of a new one.
-  for (const v of s.villagers) if (v.stay && pointInObb([v.stay.x, v.stay.y], solidBox(b))) v.stay = undefined;
-  clearWalks(s, solidBox(b), what);
+  for (const v of s.villagers) if (v.stay && covers(b, [v.stay.x, v.stay.y])) v.stay = undefined;
+  // Ground that is walked across blocks no walk; only whoever was headed to stand on it is stopped.
+  clearWalks(s, solidBox(b), what, (p) => covers(b, p), b.kind === 'field');
   moveDoorsOut(s, b);
 }
 
 /** Ends move orders whose spot something solid (the box) now covers, and sends anyone whose walk it now blocks round it. */
-export function clearWalks(s: GameState, box: Obb, what: string): void {
+export function clearWalks(s: GameState, box: Obb, what: string, covered: (p: [number, number]) => boolean = (p) => pointInObb(p, box), walkOver = false): void {
   for (const v of s.villagers) {
     const t = v.task;
     if (t?.type !== 'go') continue;
-    if (pointInObb([t.x, t.y], box)) {
+    if (covered([t.x, t.y])) {
       endTask(s, v);
       addLog(s, 'work', `${fullName(s, v)} made way for ${what}. ${nowDoing(v)}`, { who: fullName(s, v) });
-    } else replanWalk(s, v, t, box, what);
+    } else if (!walkOver) replanWalk(s, v, t, box, what);
   }
 }
 
@@ -570,8 +572,7 @@ export function woodcutterDoor(s: GameState, v: Villager, from: [number, number]
  * clear, and whoever is walking to or from it goes on from where they are.
  */
 export function moveDoorsOut(s: GameState, b: Building): void {
-  const box = solidBox(b);
-  const covered = (p?: [number, number]) => !!p && pointInObb(p, box);
+  const covered = (p?: [number, number]) => !!p && covers(b, p);
   for (const v of s.villagers) {
     const t = v.task;
     if (t?.type === 'gather') moveGatherDoor(s, v, t, covered);
@@ -580,6 +581,7 @@ export function moveDoorsOut(s: GameState, b: Building): void {
 }
 
 type Covered = (p?: [number, number]) => boolean;
+
 
 function moveGatherDoor(s: GameState, v: Villager, t: Gather, covered: Covered): void {
   const from: [number, number] | undefined = t.from && [t.from.x, t.from.y];
@@ -1056,8 +1058,30 @@ export function markBuilt(s: GameState, b: Building | Plot): void {
     delete b.crew;
     return;
   }
-  noteBuilt(s, b.kind);
   signOff(s, b);
+  // A field joins those it touches, and counts by the land under crops.
+  // Two fields that become one can take fewer farmers than both did.
+  if (b.kind === 'field') {
+    mergeField(s, b);
+    idleSurplusFarmers(s);
+  }
+  else noteBuilt(s, b.kind);
+}
+
+/** Farmers with no place left on any field stop farming, those who would bring in the least first. */
+export function idleSurplusFarmers(state: GameState): void {
+  const farmers = state.villagers.filter((v) => v.job === 'farmer');
+  const extra = farmers.length - farmerPlaces(state);
+  if (extra <= 0) return;
+  // How good each is on their own, however crowded their field.
+  const open = { ...state, buildings: [] };
+  const worth = new Map(farmers.map((v) => [v, canWork(v) ? workerOutputMultiplier(open, v) : 0]));
+  for (const v of [...farmers].sort((a, b) => worth.get(a)! - worth.get(b)! || b.id - a.id).slice(0, extra)) {
+    endRound(state, v);
+    v.job = 'idle';
+    v.stay = undefined;
+  }
+  addLog(state, 'work', extra === 1 ? 'A farmer has no field left and is idle.' : `${extra} farmers have no field left and are idle.`);
 }
 
 /** An old building that has been taken down: it and its level ground are gone. */

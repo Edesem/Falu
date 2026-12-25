@@ -1,5 +1,7 @@
 import { isBuilding, openSites, plotUnbuilt } from './sites';
 import { keepWear } from './upkeep';
+import { farmerPlaces } from './fields';
+import { boxHitsShape, boxRound, buildingHitsBox, buildingHitsCircle, segmentShapeDistance, shapeDistance, shapeSamples, type Shape } from './fieldShape';
 import { exploredBounds, isExplored } from './fog';
 import balance from './balance.json';
 import { buildSpeedFor, effectiveBuildingCost } from './cultures';
@@ -106,7 +108,8 @@ export function plotHousePose(plot: Plot, kind: BuildingKind): Pose {
 
 /** Whether something already stands on the plot. */
 export function plotBuilt(state: Pick<GameState, 'buildings'>, plot: Plot): boolean {
-  return state.buildings.some((b) => pointInObb([b.x, b.y], plot));
+  // Never a field: the middle of its box can lie on a plot in the corner of an L.
+  return state.buildings.some((b) => b.kind !== 'field' && pointInObb([b.x, b.y], plot));
 }
 
 /** Whether every corner of `inner` lies in `outer`, give or take a hair. */
@@ -189,7 +192,7 @@ function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site'
   if (corners.some(([x, y]) => !isExplored(state, x, y))) return 'Unexplored ground: send someone to look first';
   if (inWater(state, o)) return 'Cannot build on the water';
   for (const b of state.buildings) {
-    if (obbOverlap(o, buildingObb(b), PL.gap)) return rule === 'plot' ? 'This plot is already built on' : 'Needs free open land';
+    if (buildingHitsBox(b, o, PL.gap)) return rule === 'plot' ? 'This plot is already built on' : 'Needs free open land';
   }
   // A house goes inside its own plot, so plots only get in the way of everything else.
   if (rule !== 'plot') for (const p of state.plots) if (obbOverlap(o, p, PL.gap)) return 'A house plot is in the way';
@@ -203,10 +206,54 @@ function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site'
   for (const n of state.nodes) {
     const r = PL.nodeRadius[n.kind];
     if (n.x < box.minX - r || n.x > box.maxX + r || n.y < box.minY - r || n.y > box.maxY + r) continue;
-    if (blocks(n) && obbCircleOverlap(o, [n.x, n.y], r)) return n.kind === 'tree' ? 'A tree is in the way' : n.kind === 'bush' ? 'A bush is in the way' : n.kind === 'sheep' ? 'A sheep is in the way' : 'A stone is in the way';
+    if (blocks(n) && obbCircleOverlap(o, [n.x, n.y], r)) return nodeInTheWay(n);
   }
   return null;
 }
+
+/** Spacing of the points tried across a drawn field for fog. */
+const FOG_STEP = 0.5;
+
+/**
+ * `siteProblem` for a new piece of field, by its own outline. Other fields are not looked at: a piece is what is left of
+ * the drawing once they are taken out of it, and may border them.
+ */
+export function shapeSiteProblem(state: GameState, rings: Shape): string | null {
+  const { width, height } = state.map;
+  if (rings[0].some(([x, y]) => x < 0 || y < 0 || x > width || y > height)) return 'Must stay on the map';
+  for (const [x, y] of shapeSamples(rings, FOG_STEP)) if (!isExplored(state, x, y)) return 'Unexplored ground: send someone to look first';
+  if (shapeInWater(state, rings)) return 'Cannot build on the water';
+  for (const b of state.buildings) if (b.kind !== 'field' && boxHitsShape(buildingObb(b), rings, PL.gap)) return 'Needs free open land';
+  for (const p of state.plots) if (boxHitsShape(p, rings, PL.gap)) return 'A house plot is in the way';
+  for (const path of state.map.paths) {
+    const line = pathSamples(path);
+    const room = path.width / 2 + PL.pathClearance - TOLERANCE;
+    for (let i = 0; i + 1 < line.length; i++) if (segmentShapeDistance(line[i], line[i + 1], rings) < room) return 'Too close to the path';
+  }
+  for (const p of state.places) if (shapeDistance([p.x, p.y], rings) <= balance.places.radius) return `The ${placeDef(p.kind)?.name.toLowerCase()} is in the way`;
+  for (const n of state.neighbours) if (n.foundOn !== undefined && shapeDistance([n.x, n.y], rings) <= n.radius) return 'Another village lies there';
+  const box = aabbOfObb(boxRound(rings, 0));
+  for (const n of state.nodes) {
+    const r = PL.nodeRadius[n.kind];
+    if (n.x < box.minX - r || n.x > box.maxX + r || n.y < box.minY - r || n.y > box.maxY + r) continue;
+    if (blocks(n) && shapeDistance([n.x, n.y], rings) <= r) return nodeInTheWay(n);
+  }
+  return null;
+}
+
+function shapeInWater(state: GameState, rings: Shape): boolean {
+  for (const r of state.map.regions) {
+    if (r.kind !== 'pond') continue;
+    if (rings.some((ring) => ring.some((c) => pointInPolygon(c, r.points)))) return true;
+    if (r.points.some((a, i) => segmentShapeDistance(a, r.points[(i + 1) % r.points.length], rings) < TOLERANCE)) return true;
+  }
+  return (state.map.streams ?? []).some((st) =>
+    st.points.some((a, i) => i + 1 < st.points.length && segmentShapeDistance(a, st.points[i + 1], rings) < Math.max(st.widths[i], st.widths[i + 1]) / 2),
+  );
+}
+
+const nodeInTheWay = (n: GameNode): string =>
+  n.kind === 'tree' ? 'A tree is in the way' : n.kind === 'bush' ? 'A bush is in the way' : n.kind === 'sheep' ? 'A sheep is in the way' : 'A stone is in the way';
 
 /** Why nothing may stand on this ground, whatever it is, or null when it is free. */
 export const groundProblem = (state: GameState, o: Obb): string | null => siteProblem(state, o, 'open');
@@ -456,10 +503,10 @@ export function canAfford(state: GameState, cost: Partial<Resources>): boolean {
 }
 
 /** Picked-clean bushes under a box are cleared away (one would otherwise fruit again inside the walls). */
-function clearBareBushes(state: GameState, o: Obb): GameNode[] {
+export function clearBareBushes(state: GameState, ground: Parameters<typeof buildingHitsCircle>[0]): GameNode[] {
   const cleared: GameNode[] = [];
   state.nodes = state.nodes.filter((n) => {
-    const gone = isBareBush(n) && obbCircleOverlap(o, [n.x, n.y], PL.nodeRadius[n.kind]);
+    const gone = isBareBush(n) && buildingHitsCircle(ground, [n.x, n.y], PL.nodeRadius[n.kind]);
     if (gone) cleared.push(n);
     return !gone;
   });
@@ -471,10 +518,15 @@ function occupied(state: GameState, n: GameNode): boolean {
   const r = PL.nodeRadius[n.kind];
   const at: Pt = [n.x, n.y];
   return (
-    state.buildings.some((b) => obbCircleOverlap(buildingObb(b), at, r)) ||
+    state.buildings.some((b) => buildingHitsCircle(b, at, r)) ||
     state.plots.some((p) => obbCircleOverlap(p, at, r)) ||
     state.map.paths.some((p) => nearestOnPolyline(pathSamples(p), at).dist < p.width / 2 + r)
   );
+}
+
+/** The bushes a site cleared grow where they stood, once it is called off and nothing else has taken their spot. */
+export function restoreCleared(state: GameState, b: Building): void {
+  if (b.cleared) state.nodes.push(...b.cleared.filter((n) => !occupied(state, n)));
 }
 
 /** Levels the ground under a building: a pad at the mean height of its corners, or at the level of a pad it touches. */
@@ -551,6 +603,8 @@ export function placeBuilding(
   return null;
 }
 
+const REDRAW = 'Redraw the field instead';
+
 /** What moving a building costs: a share of what was paid for it, or of its plain price if it came with the village. */
 export function moveCost(state: GameState, b: Building): Partial<Resources> {
   const spec = BUILDING_SPECS[b.kind];
@@ -566,6 +620,7 @@ export function moveProblem(state: GameState, buildingId: number, pose: Pose): s
   const b = state.buildings.find((x) => x.id === buildingId);
   if (!b) return 'No such building';
   if (!b.done || BUILDING_SPECS[b.kind].founding) return 'That cannot be moved';
+  if (b.kind === 'field') return REDRAW;
   if (!BUILDING_SPECS[b.kind].movable) {
     if (b.upgrade || (b.tower && b.tower.builtOn === undefined)) return 'Wait until the work on it is done';
     if (b.x === pose.x && b.y === pose.y && b.rot === pose.rot) return 'It already stands there';
@@ -679,6 +734,7 @@ export function rotateBuilding(state: GameState, buildingId: number, steps: numb
   if (!b) return 'No such building';
   if (!b.done) return 'Only a finished building can be turned';
   if (b.kind === 'house') return 'A house faces the street, so it cannot be turned';
+  if (b.kind === 'field') return REDRAW;
   // Kept finer than a pointer pose, so a full circle of presses comes back to the start.
   const rot = Math.round(((b.rot + (steps * PL.rotationStep * Math.PI) / 180) % (2 * Math.PI)) * 1e6) / 1e6;
   const pose = { x: b.x, y: b.y, rot };
@@ -710,7 +766,7 @@ export function cancelSite(state: GameState, buildingId: number): string | null 
   for (const r of RESOURCES) state.resources[r] += Math.floor((cost[r] ?? 0) * PL.cancelRefund);
   for (const v of state.villagers) if (v.task?.type === 'build' && v.task.buildingId === b.id) endTask(state, v);
   state.buildings = state.buildings.filter((x) => x !== b);
-  if (b.cleared) state.nodes.push(...b.cleared.filter((n) => !occupied(state, n)));
+  restoreCleared(state, b);
   state.map.pads = state.map.pads.filter((p) => p.ownerId !== b.id);
   return null;
 }
@@ -855,6 +911,7 @@ export function applyBuilderWork(state: GameState, points: number, hands: readon
 /** How many workers a job can take, from finished buildings (Infinity if unlimited). */
 export function jobCapacity(state: GameState, job: string): number {
   if (job === 'fisher') return balance.fishersPerPond;
+  if (job === 'farmer') return farmerPlaces(state); // by the fields' size, not their number
   let limited = false;
   let cap = 0;
   for (const kind of Object.keys(BUILDING_SPECS) as BuildingKind[]) {

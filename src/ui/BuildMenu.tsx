@@ -12,6 +12,7 @@ import { deedProgress, isUnlocked, nodeGranting, nodeState, UNLOCK_NAMES, type U
 import { BUILDING_LABELS, fmtCost } from './labels';
 import { isTouchFirst } from './device';
 import { Icon, type IconName } from './icons';
+import { fieldTool } from '../view/fieldDraft';
 import { PixelSelect, type PixelOption } from './PixelSelect';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -187,6 +188,7 @@ export function BuildMenu() {
     tool?.type === 'path' ? `Drag to draw a path with the brush; nothing is built until you Confirm. ${touch ? '' : 'Hold Shift for a straight line, [ and ] size the brush. '}${stop}`
     : tool?.type === 'plot' ? `${press} beside a path to mark a plot. ${stop}`
     : tool?.type === 'plant' ? `${press} open meadow to plant a sapling (${balance.nodes.plant.cost.wood} wood each). It can be cut after ${balance.nodes.plant.cuttableYears * SEASONS.length} seasons. ${stop}`
+    : tool?.type === 'field' ? `${press} the corners of the field, or drag out a rectangle. ${stop}`
     : tool?.type === 'building' ? (touch ? 'Tap the map to try a spot, then press Place.' : 'Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.')
     : tool?.type === 'remove' ? `${press} a path, an empty plot, an unfinished site or a berry bush (${CLEAR_COST}) to remove it. ${stop}`
     : '';
@@ -229,8 +231,9 @@ export function BuildMenu() {
       <li key={kind} data-testid={`build-${kind}`} className={locked ? 'card locked' : 'card'}>
         <button
           aria-pressed={active(kind)}
-          disabled={locked || (!canAfford(state, cost) && !active(kind))}
-          onClick={() => setTool(active(kind) ? null : { type: 'building', kind, rot: 0, house: kind === 'house' ? house : undefined })}
+          // A field is priced by its size, and the same tool cuts fields down, so it is there whatever is in store.
+          disabled={locked || (kind !== 'field' && !canAfford(state, cost) && !active(kind))}
+          onClick={() => setTool(active(kind) ? null : kind === 'field' ? fieldTool() : { type: 'building', kind, rot: 0, house: kind === 'house' ? house : undefined })}
         >
           <BuildingThumb kind={kind} house={kind === 'house' ? house : undefined} />
           <span className="name">{BUILDING_LABELS[kind]}</span>
@@ -244,6 +247,7 @@ export function BuildMenu() {
         ) : (
           <small>
             {fmtCost(cost)}
+            {kind === 'field' && ' per 225 m²'}
             {room[kind] === false && <span className="no-room"> · {kind === 'house' && state.plots.some(plotUnbuilt) ? 'plot not built yet' : 'no room yet'}</span>}
           </small>
         )}

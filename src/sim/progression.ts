@@ -220,7 +220,9 @@ export function ruleProgress(state: GameState, rule: Deed): Progress[] {
   }
   for (const [kind, need] of Object.entries(rule.built ?? {}) as [BuildingKind, number][]) {
     const what = kind === 'house' ? (need === 1 ? 'a new house' : `${need} new houses`) : `${need} ${UNLOCK_NAMES[kind]}`;
-    out.push({ text: `Build ${what}`, have: Math.min(need, state.built[kind] ?? 0), need });
+    // Fields join into one another, so it is the land that counts.
+    const text = kind === 'field' ? `Sow ${need} ${need === 1 ? 'field’s' : 'fields’'} worth of land (225 m² each)` : `Build ${what}`;
+    out.push({ text, have: Math.min(need, state.built[kind] ?? 0), need });
   }
   const standing = (test: (kind: BuildingKind) => boolean, need: number) => Math.min(need, state.buildings.filter((b) => b.done && test(b.kind)).length);
   if (rule.houses) out.push({ text: `Have ${plural(rule.houses, 'a house', `${rule.houses} houses`)}`, have: standing((k) => k === 'house', rule.houses), need: rule.houses });

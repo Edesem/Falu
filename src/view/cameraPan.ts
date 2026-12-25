@@ -91,7 +91,7 @@ export function mouseButtonsFor(altHeld = false) {
  * a second finger makes a proper pinch.
  */
 export function touchesFor(tool: string | undefined, holding = false): { ONE: THREE.TOUCH | null; TWO: THREE.TOUCH } {
-  if (tool === 'path') return { ONE: null, TWO: THREE.TOUCH.DOLLY_PAN };
+  if (tool === 'path' || tool === 'field') return { ONE: null, TWO: THREE.TOUCH.DOLLY_PAN };
   return { ONE: holding ? null : THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 }
 

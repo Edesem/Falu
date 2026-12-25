@@ -1,3 +1,4 @@
+import type { FieldTool } from '../view/fieldDraft';
 import { BUILD_CATEGORIES } from './buildCategories';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import balance from '../sim/balance.json';
@@ -11,6 +12,8 @@ export type Tool =
   | { type: 'plot' }
   | { type: 'plant' }
   | { type: 'remove' }
+  /** Drawing fields, or cutting parts of them away; it carries the drawing until it is done. */
+  | FieldTool
   /** `rot` is the turn the player has dialled in, in radians, clockwise on the map. */
   | { type: 'building'; kind: BuildingKind; rot: number; house?: HouseOptions; /** The id of the building being moved; unset when putting up a new one. */ moving?: number; /** Where a tap stood the preview, waiting to be turned and placed. */ at?: { x: number; y: number } };
 

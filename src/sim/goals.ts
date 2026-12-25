@@ -1,3 +1,4 @@
+import { sownFields } from './fields';
 import balance from './balance.json';
 import { ambitious, competes } from './competition';
 import { beautyOf } from './beauty';
@@ -102,7 +103,8 @@ export function goalProgress(s: GameState, g: Goal): { have: number; need: numbe
       have = Math.floor(stockOf(s, t.product!));
       break;
     case 'build':
-      have = (s.built[t.building!] ?? 0) - g.baseline;
+      // Fields join and are cut up, so it is the land sown since that counts, a whole field's worth at a time.
+      have = t.building === 'field' ? Math.floor(sownFields(s) - g.baseline + 1e-3) : (s.built[t.building!] ?? 0) - g.baseline;
       break;
     case 'people':
       have = t.metric === 'skill' ? bestSkill(s, t.job!) : activeFamilies(s).length - g.baseline;
@@ -193,7 +195,7 @@ function plantedSince(s: GameState, day: number): number {
 }
 
 function baselineOf(s: GameState, t: GoalTemplate): number {
-  if (t.kind === 'build') return s.built[t.building!] ?? 0;
+  if (t.kind === 'build') return t.building === 'field' ? sownFields(s) : (s.built[t.building!] ?? 0);
   if (t.metric === 'families') return activeFamilies(s).length;
   if (t.metric === 'explore') return exploredFraction(s) * 100;
   // What was already planted today, before the goal was set.

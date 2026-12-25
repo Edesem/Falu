@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { buildingDistance } from './fieldShape';
 import { distanceToPolyline, nearestOnPolyline, polylineLength, rdp, samplePath, type Pt } from './spline';
 import { closestOnSegment, obbPointDistance, obbPolylineDistance } from './geom';
 import { BUILDING_SPECS, type Building, type Path, type Plot } from './map';
@@ -89,7 +90,7 @@ export function blockAt(state: GameState, x: number, y: number, pathWidth = P.wi
   if (distanceToRegion(state.map, 'pond', x, y) < half) return 'Paths cannot go into the pond';
   // Placement keeps a clearance between a path's edge and a box, so the path must leave the same room.
   const room = half + balance.placement.pathClearance;
-  for (const b of state.buildings) if (obbPointDistance(b, [x, y]) < room - ROOM_EPS) return 'A building is in the way';
+  for (const b of state.buildings) if (buildingDistance(b, [x, y]) < room - ROOM_EPS) return 'A building is in the way';
   for (const plot of state.plots) if (obbPointDistance(plot, [x, y]) < room - ROOM_EPS) return 'A house plot is in the way';
   for (const n of state.neighbours) if (n.foundOn !== undefined && Math.hypot(n.x - x, n.y - y) < n.radius + half) return 'Another village lies there';
   for (const n of state.nodes) {

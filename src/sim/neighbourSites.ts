@@ -2,9 +2,10 @@
  * Where the neighbouring villages are on the map, and finding them. A village is unknown (no marker, no market stall) until
  * any villager's sight reaches its ground.
  */
+import { buildingDistance, buildingHitsCircle } from './fieldShape';
 import balance from './balance.json';
 import { exploredWithin } from './fog';
-import { obbCircleOverlap, obbPointDistance } from './geom';
+import { obbPointDistance } from './geom';
 import type { GameMap } from './map';
 import { foundLayouts } from './neighbourLayout';
 import { homeDoor, villageCentre } from './orders';
@@ -47,7 +48,7 @@ function roomAt(s: GameState, x: number, y: number, wanted: number, others: Plac
     wanted,
     x, y, s.map.width - x, s.map.height - y,
     distanceToPaths(s, x, y) - HALF_PATH - 0.1,
-    ...[...s.buildings, ...s.plots].map((b) => obbPointDistance(b, [x, y]) - 0.1),
+    ...[...s.buildings, ...s.plots].map((b) => buildingDistance(b, [x, y]) - 0.1),
     ...s.places.map((p) => to(p) - balance.places.radius),
     ...outcrops(s).map((o) => to(o) - ROCK),
     // Two villages whose ground is still to be settled share what lies between them.
@@ -83,7 +84,7 @@ export function placeNeighbours(s: GameState): void {
   const clear = (x: number, y: number, r: number, wet: number) =>
     !blockedAt(s, x, y) &&
     // Nothing of the village's own under them: an old save may leave only ground among its houses and streets.
-    ![...s.buildings, ...s.plots].some((b) => obbCircleOverlap(b, [x, y], r)) &&
+    ![...s.buildings, ...s.plots].some((b) => buildingHitsCircle(b, [x, y], r)) &&
     distanceToPaths(s, x, y) >= r + HALF_PATH &&
     rocks.every((o) => far(x, y, [o.x, o.y], r + ROCK)) &&
     s.places.every((p) => far(x, y, [p.x, p.y], Math.max(balance.places.spacing, r + balance.places.room))) &&
