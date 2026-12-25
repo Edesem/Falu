@@ -203,7 +203,7 @@ function applySeasonLook(scene: THREE.Scene, season: Season, envs: Map<Season, T
 /** How far above a villager's feet a name sits (just over a hat), and the idle marker above that. */
 const HEAD_CLEAR = ADULT_HEIGHT * 1.4;
 /** How far over the ground a neighbouring village's name stands. */
-const NEIGHBOUR_NAME_HEIGHT = 1.5;
+const NEIGHBOUR_NAME_HEIGHT = 3;
 const MARKER_CLEAR = ADULT_HEIGHT * 1.65;
 
 /** A dome of stars that fades in at night. They write no depth, so the ambient occlusion (which reads the scene depth) ignores them. */
