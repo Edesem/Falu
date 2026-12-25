@@ -1,4 +1,5 @@
 import { isBuilding, openSites, plotUnbuilt } from './sites';
+import { keepWear } from './upkeep';
 import { exploredBounds, isExplored } from './fog';
 import balance from './balance.json';
 import { buildSpeedFor, effectiveBuildingCost } from './cultures';
@@ -563,7 +564,9 @@ export function moveProblem(state: GameState, buildingId: number, pose: Pose): s
     if (b.upgrade || (b.tower && b.tower.builtOn === undefined)) return 'Wait until the work on it is done';
     if (b.x === pose.x && b.y === pose.y && b.rot === pose.rot) return 'It already stands there';
   }
-  const problem = placementProblem({ ...state, buildings: state.buildings.filter((x) => x !== b) }, b.kind, pose);
+  // Not the unlock check: the building already stands.
+  const others = { ...state, buildings: state.buildings.filter((x) => x !== b) };
+  const problem = siteProblem(others, poseObb(b.kind, pose), BUILDING_SPECS[b.kind].rule) ?? ruleProblem(others, b.kind, pose);
   if (problem) return problem;
   return canAfford(state, moveCost(state, b)) ? null : 'Not enough materials';
 }
@@ -613,6 +616,7 @@ export function moveBuilding(state: GameState, buildingId: number, x: number, y:
     moveFrom: { id: old.id, x: b.x, y: b.y, rot: b.rot, fee },
   };
   old.takeDown = moved.id;
+  keepWear(moved, b);
   delete moved.crew;
   for (const p of state.map.pads) if (p.ownerId === b.id) p.ownerId = old.id;
   state.buildings = [...state.buildings.filter((o) => o !== b), old, moved];
@@ -632,6 +636,7 @@ function callOffMove(state: GameState, moved: Building): string | null {
   for (const v of state.villagers) if (v.task?.type === 'build' && (v.task.buildingId === old.id || v.task.buildingId === moved.id)) endTask(state, v);
   const points = buildPointsFor(moved.kind, moved.house);
   const back: Building = { ...moved, id: state.nextId++, x: from.x, y: from.y, rot: from.rot, progress: points, required: points, done: true };
+  keepWear(back, moved);
   delete back.moveFrom;
   delete back.cleared;
   delete back.crew;

@@ -6,6 +6,9 @@ import { BUILDING_SPECS, type Building, type BuildingKind } from './map';
 import { openSites } from './sites';
 import { takePresent } from './progression';
 import { deserialize, serialize } from './save';
+import { villagerPosition } from './positions';
+import { towers } from './tower';
+import { wornOn } from './upkeep';
 import { createFullVillage, type GameState } from './state';
 
 const M = balance.placement.move;
@@ -30,6 +33,14 @@ function freeSpot(s: GameState, b: Building) {
       if (placementProblem(others, b.kind, pose) === null) return pose;
     }
   throw new Error(`no free spot for a ${b.kind}`);
+}
+
+/** Where a house could go: the front of an empty plot, marking one out if there is none. */
+function plotFor(s: GameState) {
+  let plot = s.plots.find((p) => !plotBuilt(s, p));
+  for (let x = 0; !plot && x < s.map.width; x += 0.5)
+    for (let y = 0; !plot && y < s.map.height; y += 0.5) if (markPlot(s, x, y) === null) plot = s.plots.at(-1);
+  return plotHousePose(plot!, 'house');
 }
 
 const move = (s: GameState, b: Building, to = freeSpot(s, b)) => applyCommand(s, { type: 'moveBuilding', buildingId: b.id, ...to });
@@ -120,10 +131,7 @@ describe('moving a building', () => {
     const s = village();
     const house = s.buildings.find((b) => b.kind === 'house' && b.familyId !== undefined)!;
     const family = house.familyId;
-    let plot = s.plots.find((p) => !plotBuilt(s, p));
-    for (let x = 0; !plot && x < s.map.width; x += 0.5)
-      for (let y = 0; !plot && y < s.map.height; y += 0.5) if (markPlot(s, x, y) === null) plot = s.plots.at(-1);
-    expect(move(s, house, plotHousePose(plot!, 'house'))).toBeNull();
+    expect(move(s, house, plotFor(s))).toBeNull();
     expect(takenDown(s).familyId).toBeUndefined();
     expect(goingUp(s).familyId).toBe(family);
     expect(s.buildings.filter((b) => b.kind === 'house' && b.familyId === family)).toHaveLength(1);
@@ -183,6 +191,48 @@ describe('moving a building', () => {
     const house = find(s, 'house');
     s.buildings.push({ ...house, id: s.nextId++, done: false, takeDown: house.id });
     expect(houseGrowthFactor(s)).toBe(dearer);
+  });
+
+  it('leaves nobody jumping when it is moved or the move is called off', () => {
+    const s = village();
+    s.dayClock = 0.4;
+    const spots = () => s.villagers.map((v) => villagerPosition(s, v, s.dayClock, true));
+    const still = (before: [number, number][]) => spots().forEach(([x, y], i) => expect(Math.hypot(x - before[i][0], y - before[i][1])).toBeLessThan(0.1));
+    for (const kind of ['field', 'house'] as const) {
+      const b = find(s, kind);
+      let before = spots();
+      expect(move(s, b, kind === 'house' ? plotFor(s) : freeSpot(s, b))).toBeNull();
+      still(before);
+      before = spots();
+      expect(applyCommand(s, { type: 'cancelSite', buildingId: s.buildings.find((o) => o.moveFrom)!.id })).toBeNull();
+      still(before);
+    }
+  });
+
+  it('keeps the day a house wears out', () => {
+    const s = village();
+    const house = find(s, 'house');
+    const worn = wornOn(house);
+    move(s, house, plotFor(s));
+    expect(wornOn(goingUp(s))).toBe(worn);
+    applyCommand(s, { type: 'cancelSite', buildingId: goingUp(s).id });
+    expect(wornOn(s.buildings.filter((b) => b.kind === 'house').at(-1)!)).toBe(worn);
+  });
+
+  it('does not ask a standing building to be unlocked again', () => {
+    const s = village();
+    const store = find(s, 'storehouse');
+    const to = freeSpot(s, store);
+    s.progression.taken = [];
+    expect(move(s, store, to)).toBeNull();
+  });
+
+  it('does not count the tower of a church that is not standing', () => {
+    const s = village();
+    const church = find(s, 'storehouse');
+    church.tower = { progress: 1, builtOn: 1 };
+    move(s, church);
+    expect(towers(s)).toHaveLength(0);
   });
 
   it('survives a save part way through', () => {
