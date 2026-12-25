@@ -20,7 +20,6 @@ import { HeldKeys, appliesOnRelease, Fingers, leftLetGoInChord, mouseButtonsFor,
 import { createPathBrushView } from './pathBrushView';
 import { strokeReleaseAction } from './pathPreview';
 import { buildPlannedPaths } from './plannedPaths';
-import { draftIsEmpty } from '../sim/pathBrush';
 import { useGame } from '../ui/useGame';
 import { activeFamilies, type GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
@@ -1169,6 +1168,7 @@ export function VillageView() {
       pressedAt = null;
       toolPressedAt = null;
       boxEl.hidden = true;
+      brush.drop();
     }
     function endBox(e: PointerEvent) {
       boxing = false;
@@ -1292,14 +1292,6 @@ export function VillageView() {
     };
     const onKey = (e: KeyboardEvent) => {
       controls.mouseButtons.LEFT = mouseButtonsFor(e.altKey).LEFT as THREE.MOUSE;
-      // Esc first drops a stroke being dragged, then the draft, and only then puts the tool away.
-      if (e.key === 'Escape' && e.type === 'keydown') {
-        if (brush.active) return brush.drop();
-        const { tool, setTool } = uiRef.current;
-        if (tool?.type === 'path' && tool.draft && !draftIsEmpty(tool.draft) && putsToolAway(e, !!uiRef.current.photo) && !underPhoneNote()) {
-          return setTool({ type: 'path', erase: tool.erase });
-        }
-      }
       if (!underPhoneNote() && putsToolAway(e, !!uiRef.current.photo)) {
         uiRef.current.setTool(null);
         hover.visible = false;
@@ -1350,6 +1342,7 @@ export function VillageView() {
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', dropBox);
     window.addEventListener('blur', dropBox);
+    window.addEventListener('keydown', brush.escape, { capture: true });
     window.addEventListener('pointercancel', endSheepPress);
     window.addEventListener('blur', endSheepPress);
     window.addEventListener('keydown', onKey);
@@ -1682,6 +1675,7 @@ export function VillageView() {
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', dropBox);
       window.removeEventListener('blur', dropBox);
+      window.removeEventListener('keydown', brush.escape, { capture: true });
       window.removeEventListener('pointercancel', endSheepPress);
       window.removeEventListener('blur', endSheepPress);
       window.removeEventListener('keydown', onKey);

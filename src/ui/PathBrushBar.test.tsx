@@ -4,6 +4,7 @@ import balance from '../sim/balance.json';
 import { GameStore } from '../sim/store';
 import { createOpenFullVillage } from '../sim/testing/openMap';
 import { unlockAll } from '../sim/unlocks';
+import { Dock } from './Dock';
 import { PathBrushBar } from './PathBrushBar';
 import { GameProvider } from './useGame';
 import { UiProvider, useUi } from './uiState';
@@ -108,5 +109,63 @@ describe('path brush bar', () => {
     act(() => ui.setTool({ type: 'path', erase: true, draft: { strokes: [stroke(store)], erasures: [] } }));
     fireEvent.click(button(/^Clear/));
     expect(tool()).toEqual({ type: 'path', erase: true });
+  });
+
+  it('sizes the brush with [ and ] while one of its buttons has the focus', () => {
+    village();
+    act(() => ui.setTool({ type: 'path' }));
+    fireEvent.keyDown(button(/^Paint/), { key: ']' });
+    expect(ui.brushWidth).toBeCloseTo(P.width + P.brush.step);
+  });
+
+  it('leaves Enter and the size keys alone behind a dialog, and on a held key', () => {
+    const store = village();
+    const paths = store.state.map.paths.length;
+    act(() => ui.setTool({ type: 'path', draft: { strokes: [stroke(store)], erasures: [] } }));
+    fireEvent.keyDown(window, { key: 'Enter', repeat: true });
+    const modal = document.body.appendChild(document.createElement('div'));
+    modal.className = 'modal-backdrop';
+    fireEvent.keyDown(window, { key: 'Enter' });
+    fireEvent.keyDown(window, { key: ']' });
+    modal.remove();
+    expect(store.state.map.paths).toHaveLength(paths);
+    expect(ui.brushWidth).toBeCloseTo(P.width);
+  });
+
+  it('clears the draft on the first Esc and leaves the Build panel open', () => {
+    const store = new GameStore(createOpenFullVillage());
+    unlockAll(store.state);
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <Spy />
+          <Dock />
+          <PathBrushBar />
+        </UiProvider>
+      </GameProvider>,
+    );
+    fireEvent.keyDown(window, { key: '1' });
+    act(() => ui.setTool({ type: 'path', draft: { strokes: [stroke(store)], erasures: [] } }));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(tool()).toEqual({ type: 'path' });
+    expect(document.querySelector('.dock-panel')).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(ui.tool).toBeNull();
+  });
+
+  it('puts the brush and its draft away when the village is left', () => {
+    const store = new GameStore(createOpenFullVillage());
+    const view = (bar: boolean) => (
+      <GameProvider store={store}>
+        <UiProvider>
+          <Spy />
+          {bar && <PathBrushBar />}
+        </UiProvider>
+      </GameProvider>
+    );
+    const { rerender } = render(view(true));
+    act(() => ui.setTool({ type: 'path', draft: { strokes: [stroke(store)], erasures: [] } }));
+    rerender(view(false));
+    expect(ui.tool).toBeNull();
   });
 });

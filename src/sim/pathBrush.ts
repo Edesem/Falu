@@ -49,9 +49,13 @@ export function erasedParts(state: GameState, draft: PathDraft): BrushStroke[] {
   const out: BrushStroke[] = [];
   if (!draft.erasures.length) return out;
   for (const path of state.map.paths) {
+    const samples = pathSamples(path);
+    if (!samples.some((p) => isErased(draft.erasures, p))) continue;
+    // Whatever will not survive, the short leftovers included.
+    const kept = new Set(unerased(state, samples, draft.erasures).flatMap((run) => run.samples));
     let run: Pt[] = [];
-    for (const p of [...pathSamples(path), null]) {
-      if (p && isErased(draft.erasures, p)) run.push(p);
+    for (const p of [...samples, null]) {
+      if (p && !kept.has(p)) run.push(p);
       else {
         if (polylineLength(run) > 0) out.push({ points: run, width: path.width });
         run = [];
@@ -79,5 +83,10 @@ export function buildPaths(state: GameState, draft: PathDraft): string | null {
     startFromNearSide(state);
   }
   const refusal = erasePaths(state, draft.erasures, fresh);
-  return refusal ? undo(refusal) : null;
+  if (refusal) return undo(refusal);
+  // A cut piece with nothing paved yet may now begin where nobody can walk to.
+  state.map.paths.forEach((path, i) => {
+    if (path.built === 0 && !fresh.has(path.id) && !before.paths.includes(path)) startFromNearSide(state, i);
+  });
+  return null;
 }

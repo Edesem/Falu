@@ -6,6 +6,7 @@ import { applyCommand } from './commands';
 import { distanceToPaths, drawPath, pathSamples } from './paths';
 import { draftIsEmpty, emptyDraft, erasedParts, eraseDraft, nextBrushWidth, type PathDraft } from './pathBrush';
 import { plantProblem } from './nodes';
+import { villageCentre } from './orders';
 import type { GameState } from './state';
 import { polylineLength, type Pt } from './spline';
 import { unlockAll } from './unlocks';
@@ -67,6 +68,16 @@ describe('erasing from a draft', () => {
     const out = eraseDraft(s, draftOf(line(x, y, 2)), { trail: [[x + 2, y]], radius: 1.5 });
     expect(out.strokes).toEqual([]);
     expect(draftIsEmpty(out)).toBe(true);
+  });
+
+  it('shows the short leftover that goes with what was rubbed out', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    drawPath(s, line(x, y, 6));
+    const draft = eraseDraft(s, emptyDraft(), { trail: [[x + 1.5, y]], radius: 1 });
+    const gone = erasedParts(s, draft);
+    // The half-unit stump before the eraser mark is too short to stay.
+    expect(Math.min(...gone.flatMap((g) => g.points.map((p) => p[0])))).toBeCloseTo(x);
   });
 
   it('remembers an erasure only when it touches a path already on the map', () => {
@@ -156,6 +167,24 @@ describe('buildPaths', () => {
     expect(s.map.paths).toHaveLength(2);
     expect(s.map.paths[0].built).toBeCloseTo(2 / P.sectionLength);
     expect(s.map.paths[1].built).toBe(0);
+  });
+
+  it('turns a cut, unpaved piece round so the builders start where they can walk to', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    s.buildings = [];
+    // A river runs north to south through the map, between the village door and the far end.
+    const at = x + 4;
+    const points = Array.from({ length: s.map.height * 2 + 1 }, (_, i): [number, number] => [at, i / 2]);
+    drawPath(s, [[x + 10, y], [x - 1, y]], { planned: true });
+    s.map.streams = [{ kind: 'river', points, widths: points.map(() => 1.5), levels: points.map(() => 0.5) }];
+    const home = villageCentre(s);
+    const near: Pt = home[0] < at ? [x - 1, y] : [x + 10, y];
+    // Cut the home-side end, leaving a piece that crosses the river and is listed far end first.
+    s.map.paths[0].points = home[0] < at ? [[x + 10, y], near] : [[x - 1, y], near];
+    expect(build(s, { strokes: [], erasures: [{ trail: [near], radius: 1 }] })).toBeNull();
+    const [first, last] = [s.map.paths[0].points[0], s.map.paths[0].points.at(-1)!];
+    expect(Math.abs(first[0] - near[0])).toBeLessThan(Math.abs(last[0] - near[0]));
   });
 
   it('will not erase the path a house plot needs, and changes nothing', () => {

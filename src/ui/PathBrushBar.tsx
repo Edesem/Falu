@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import balance from '../sim/balance.json';
 import { draftIsEmpty } from '../sim/pathBrush';
+import { isGameKey } from './useKeyboardControls';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
@@ -26,15 +27,29 @@ export function PathBrushBar() {
   useEffect(() => {
     if (!brush) return;
     const onKey = (e: KeyboardEvent) => {
-      const at = e.target as HTMLElement | null;
-      if (e.ctrlKey || e.metaKey || at?.closest?.('input, textarea, select, button')) return;
+      // While a dialog is up, the village behind it stays as it is.
+      if (!isGameKey(e) || document.querySelector('.modal-backdrop')) return;
       if (e.key === '[') resizeBrush(-1);
       else if (e.key === ']') resizeBrush(1);
-      else if (e.key === 'Enter') confirm();
+      // Enter on a button presses that button.
+      else if (e.key === 'Enter' && !e.repeat && !(e.target as HTMLElement).closest?.('button')) confirm();
+    };
+    // The first Esc only clears the draft. It is caught before the Build panel, which would close and put the brush away.
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !pending || !isGameKey(e) || document.querySelector('.modal-backdrop')) return;
+      e.stopImmediatePropagation();
+      if (!e.repeat) setTool({ type: 'path', erase: brush.erase });
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onEsc, { capture: true });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onEsc, { capture: true });
+    };
   });
+
+  // The tool outlives the village on screen: leaving this one must not carry its draft into the next.
+  useEffect(() => () => setTool(null), [game.gameId, setTool]);
 
   if (!brush) return null;
   return (

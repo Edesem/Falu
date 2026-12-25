@@ -89,4 +89,34 @@ describe('the path brush on the ground', () => {
     brush.show(s, null, P.width);
     expect(drawn(brush.group)).toBe(0);
   });
+
+  it('takes Esc for itself while a stroke is being dragged', () => {
+    const s = bareState();
+    const { x, y } = spot(s);
+    const brush = createPathBrushView();
+    let stopped = 0;
+    const esc = { key: 'Escape', stopImmediatePropagation: () => void stopped++ };
+    brush.escape(esc);
+    expect(stopped).toBe(0);
+    brush.down(undefined, { erase: false, width: P.width }, [x, y], false);
+    brush.escape(esc);
+    expect(stopped).toBe(1);
+    expect(brush.active).toBe(false);
+  });
+
+  it('does not redraw what is already painted as a new stroke is dragged', () => {
+    const s = bareState();
+    const { x, y } = spot(s);
+    const brush = createPathBrushView();
+    const draft: PathDraft = { strokes: [{ points: [[x, y], [x + 4, y]], width: P.width }], erasures: [] };
+    brush.show(s, { type: 'path', draft }, P.width);
+    const painted = brush.group.children.filter((c) => c.visible).map((c) => (c as THREE.Mesh).geometry);
+    expect(painted).toHaveLength(1);
+    brush.down(draft, { erase: false, width: P.width }, [x, y + 2], false);
+    brush.move([x + 3, y + 2]);
+    brush.show(s, { type: 'path', draft }, P.width);
+    const after = brush.group.children.filter((c) => c.visible).map((c) => (c as THREE.Mesh).geometry);
+    expect(after).toContain(painted[0]);
+    expect(after.length).toBeGreaterThan(1);
+  });
 });

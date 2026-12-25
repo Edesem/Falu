@@ -50,8 +50,11 @@ export function createPathBrushView() {
 
   let drag: Drag | null = null;
   let pointer: Pt | null = null;
-  /** What the ribbons were last drawn from, so they are rebuilt only when it changes. */
+  const liveRibbon = mesh(2);
+  group.add(liveRibbon);
+  /** What the draft's ribbons and the live one were last drawn from, so each is rebuilt only when it changes. */
   let drawnFrom: unknown[] = [];
+  let liveDrawn = -1;
   let moves = 0;
 
   function shape(target: THREE.Mesh, state: GameState, samples: Pt[], width: number, soft: number, colourAt: THREE.Color, blockedFrom: number | null, opacity: number, lift: number) {
@@ -72,39 +75,48 @@ export function createPathBrushView() {
 
   const erasureOf = (d: Extract<Drag, { erase: true }>) => ({ trail: d.trail, radius: d.width / 2 });
 
-  /** The draft as it would be if the drag ended here, and the stroke still being painted. */
-  function current(state: GameState, draft: PathDraft): { ribbons: BrushRibbon[]; live: BrushRibbon | null } {
-    if (drag?.erase) return { ribbons: draftRibbons(state, eraseDraft(state, drag.draft, erasureOf(drag))), live: null };
-    if (!drag) return { ribbons: draftRibbons(state, draft), live: null };
-    const control = drag.stroke.control();
-    const preview = previewStroke(state, control, { width: drag.width, draft: drag.draft });
-    const live: BrushRibbon = { kind: 'paint', samples: preview.samples, width: drag.width, blockedFrom: preview.invalidFrom };
-    return { ribbons: draftRibbons(state, drag.draft), live };
+  function paint(target: THREE.Mesh, state: GameState, r: BrushRibbon, colour: THREE.Color) {
+    const erase = r.kind === 'erase';
+    shape(target, state, r.samples, r.width, P.softEdge, erase ? RED : colour, r.blockedFrom, erase ? 0.7 : 0.6, erase ? 0.035 : 0.03);
+  }
+
+  /** The draft, or what it would be if the eraser stopped here. Checking it against the whole village is slow, so it is kept until it changes. */
+  function showDraft(state: GameState, draft: PathDraft) {
+    const from = drag?.erase ? [state, state.day, state.map.paths.length, drag.draft, drag.trail] : [state, state.day, state.map.paths.length, drag ? drag.draft : draft];
+    if (from.length === drawnFrom.length && from.every((v, i) => v === drawnFrom[i])) return;
+    drawnFrom = from;
+    const shown = draftRibbons(state, drag?.erase ? eraseDraft(state, drag.draft, erasureOf(drag)) : (drag?.draft ?? draft));
+    while (ribbons.length < shown.length) {
+      ribbons.push(mesh(2));
+      group.add(ribbons[ribbons.length - 1]);
+    }
+    ribbons.forEach((m, i) => {
+      if (shown[i]) paint(m, state, shown[i], PAINTED);
+      else m.visible = false;
+    });
+  }
+
+  /** The stroke still being painted. */
+  function showLive(state: GameState) {
+    if (!drag || drag.erase) {
+      liveRibbon.visible = false;
+      return;
+    }
+    if (liveDrawn === moves) return;
+    liveDrawn = moves;
+    const preview = previewStroke(state, drag.stroke.control(), { width: drag.width, draft: drag.draft });
+    paint(liveRibbon, state, { kind: 'paint', samples: preview.samples, width: drag.width, blockedFrom: preview.invalidFrom }, CLEAR);
   }
 
   /** Redraws the draft and the ring for the tool in hand; cheap to call every frame. */
   function show(state: GameState, tool: ShownTool, width: number) {
     if (tool?.type !== 'path') {
-      for (const m of [ring, ...ribbons]) m.visible = false;
+      for (const m of [ring, liveRibbon, ...ribbons]) m.visible = false;
       drawnFrom = [];
       return;
     }
-    const from = [state, state.day, state.map.paths.length, tool.draft, moves];
-    if (from.some((v, i) => v !== drawnFrom[i])) {
-      drawnFrom = from;
-      const { ribbons: shown, live } = current(state, tool.draft ?? emptyDraft());
-      const all = live ? [...shown, live] : shown;
-      while (ribbons.length < all.length) {
-        ribbons.push(mesh(2));
-        group.add(ribbons[ribbons.length - 1]);
-      }
-      ribbons.forEach((m, i) => {
-        const r = all[i];
-        if (!r) return void (m.visible = false);
-        const colour = r.kind === 'erase' ? RED : r === live ? CLEAR : PAINTED;
-        shape(m, state, r.samples, r.width, P.softEdge, colour, r.blockedFrom, r.kind === 'erase' ? 0.7 : 0.6, r.kind === 'erase' ? 0.035 : 0.03);
-      });
-    }
+    showDraft(state, tool.draft ?? emptyDraft());
+    showLive(state);
     if (!pointer) {
       ring.visible = false;
       return;
@@ -173,6 +185,12 @@ export function createPathBrushView() {
       return paintStroke(state, done.draft, done.stroke.finish(), done.width);
     },
     drop: end,
+    /** Esc during a drag drops just that drag: nothing else listening for Esc (the Build panel) may act on it too. */
+    escape(e: { key: string; stopImmediatePropagation(): void }) {
+      if (e.key !== 'Escape' || !drag) return;
+      e.stopImmediatePropagation();
+      end();
+    },
     hover(at: Pt | null) {
       pointer = at;
     },
