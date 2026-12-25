@@ -4,6 +4,10 @@ import { selectedVillagerIds, type Selection } from '../ui/uiState';
 /** How wide the yellow rim is, in screen (CSS) pixels. */
 const OUTLINE_WIDTH = 2.5;
 const OUTLINE_COLOR = 0xffd35a;
+/** Gaps in a shape up to about twice this (screen pixels) are filled, so the rim runs round a crown, not every leaf. */
+const GAP_RADIUS = 8;
+
+const VERTEX = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 /** Looks up what the scene draws for each kind of thing that can be selected. */
 export interface Drawn {
@@ -50,18 +54,19 @@ type Drawable = THREE.Object3D & { material: THREE.Material | THREE.Material[] }
  */
 export class SelectionOutline {
   private readonly mask = new THREE.WebGLRenderTarget(1, 1, { samples: 4 });
+  private readonly closing = [new THREE.WebGLRenderTarget(1, 1), new THREE.WebGLRenderTarget(1, 1)] as const;
   private readonly flat = new Map<string, THREE.MeshBasicMaterial>();
   private readonly size = new THREE.Vector2();
   private readonly clearColor = new THREE.Color();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly rim = new THREE.ShaderMaterial({
     uniforms: {
-      mask: { value: this.mask.texture },
+      mask: { value: this.closing[1].texture },
       step: { value: new THREE.Vector2() },
       // The numbers go to the screen as they are, so they must not be turned into linear light first.
       color: { value: new THREE.Color().setHex(OUTLINE_COLOR, THREE.LinearSRGBColorSpace) },
     },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    vertexShader: VERTEX,
     fragmentShader: `
       uniform sampler2D mask;
       uniform vec2 step;
@@ -74,7 +79,8 @@ export class SelectionOutline {
           vec2 d = vec2(cos(a), sin(a)) * step;
           near = max(near, max(texture2D(mask, vUv + d).a, texture2D(mask, vUv + d * 0.5).a));
         }
-        float alpha = near * (1.0 - texture2D(mask, vUv).a);
+        // Thin leaves only part-fill a pixel: count any real cover as solid, or their rim fades away.
+        float alpha = smoothstep(0.05, 0.35, near) * (1.0 - smoothstep(0.05, 0.35, texture2D(mask, vUv).a));
         if (alpha < 0.01) discard;
         gl_FragColor = vec4(color, alpha);
       }`,
@@ -82,13 +88,41 @@ export class SelectionOutline {
     depthTest: false,
     depthWrite: false,
   });
-  private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.rim);
+  /** One line of the gap filling: each pixel takes the most (grow) or the least (shrink) along `step`. */
+  private readonly spread = new THREE.ShaderMaterial({
+    uniforms: { source: { value: null as THREE.Texture | null }, step: { value: new THREE.Vector2() }, shrink: { value: 0 } },
+    vertexShader: VERTEX,
+    fragmentShader: `
+      uniform sampler2D source;
+      uniform vec2 step;
+      uniform float shrink;
+      varying vec2 vUv;
+      void main() {
+        float most = 0.0;
+        float least = 1.0;
+        for (int i = -4; i <= 4; i++) {
+          float a = texture2D(source, vUv + step * float(i)).a;
+          most = max(most, a);
+          least = min(least, a);
+        }
+        gl_FragColor = vec4(mix(most, least, shrink));
+      }`,
+    blending: THREE.NoBlending,
+    depthTest: false,
+    depthWrite: false,
+  });
+  private readonly quad = new THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>(new THREE.PlaneGeometry(2, 2), this.rim);
 
   /** Paints the rim around `targets` over what is already on screen; costs nothing when there are none. */
   render(renderer: OutlineRenderer, targets: readonly THREE.Object3D[], camera: THREE.Camera): void {
     if (!targets.length) return;
     renderer.getDrawingBufferSize(this.size);
-    if (this.mask.width !== this.size.x || this.mask.height !== this.size.y) this.mask.setSize(this.size.x, this.size.y);
+    if (this.mask.width !== this.size.x || this.mask.height !== this.size.y)
+    {
+      this.mask.setSize(this.size.x, this.size.y);
+      // Filling gaps needs no fine detail, and at half size it is an eighth of the work.
+      for (const t of this.closing) t.setSize(Math.ceil(this.size.x / 2), Math.ceil(this.size.y / 2));
+    }
     const width = OUTLINE_WIDTH * renderer.getPixelRatio();
     (this.rim.uniforms.step.value as THREE.Vector2).set(width / this.size.x, width / this.size.y);
 
@@ -99,10 +133,29 @@ export class SelectionOutline {
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
     for (const target of targets) this.drawFlat(renderer, target, camera);
+    this.fillGaps(renderer);
     renderer.setRenderTarget(before.target);
     renderer.setClearColor(this.clearColor, before.alpha);
+    this.quad.material = this.rim;
     renderer.render(this.quad, this.camera);
     renderer.autoClear = before.autoClear;
+  }
+
+  /** Grows the mask and shrinks it back, a row then a column each time; the result ends up in `closing[1]`. */
+  private fillGaps(renderer: OutlineRenderer): void {
+    const reach = (GAP_RADIUS * renderer.getPixelRatio()) / 4;
+    const [across, down] = this.closing;
+    this.quad.material = this.spread;
+    let source = this.mask;
+    for (const [i, to] of [across, down, across, down].entries()) {
+      const { uniforms } = this.spread;
+      uniforms.source.value = source.texture;
+      (uniforms.step.value as THREE.Vector2).set(i % 2 ? 0 : reach / this.size.x, i % 2 ? reach / this.size.y : 0);
+      uniforms.shrink.value = i < 2 ? 0 : 1;
+      renderer.setRenderTarget(to);
+      renderer.render(this.quad, this.camera);
+      source = to;
+    }
   }
 
   private drawFlat(renderer: OutlineRenderer, target: THREE.Object3D, camera: THREE.Camera): void {
@@ -133,7 +186,8 @@ export class SelectionOutline {
   }
 
   dispose(): void {
-    this.mask.dispose();
+    for (const t of [this.mask, ...this.closing]) t.dispose();
+    this.spread.dispose();
     this.rim.dispose();
     this.quad.geometry.dispose();
     for (const m of this.flat.values()) m.dispose();

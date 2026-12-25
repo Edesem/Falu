@@ -68,13 +68,29 @@ describe('SelectionOutline', () => {
 
     new SelectionOutline().render(renderer, [person], camera);
 
-    expect(drawn.map((d) => d.toScreen)).toEqual([false, true]);
+    expect([drawn[0].toScreen, drawn.at(-1)!.toScreen]).toEqual([false, true]);
     // The stand-in keeps the cut-outs, so a tree's leaves do not turn into squares.
     expect(drawn[0].material).toBeInstanceOf(THREE.MeshBasicMaterial);
     expect([drawn[0].material!.map, drawn[0].material!.alphaTest, drawn[0].material!.side]).toEqual([texture, 0.5, THREE.DoubleSide]);
     expect(mesh.material).toBe(skin);
     expect(renderer.autoClear).toBe(true);
     expect(renderer.getRenderTarget()).toBeNull();
+  });
+
+  it('closes the small gaps in a shape before the rim, so leaves are not each ringed', () => {
+    const person = new THREE.Group();
+    const passes: string[] = [];
+    const renderer = fakeRenderer((root, toScreen) => {
+      const material = (root as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (root === person) passes.push('mask');
+      else if (toScreen) passes.push('rim');
+      else passes.push(material!.uniforms.shrink.value ? 'shrink' : 'grow');
+    });
+
+    new SelectionOutline().render(renderer, [person], camera);
+
+    // Grown then shrunk again, across and then down: gaps fill in and the outer edge stays where it was.
+    expect(passes).toEqual(['mask', 'grow', 'grow', 'shrink', 'shrink', 'rim']);
   });
 
   it('leaves glows and sprites out of the shape, but not what hangs under them', () => {
