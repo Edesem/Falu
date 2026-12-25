@@ -1,0 +1,126 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
+import { applyCommand } from '../sim/commands';
+import type { Pt } from '../sim/geom';
+import { finishSite } from '../sim/orders';
+import { GameStore } from '../sim/store';
+import { bareWorld } from '../sim/testing/testPose';
+import { touchesFor } from '../view/cameraPan';
+import { fieldTool } from '../view/fieldDraft';
+import { BuildMenu } from './BuildMenu';
+import { FieldBar } from './FieldBar';
+import { Inspector } from './Inspector';
+import { UiProvider, useUi, type Tool } from './uiState';
+import { GameProvider } from './useGame';
+
+afterEach(cleanup);
+
+let tool: Tool | null = null;
+function Setup({ start, selected }: { start?: Tool; selected?: number }) {
+  const ui = useUi();
+  const { setTool, select } = ui;
+  tool = ui.tool;
+  useEffect(() => {
+    if (start) setTool(start);
+    if (selected !== undefined) select({ type: 'building', id: selected });
+  }, [start, selected, setTool, select]);
+  return null;
+}
+
+function village() {
+  const s = bareWorld();
+  s.resources.wood = 1000;
+  return s;
+}
+
+function sown() {
+  const s = village();
+  expect(applyCommand(s, { type: 'drawField', points: [[10, 10], [14, 10], [14, 13], [10, 13]] })).toBeNull();
+  finishSite(s, s.buildings[0].id, () => [0, 0]);
+  return s;
+}
+
+function show(s: ReturnType<typeof village>, ui: React.ReactNode, setup: Parameters<typeof Setup>[0] = {}) {
+  const store = new GameStore(s);
+  render(
+    <GameProvider store={store}>
+      <UiProvider>
+        <Setup {...setup} />
+        {ui}
+      </UiProvider>
+    </GameProvider>,
+  );
+  return store;
+}
+
+const square: Pt[] = [[10, 10], [13, 10], [13, 13], [10, 13]];
+
+describe('the field card in the Build menu', () => {
+  it('takes up the drawing tool', () => {
+    show(village(), <BuildMenu />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Jobs' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Field/ }));
+    expect(tool).toEqual(fieldTool());
+  });
+});
+
+describe('the bar while drawing a field', () => {
+  it('says what the drawing makes and finishes it, keeping the tool in hand', () => {
+    const store = show(village(), <FieldBar />, { start: { ...fieldTool(), points: square } });
+    expect(screen.getByRole('status').textContent).toContain('225 m² · 2 farmers · 30 wood');
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    expect(store.state.buildings.filter((b) => b.kind === 'field')).toHaveLength(1);
+    expect(tool).toEqual(fieldTool());
+  });
+
+  it('takes a corner back, changes to cutting, and puts the tool away', () => {
+    show(village(), <FieldBar />, { start: { ...fieldTool(), points: square } });
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(tool).toMatchObject({ points: square.slice(0, 3) });
+    fireEvent.click(screen.getByRole('button', { name: 'Cut away' }));
+    expect(tool).toEqual(fieldTool('cut'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(tool).toBeNull();
+  });
+
+  it('cannot finish what cannot be done', () => {
+    show(village(), <FieldBar />, { start: fieldTool() });
+    expect((screen.getByRole('button', { name: 'Finish' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('the card of a field', () => {
+  it('shows its size and farmers, and no moving or turning', () => {
+    const s = sown();
+    show(s, <Inspector />, { selected: s.buildings[0].id });
+    expect(screen.getByText(/300 m²/)).toBeTruthy();
+    expect(screen.getByText(/0 of 3 farmers/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Move|Turn/ })).toBeNull();
+  });
+
+  it('extends and cuts with the tool', () => {
+    const s = sown();
+    show(s, <Inspector />, { selected: s.buildings[0].id });
+    fireEvent.click(screen.getByRole('button', { name: 'Extend' }));
+    expect(tool).toEqual(fieldTool('add'));
+  });
+
+  it('asks before removing the field', () => {
+    const s = sown();
+    const store = show(s, <Inspector />, { selected: s.buildings[0].id });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove field' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(store.state.buildings).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove field' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove for good' }));
+    expect(store.state.buildings).toHaveLength(0);
+  });
+});
+
+describe('fingers while drawing a field', () => {
+  it('one draws and two move the map', () => {
+    expect(touchesFor('field').ONE).toBeNull();
+    expect(touchesFor('field').TWO).toBe(touchesFor('path').TWO);
+  });
+});

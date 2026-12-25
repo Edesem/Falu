@@ -6,6 +6,7 @@ import { FestivalPanel } from './FestivalPanel';
 import { JobBoard } from './JobBoard';
 import { Icon, type IconName } from './icons';
 import { KnowHow } from './KnowHow';
+import { FieldBar } from './FieldBar';
 import { MoveBar } from './MoveBar';
 import { RegionPanel } from './RegionPanel';
 import { useAudio } from './audio';
@@ -86,6 +87,7 @@ export function Dock() {
   return (
     <div className="dock-area">
       <MoveBar />
+      <FieldBar />
       {current && (
         <div className={`dock-panel ${current.id}-panel`} key={`${current.id} ${about?.n ?? ''}`}>
           <button className="small close" aria-label="Close panel" onClick={() => setOpen(null)}>

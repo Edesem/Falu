@@ -16,7 +16,7 @@ import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
 import { CameraSlide } from './cameraSlide';
 import { CameraFollow, PressTravel } from './cameraFollow';
-import { HeldKeys, appliesOnRelease, Fingers, leftLetGoInChord, mouseButtonsFor, touchesFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
+import { HeldKeys, appliesOnRelease, Fingers, leftLetGoInChord, mouseButtonsFor, touchesFor, isClick, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
 import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
@@ -90,11 +90,13 @@ import { buildVineyardSlopes } from './vineyardSlopes';
 import { buildCrossings, buildStreams } from './streams';
 import { buildOutline } from './selectionOutline';
 import { outlineGeometry } from './fieldOutline';
+import { addCorner, dragRectangle, fieldTool, finishDraft, hoverDraft, snapPoint, stepBack, undoCorner, type FieldTool } from './fieldDraft';
+import { fieldPreview } from './fieldPreview';
 import { shapeHash } from '../sim/map';
 import { freeze } from './staticMatrix';
 import { disposeScene } from './disposeScene';
 import { FestivalDecorations } from './festivalDecor';
-import { markShared } from './materials';
+import { isShared, markShared } from './materials';
 import { buildGroundMesh, footingHeight, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked, selectionFor } from './picking';
@@ -512,6 +514,24 @@ export function VillageView() {
     fieldEdge.frustumCulled = false;
     scene.add(fieldEdge);
     let fieldEdgeKey = -1;
+
+    // The field tool's drawing, rebuilt when it or the village changes.
+    const draft = new THREE.Group();
+    scene.add(draft);
+    let drafted: unknown = null;
+    let draftedVersion = -1;
+    function showDraft() {
+      const { tool, photo } = uiRef.current;
+      const shown = photo || tool?.type !== 'field' ? null : tool;
+      if (shown === drafted && (!shown || store.version === draftedVersion)) return;
+      drafted = shown;
+      draftedVersion = store.version;
+      for (const child of [...draft.children]) {
+        child.traverse((o) => o instanceof THREE.Mesh && !isShared(o.geometry) && o.geometry.dispose());
+        draft.remove(child);
+      }
+      if (shown) draft.add(fieldPreview(store.state, shown, (x, y) => terrainHeight(store.state.map, x, y)));
+    }
     // A golden halo around the selected rock, bush or tree, rebuilt when the selection changes.
     let halo: THREE.Group | null = null;
     let haloFor: THREE.Object3D | null = null;
@@ -983,9 +1003,54 @@ export function VillageView() {
       notify(refusal ?? (noBuilder ? 'Marked out. Give someone the builder job to pave it.' : null));
     }
 
+    // A press with the field tool: a click sets a corner, a drag pulls out a rectangle.
+    let fieldPress: { x: number; y: number; at: [number, number] } | null = null;
+    /** Puts the drawing that is now in hand into the tool, so the bar and the ground both show it. */
+    function setDraft(next: FieldTool) {
+      uiRef.current.setTool(next);
+      uiRef.current = { ...uiRef.current, tool: next };
+    }
+    function finishField(tool: FieldTool, points: [number, number][]) {
+      const err = finishDraft(store, tool.mode, points);
+      const noBuilder = tool.mode === 'add' && !store.state.villagers.some((v) => v.job === 'builder');
+      uiRef.current.notify(err ?? (noBuilder ? 'Marked out. Give someone the builder job to sow it.' : null));
+      // A refused drawing stays, to be put right.
+      setDraft(err ? { ...tool, points, hover: undefined } : fieldTool(tool.mode));
+    }
+    function addFieldCorner(tool: FieldTool, at: [number, number]) {
+      const next = addCorner(tool.points, snapPoint(store.state, at).point);
+      if (next.closed) finishField(tool, next.closed);
+      else setDraft({ ...tool, points: next.points, hover: undefined });
+    }
+    /** The outline follows the pointer: the rectangle being dragged, or the next corner. */
+    function moveDraft(tool: FieldTool, e: PointerEvent) {
+      const at = pointUnder(e);
+      if (!at) return;
+      const to = snapPoint(store.state, at).point;
+      const dragging = fieldPress && !tool.points.length && !isClick(fieldPress, { x: e.clientX, y: e.clientY });
+      // A finger has nothing to hover with.
+      if (!dragging && e.pointerType === 'touch') return;
+      const next = dragging ? { ...tool, hover: dragRectangle(store.state, snapPoint(store.state, fieldPress!.at).point, to) } : hoverDraft(tool, to);
+      const last = tool.hover?.at(-1);
+      const moved = next.hover?.at(-1);
+      if (!!last !== !!moved || (last && moved && Math.hypot(last[0] - moved[0], last[1] - moved[1]) > 0.04)) setDraft(next);
+    }
+    function releaseField(e: PointerEvent) {
+      const press = fieldPress;
+      fieldPress = null;
+      const { tool } = uiRef.current;
+      if (!press || tool?.type !== 'field') return;
+      // Let go over a panel, the press is given up.
+      const at = document.elementFromPoint(e.clientX, e.clientY) === renderer.domElement ? pointUnder(e) : null;
+      if (!at) return setDraft({ ...tool, hover: undefined });
+      if (!tool.points.length && !isClick(press, { x: e.clientX, y: e.clientY })) {
+        finishField(tool, dragRectangle(store.state, snapPoint(store.state, press.at).point, snapPoint(store.state, at).point));
+      } else addFieldCorner(tool, at);
+    }
+
     function applyTool(x: number, y: number) {
       const { tool, notify } = uiRef.current;
-      if (!tool || tool.type === 'path') return;
+      if (!tool || tool.type === 'path' || tool.type === 'field') return;
       const err =
         tool.type === 'remove'
           ? removeAt(store, x, y)
@@ -1008,7 +1073,7 @@ export function VillageView() {
       shownVersion = store.version;
       // A preview stood by a tap stays put, wherever the finger goes to move the map.
       const at: [number, number] | null = tool?.type === 'building' && tool.at ? [tool.at.x, tool.at.y] : pointer;
-      if (!at || !tool || tool.type === 'path') {
+      if (!at || !tool || tool.type === 'path' || tool.type === 'field') {
         hover.visible = false;
         ghost.visible = false;
         if (buildingGhost) buildingGhost.obj.visible = false;
@@ -1128,7 +1193,8 @@ export function VillageView() {
         if (at) stroke.pointer({ x: at[0], y: at[1] });
         showPreview();
       }
-      const at = tool?.type === 'path' ? null : pointUnder(e);
+      if (tool?.type === 'field') moveDraft(tool, e);
+      const at = tool?.type === 'path' || tool?.type === 'field' ? null : pointUnder(e);
       // A selected villager: show a pointing cursor over anything they can be sent to.
       const hasVillagers = selectedVillagerIds(uiRef.current.selection).length > 0;
       renderer.domElement.style.cursor = !tool && hasVillagers && orderTarget(pickAt(e), e) ? 'pointer' : '';
@@ -1201,6 +1267,7 @@ export function VillageView() {
       if (pinching) {
         dropBox();
         dropStroke();
+        fieldPress = null;
         return;
       }
       if (e.button === 2) rightPressedAt = { x: e.clientX, y: e.clientY };
@@ -1214,6 +1281,12 @@ export function VillageView() {
         stroke = new PathStroke({ leash, minSpacing, simplifyEpsilon, snapRadius });
         stroke.setShiftStraight(e.shiftKey);
         stroke.pointer({ x: at[0], y: at[1] });
+        return;
+      }
+      // Alt+drag is left to the camera.
+      if (tool?.type === 'field' && !e.altKey) {
+        const at = pointUnder(e);
+        if (at) fieldPress = { x: e.clientX, y: e.clientY, at };
         return;
       }
       if (tool) {
@@ -1346,6 +1419,7 @@ export function VillageView() {
         else dropStroke();
       }
       if (boxing && e.button === 0) endBox(e);
+      if (e.button === 0 && fieldPress) return releaseField(e);
       if (e.button === 0) {
         // Let go over a panel, the press is given up.
         const onMap = document.elementFromPoint(e.clientX, e.clientY) === renderer.domElement;
@@ -1369,6 +1443,21 @@ export function VillageView() {
       controls.mouseButtons.LEFT = mouseButtonsFor(e.altKey).LEFT as THREE.MOUSE;
       // Esc first drops a path being dragged; only then does it put the tool away.
       if (e.key === 'Escape' && e.type === 'keydown' && stroke) return dropStroke();
+      const { tool } = uiRef.current;
+      if (tool?.type === 'field' && e.type === 'keydown' && !underPhoneNote() && !(e.target instanceof HTMLInputElement)) {
+        const back = e.key === 'Escape' ? stepBack(tool) : null;
+        if (back) {
+          fieldPress = null;
+          return setDraft(back);
+        }
+        if (e.key === 'Backspace') return setDraft({ ...tool, points: undoCorner(tool.points), hover: undefined });
+        if (e.key === 'Enter') {
+          // Or the focused card in the Build menu would be pressed, and put the tool away.
+          e.preventDefault();
+          if (tool.points.length) finishField(tool, tool.points);
+          return;
+        }
+      }
       if (!underPhoneNote() && putsToolAway(e, !!uiRef.current.photo)) {
         uiRef.current.setTool(null);
         hover.visible = false;
@@ -1551,6 +1640,7 @@ export function VillageView() {
           idleMarkers.delete(id);
         }
 
+      showDraft();
       const sel = uiRef.current.selection;
       let target: THREE.Object3D | undefined;
       let ringSize = 0.5;

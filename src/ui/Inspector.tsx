@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { calendarOf } from '../sim/calendar';
 import { geesePerPen } from '../sim/geese';
 import { styleOf } from '../sim/regionalStyles';
@@ -28,6 +29,9 @@ import { TowerCard } from './TowerCard';
 import { isChurch } from '../sim/churches';
 import { PixelSelect } from './PixelSelect';
 import { useUi } from './uiState';
+import { AREA_PER_FARMER, fieldArea, fieldPlaces } from '../sim/fields';
+import { sharedPlace } from '../sim/workShare';
+import { fieldMetres, fieldTool } from '../view/fieldDraft';
 import { useGame } from './useGame';
 
 const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes', outcrop: 'rock outcrops', sheep: 'sheep' } as const;
@@ -229,7 +233,8 @@ export function Inspector() {
       {b.done && b.kind === 'saltWorks' && <p>Salt in store saves half of the food that would spoil, and is used up doing it</p>}
       {b.done && b.kind === 'pressHouse' && <p>The vintners' grapes are pressed here: without it there is no wine</p>}
       {b.done && <Intermediates state={state} kind={b.kind} />}
-      {b.done && b.kind !== 'house' && (
+      {b.kind === 'field' && <FieldCard state={state} field={b} />}
+      {b.done && b.kind !== 'house' && b.kind !== 'field' && (
         <p>
           <button className="small" onClick={() => notify(game.dispatch({ type: 'rotateBuilding', buildingId: b.id, steps: -1 }))}>
             Turn left
@@ -239,7 +244,7 @@ export function Inspector() {
           </button>
         </p>
       )}
-      {b.done && !BUILDING_SPECS[b.kind].founding && (
+      {b.done && !BUILDING_SPECS[b.kind].founding && b.kind !== 'field' && (
         <p>
           <button
             className="small"
@@ -281,6 +286,63 @@ export function Inspector() {
       )}
       {b.done ? b.kind !== 'house' && <p>Finished</p> : <SiteProgress status={siteStatus(state, b, game.dayFraction)} takingDown={b.takeDown !== undefined} />}
     </section>
+  );
+}
+
+/** A field's size, the farmers it feeds and how well they are spread over it, and the ways to reshape or remove it. */
+function FieldCard({ state, field }: { state: GameState; field: Building }) {
+  const game = useGame();
+  const { setTool, select, notify } = useUi();
+  const [asking, setAsking] = useState(false);
+  // Selecting another field starts the question over.
+  useEffect(() => setAsking(false), [field.id]);
+  const farmers = state.villagers.filter((v) => v.job === 'farmer' && sharedPlace(state, v, 'farmer', 'field')?.building.id === field.id).length;
+  const used = Math.round(Math.min(1, (farmers * AREA_PER_FARMER) / fieldArea(field)) * 100);
+  const take = (mode: 'add' | 'cut') => {
+    setTool(fieldTool(mode));
+    select(null);
+  };
+  return (
+    <>
+      <p className="facts">{fieldMetres(field)} m²</p>
+      {field.done && (
+        <p>
+          {farmers} of {fieldPlaces(field)} {fieldPlaces(field) === 1 ? 'farmer' : 'farmers'} · {used}% of the land worked
+        </p>
+      )}
+      <p>
+        <button className="small" onClick={() => take('add')}>
+          Extend
+        </button>{' '}
+        <button className="small" onClick={() => take('cut')}>
+          Cut away
+        </button>
+      </p>
+      {asking ? (
+        <div className="save-confirm" role="group" aria-label="Remove field" onKeyDown={(e) => e.key === 'Escape' && setAsking(false)}>
+          <p>Remove this whole field? Its crops are lost.</p>
+          <button type="button" autoFocus onClick={() => setAsking(false)}>
+            Keep it
+          </button>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              notify(game.dispatch({ type: 'removeField', buildingId: field.id }));
+              select(null);
+            }}
+          >
+            Remove for good
+          </button>
+        </div>
+      ) : (
+        <p>
+          <button className="small" onClick={() => setAsking(true)}>
+            Remove field
+          </button>
+        </p>
+      )}
+    </>
   );
 }
 
