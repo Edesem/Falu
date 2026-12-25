@@ -430,3 +430,27 @@ describe('blockedAt among many nodes', () => {
     expect(blockedAt({ ...w, nodes: nodes.filter((n) => n.id !== 1) }, 5, 5)).toBe(false);
   });
 });
+
+describe('findPath among many nodes', () => {
+  it('looks only at the nodes a walk could meet, once it knows where they stand', () => {
+    let looks = 0;
+    const far = Array.from({ length: 50 }, (_, i) => {
+      const n: GameNode = { id: 1000 + i, kind: 'tree', x: 0, y: 0, amount: 10 };
+      Object.defineProperty(n, 'x', { get: () => (looks++, 35) });
+      Object.defineProperty(n, 'y', { get: () => (looks++, 35) });
+      return n;
+    });
+    const w = meadow({ nodes: [...far, node('stone', 6, 5)] });
+    findPath(w, [4, 5], [8, 5]);
+    looks = 0;
+    expect(findPath(w, [4, 5], [8, 5])!.length).toBeGreaterThan(2);
+    expect(looks).toBe(0);
+  });
+
+  it('still goes round a big outcrop that only just reaches into the walk', () => {
+    const w = meadow({ nodes: [node('outcrop', 10, 10.9)] });
+    const way = findPath(w, [5, 10], [15, 10])!;
+    for (const [x, y] of samples(way)) expect(blockedAt(w, x, y + (y > 10 ? -1e-6 : 0))).toBe(false);
+    expect(way.length).toBeGreaterThan(2);
+  });
+});

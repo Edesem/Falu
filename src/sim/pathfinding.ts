@@ -4,7 +4,7 @@ import { roadRoute, routeCost } from './roads';
 import { closestOnSegment, obbCorners, pointInObb, type Pt } from './geom';
 import { turnKey, type Building, type GameMap, type Plot } from './map';
 import type { GameNode } from './nodes';
-import { anyStandingWithin } from './nodeIndex';
+import { anyStandingWithin, standingWithin } from './nodeIndex';
 import { pathCrossings, type Crossing } from './crossings';
 import { greenDressOn, greenSolids } from './greenLayout';
 import { inSolid, solidBox, WALK_OVER } from './solid';
@@ -45,8 +45,8 @@ const GREEN_GAP = 0.06;
 
 /** How wide each kind of node is to someone walking: a tree is its trunk, not its crown, so people can wind between the trees of a forest. */
 const RADIUS = balance.orders.collision.radius as Record<string, number>;
-/** The furthest from its middle that any node stands in the way. */
-const WIDEST_NODE = Math.max(0.3, ...Object.values(RADIUS)) + WALK_CLEARANCE;
+/** How wide the widest kind of node is. */
+const WIDEST_NODE = Math.max(0.3, ...Object.values(RADIUS));
 
 /**
  * Whether a node is standing in the way: everything but sheep, which wander. Picked-clean bushes count too (they are small,
@@ -225,7 +225,9 @@ function obstaclesFor(world: PathWorld, from: Pt, to: Pt, bound: number, grow: n
     out.push((hugging(from) || hugging(to)) && !pointInObb(from, box) && !pointInObb(to, box) ? boxShape(box, 0) : grown);
   }
   for (const p of world.plots) if (near(p.x, p.y, Math.hypot(p.w, p.h) / 2 + grow)) out.push(boxShape(p, grow));
-  for (const n of world.nodes) {
+  // A walk no longer than `bound` stays within half of it of the middle: a map has thousands of trees, and most are nowhere near.
+  const nodes = bound === Infinity ? world.nodes : standingWithin(world.nodes, (from[0] + to[0]) / 2, (from[1] + to[1]) / 2, bound / 2 + WIDEST_NODE + grow);
+  for (const n of nodes) {
     if (!solidNode(n)) continue;
     const r = (RADIUS[n.kind] ?? 0.3) + grow;
     if (near(n.x, n.y, r)) out.push(circleShape(n.x, n.y, r));
@@ -276,7 +278,7 @@ export function blockedAt(world: PathWorld, x: number, y: number): boolean {
   if (inWater(map, x, y)) return true;
   if (inSolid(world.buildings, x, y) || world.buildings.some((b) => WALK_OVER.includes(b.kind) && pointInObb([x, y], b)) || world.plots.some((p) => pointInObb([x, y], p))) return true;
   // Asked for every load carried, every frame: only the nodes near the spot are looked at.
-  return anyStandingWithin(world.nodes, x, y, WIDEST_NODE, (n) => solidNode(n) && Math.hypot(n.x - x, n.y - y) < (RADIUS[n.kind] ?? 0.3) + WALK_CLEARANCE);
+  return anyStandingWithin(world.nodes, x, y, WIDEST_NODE + WALK_CLEARANCE, (n) => solidNode(n) && Math.hypot(n.x - x, n.y - y) < (RADIUS[n.kind] ?? 0.3) + WALK_CLEARANCE);
 }
 
 const WATER_GAP = balance.orders.collision.waterGap;
