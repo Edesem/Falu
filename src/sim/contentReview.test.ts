@@ -27,7 +27,7 @@ describe('content review hook', () => {
 
   it('knows every data file, so a new one cannot slip past reviewers', () => {
     // These hold numbers and rules only; festivals and the Saxon and Roma wording are read entry by entry.
-    const others = ['balance', 'goals', 'festivals', 'cultureTexts'];
+    const others = ['balance', 'goals', 'neighbourPlans', 'festivals', 'cultureTexts'];
     const found = Object.keys(import.meta.glob('./*.json')).map((p) => p.slice(2, -'.json'.length));
     expect(found.sort()).toEqual([...Object.keys(files), ...others].sort());
   });

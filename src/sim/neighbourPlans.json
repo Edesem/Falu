@@ -1,0 +1,64 @@
+{
+  "source": "Lane plans drawn after common Transylvanian village shapes: the street village, the village round a green, the crossroads village and the scattered hill village. Points run from -1 to 1 across the village's ground.",
+  "plans": {
+    "street": {
+      "lanes": [
+        [[-0.97, 0.08], [-0.6, 0.02], [-0.3, -0.05], [0, -0.21], [0.3, -0.05], [0.6, 0], [0.97, -0.08]],
+        [[-0.42, -0.01], [-0.2, 0.13], [0, 0.18], [0.2, 0.13], [0.42, -0.01]],
+        [[0.04, 0.18], [0.1, 0.5], [0.04, 0.95]]
+      ],
+      "green": [0, -0.01]
+    },
+    "green": {
+      "lanes": [
+        [[0, -0.27], [0.24, -0.16], [0.28, 0.08], [0.12, 0.27], [-0.14, 0.26], [-0.28, 0.06], [-0.22, -0.17], [0, -0.27]],
+        [[0.02, -0.27], [0.08, -0.6], [0, -0.95]],
+        [[0.2, 0.2], [0.5, 0.42], [0.76, 0.58]],
+        [[-0.26, 0.12], [-0.6, 0.3], [-0.88, 0.34]]
+      ],
+      "green": [0, 0]
+    },
+    "crossroads": {
+      "lanes": [
+        [[-0.96, 0.1], [-0.5, 0.1], [0, 0.18], [0.5, 0.12], [0.96, 0.16]],
+        [[-0.16, -0.95], [-0.2, -0.5], [-0.16, 0], [-0.17, 0.16], [-0.08, 0.55], [-0.14, 0.95]],
+        [[-0.19, -0.3], [0.08, -0.3], [0.26, -0.18], [0.3, 0.15]]
+      ],
+      "green": [0.05, -0.06]
+    },
+    "winding": {
+      "lanes": [
+        [[-0.86, -0.42], [-0.5, -0.4], [-0.2, -0.1], [0.05, 0.2], [0.4, 0.3], [0.65, 0.55], [0.72, 0.66]],
+        [[-0.2, -0.1], [-0.02, -0.28], [0.25, -0.5], [0.3, -0.9]],
+        [[0.02, -0.31], [0.3, -0.12], [0.36, 0.28]],
+        [[-0.12, 0.0], [-0.42, 0.3], [-0.46, 0.6], [-0.36, 0.88]]
+      ],
+      "green": [0.08, -0.04]
+    }
+  },
+  "plansOf": {
+    "hungarian": { "street": 0.4, "crossroads": 0.35, "green": 0.25 },
+    "saxon": { "street": 0.6, "green": 0.4 },
+    "romanian": { "winding": 0.5, "crossroads": 0.25, "green": 0.25 },
+    "roma": { "winding": 0.5, "green": 0.5 }
+  },
+  "houses": { "small": 6, "middling": 10, "large": 15 },
+  "outbuildings": { "small": 3, "middling": 5, "large": 8 },
+  "plotGap": { "hungarian": 0.3, "saxon": 0.12, "romanian": 0.6, "roma": 0.35 },
+  "common": ["orchard", "field", "storehouse", "field"],
+  "bySpecialty": {
+    "food": ["field", "mill", "cowshed", "bakery"],
+    "wood": ["woodcutterHut", "carverWorkshop", "storehouse"],
+    "reed": ["gatherersHut", "goosePen", "storehouse"],
+    "clay": ["clayPit", "storehouse", "bakery"],
+    "stone": ["quarry", "storehouse", "cowshed"],
+    "cloth": ["sheepfold", "embroideryWorkshop", "spinningHouse"]
+  },
+  "byCulture": {
+    "hungarian": ["goosePen", "vineyard", "spinningHouse"],
+    "romanian": ["sheepfold", "orchard", "dairy"],
+    "saxon": ["pressHouse", "vineyard", "cowshed"],
+    "roma": ["goosePen", "orchard", "carverWorkshop"]
+  },
+  "stacks": { "food": "haystack", "wood": "logPile", "reed": "reedStack", "clay": "brickStack", "stone": "stoneBlocks", "cloth": "clothRack" }
+}

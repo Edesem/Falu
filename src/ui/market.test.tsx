@@ -91,8 +91,8 @@ describe('MarketDay neighbours', () => {
   it('lists every neighbour with its culture, size, personality and specialty', () => {
     const store = new GameStore(createFullVillage(4));
     store.state.neighbours = [
-      { name: 'Nyírfalva', culture: 'hungarian', specialty: 'wood', personality: 'proud', size: 'small', x: 0, y: 0, foundOn: 0 },
-      { name: 'Rosendorf', culture: 'saxon', specialty: 'cloth', personality: 'busy', size: 'large', x: 0, y: 0, foundOn: 0 },
+      { name: 'Nyírfalva', culture: 'hungarian', specialty: 'wood', personality: 'proud', size: 'small', x: 0, y: 0, radius: 6, foundOn: 0 },
+      { name: 'Rosendorf', culture: 'saxon', specialty: 'cloth', personality: 'busy', size: 'large', x: 0, y: 0, radius: 6, foundOn: 0 },
     ];
     openMarket(store.state);
     renderWith(<MarketDay />, store);
@@ -112,8 +112,8 @@ describe('MarketDay with a neighbour not yet found', () => {
   it('has no stall for it, and sells to the one shown', () => {
     const store = new GameStore(createFullVillage());
     store.state.neighbours = [
-      { name: 'Nyírfalva', culture: 'hungarian', specialty: 'wood', personality: 'proud', size: 'small', x: 0, y: 0 },
-      { name: 'Rosendorf', culture: 'saxon', specialty: 'cloth', personality: 'busy', size: 'large', x: 0, y: 0, foundOn: 0 },
+      { name: 'Nyírfalva', culture: 'hungarian', specialty: 'wood', personality: 'proud', size: 'small', x: 0, y: 0, radius: 6 },
+      { name: 'Rosendorf', culture: 'saxon', specialty: 'cloth', personality: 'busy', size: 'large', x: 0, y: 0, radius: 6, foundOn: 0 },
     ];
     openMarket(store.state);
     renderWith(<MarketDay />, store);

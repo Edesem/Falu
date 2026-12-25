@@ -9,7 +9,7 @@ const village = (location: string, seed = 1): GameState => {
   s.location = location;
   return s;
 };
-const neighbour = (name: string): Neighbour => ({ name, culture: 'hungarian', specialty: 'food', personality: 'quiet', size: 'small', x: 0, y: 0, foundOn: 0 });
+const neighbour = (name: string): Neighbour => ({ name, culture: 'hungarian', specialty: 'food', personality: 'quiet', size: 'small', x: 0, y: 0, radius: 6, foundOn: 0 });
 
 /** Candidates drawn one after another until `n` of them are Hungarian. */
 function hungarians(s: GameState, n = 3) {

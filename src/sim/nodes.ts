@@ -379,7 +379,7 @@ export function plantProblem(state: GameState, x: number, y: number): string | n
   if (state.nodes.some((n) => n.kind !== 'tree' && Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind])) return 'Something else is growing there';
   if (!clearOf([...state.plots, ...state.buildings], x, y, room)) return 'Too close to a building or plot';
   if (state.places.some((p) => Math.hypot(p.x - x, p.y - y) < room + balance.places.radius)) return 'Something else is there';
-  if (state.neighbours.some((n) => n.foundOn !== undefined && Math.hypot(n.x - x, n.y - y) < room + balance.neighbours.radius)) return 'Another village lies there';
+  if (state.neighbours.some((n) => n.foundOn !== undefined && Math.hypot(n.x - x, n.y - y) < room + n.radius)) return 'Another village lies there';
   if (distanceToPaths(state, x, y) < balance.paths.width / 2 + room) return 'Too close to a path';
   if (state.resources.wood < P.cost.wood) return `Saplings cost ${P.cost.wood} wood`;
   return null;

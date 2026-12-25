@@ -13,7 +13,7 @@ import { calendarOf } from './calendar';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { newEvents } from './events';
 import { LEGACY_NEIGHBOURS, unplaced } from './neighbours';
-import { clearVillageGround, placeNeighbours } from './neighbourSites';
+import { clearVillageGround, placeNeighbours, settleGround } from './neighbourSites';
 import { newProgression, takePresent, TIERS } from './progression';
 import { placeDef, placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
@@ -268,6 +268,8 @@ export function deserialize(json: string): GameState {
     placeNeighbours(state);
     for (const n of state.neighbours) n.foundOn = state.day;
   }
+  // The size of a village's ground arrived without a save-version bump.
+  settleGround(state);
   // Villages found before they were drawn still have trees on their ground.
   clearVillageGround(state);
   // Before version 15 houses did not age: every one is taken as sound on the day the save is loaded.

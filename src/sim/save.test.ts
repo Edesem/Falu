@@ -126,11 +126,12 @@ describe('v5 save fixture', () => {
     const old = JSON.parse(raw);
     expect(old.version).toBe(5);
     const loaded = deserialize(raw);
-    // Those now under a neighbouring village are cleared away.
-    const stays = (old.state.nodes as { x: number; y: number }[]).filter((n) =>
-      loaded.neighbours.every((v) => Math.hypot(n.x + 0.5 - v.x, n.y + 0.5 - v.y) > balance.neighbours.radius),
-    );
-    expect(loaded.nodes.map((n) => [n.x, n.y])).toEqual(stays.map((n) => [n.x + 0.5, n.y + 0.5]));
+    // Those where a neighbouring village now stands are cleared away; every other one is there still.
+    const at = (n: { x: number; y: number }) => `${n.x},${n.y}`;
+    const left = new Set(loaded.nodes.map(at));
+    const moved = (old.state.nodes as { x: number; y: number }[]).map((n) => ({ x: n.x + 0.5, y: n.y + 0.5 }));
+    expect(loaded.nodes.map(at)).toEqual(moved.map(at).filter((k) => left.has(k)));
+    for (const n of moved) if (!left.has(at(n))) expect(loaded.neighbours.some((v) => Math.hypot(n.x - v.x, n.y - v.y) <= v.radius + balance.neighbours.treeGap)).toBe(true);
     for (let i = 0; i < 10; i++) advanceDay(loaded);
     expect(loaded.day).toBe(old.state.day + 10);
   });

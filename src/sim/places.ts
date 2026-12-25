@@ -44,7 +44,7 @@ function freeSpot(s: GameState, rng: () => number, reach: readonly [number, numb
     const d = distance(centre, { x, y });
     if (d < reach[0] || d > reach[1] || (hidden && isExplored(s, x, y))) continue;
     if (s.places.some((q) => distance([x, y], q) < P.spacing)) continue;
-    if (s.neighbours.some((n) => distance([x, y], n) < P.spacing)) continue;
+    if (s.neighbours.some((n) => distance([x, y], n) < Math.max(P.spacing, n.radius + P.room))) continue;
     // Room to stand and to be seen: no trunk, rock, wall or water against it.
     if (anyTreeWithin(s.nodes, x, y, P.room, (n) => distance([x, y], n) < P.room)) continue;
     if (s.nodes.some((n) => n.kind !== 'tree' && distance([x, y], n) < P.room)) continue;

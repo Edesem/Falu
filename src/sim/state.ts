@@ -44,6 +44,8 @@ export interface NeighbourProfile {
 export interface Neighbour extends NeighbourProfile {
   x: number;
   y: number;
+  /** How far its ground reaches: nothing of yours is built or planted on it (see `balance.neighbours.radius`). */
+  radius: number;
   /** The day a villager found it; until then it is unknown. */
   foundOn?: number;
   /** 0 to 100 (see `friendship.ts`); unset is 0. */
