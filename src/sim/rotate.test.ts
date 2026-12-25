@@ -58,7 +58,7 @@ describe('turning a finished building', () => {
 
   it('is refused when the turned building would not fit, and nothing changes', () => {
     const s = createFullVillage(1);
-    const field = built(s, 'field');
+    const field = built(s, 'orchard');
     // Another building just off one side: clear of the square field, but not of its turned corner.
     addBuilding(s, 'storehouse', { x: field.x + 2.1, y: field.y, rot: 0 }, { done: true });
     expect(rotate(s, field.id, 3)).toMatch(/open land/);
@@ -89,7 +89,7 @@ describe('turning a finished building', () => {
 
   it('forgets the remembered walking routes and free room', () => {
     const s = createFullVillage(1);
-    const b = built(s, 'field');
+    const b = built(s, 'orchard');
     const [from, to]: [[number, number], [number, number]] = [[b.x - 4, b.y], [b.x + 4, b.y]];
     const route = routeBetween(s, from, to);
     const key = spotKey(s);
@@ -178,7 +178,7 @@ describe('turning a finished building', () => {
 
   it('does not call a turned building new in the village log', () => {
     const s = createFullVillage(1);
-    const field = built(s, 'field');
+    const field = built(s, 'orchard');
     const v = s.villagers[0];
     v.task = { type: 'go', x: field.x + 1.8, y: field.y, fromX: field.x + 5, fromY: field.y, walked: 0, previousJob: 'idle' } as never;
     expect(rotate(s, field.id, 3)).toBeNull();
@@ -194,7 +194,7 @@ describe('turning a finished building', () => {
 
   it('levels its ground with a neighbouring pad its turned corner now touches', () => {
     const s = createFullVillage(1);
-    const field = built(s, 'field');
+    const field = built(s, 'orchard');
     const own = s.map.pads.find((p) => p.ownerId === field.id)!;
     const level = own.level + 0.4;
     s.map.pads.push({ x: field.x + 2.5, y: field.y, rot: 0, w: 0.6, h: 0.6, level, blend: own.blend, ownerId: -1 });
@@ -204,7 +204,7 @@ describe('turning a finished building', () => {
 
   it('is still refused by a second thing in the way, when another was already too close', () => {
     const s = createFullVillage(1);
-    const field = built(s, 'field');
+    const field = built(s, 'orchard');
     // One neighbour already touches it; the turned corner would reach a second one.
     addBuilding(s, 'storehouse', { x: field.x - 1.8, y: field.y, rot: 0 }, { done: true });
     addBuilding(s, 'storehouse', { x: field.x + 2.1, y: field.y, rot: 0 }, { done: true });
@@ -217,14 +217,14 @@ describe('the people around a turned building', () => {
   const near = (a: [number, number], b: [number, number]) => expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(0.05);
   const drawn = (s: GameState, v: Villager) => villagerPosition(s, v, s.dayClock, true);
 
-  /** A field with everyone idle but one farmer, at midday. */
+  /** A reed bed with everyone idle but one reed cutter, at midday (fields are redrawn, never turned). */
   function farm() {
     const s = createInitialState(1);
-    const field = built(s, 'field');
+    const field = built(s, 'reedBed');
     for (const o of s.villagers) o.job = 'idle';
-    s.buildings = s.buildings.filter((b) => b.kind !== 'field' || b === field);
+    s.buildings = s.buildings.filter((b) => b.kind !== 'reedBed' || b === field);
     const v = s.villagers.find((x) => x.age >= 20)!;
-    v.job = 'farmer';
+    v.job = 'reedCutter';
     s.day = balance.daysPerSeason;
     s.dayClock = 0.6;
     return { s, field, v };
@@ -258,7 +258,7 @@ describe('the people around a turned building', () => {
 
   it('carry on a round from where they are', () => {
     const { s, field, v } = farm();
-    v.round = { job: 'farmer', leg: 'back', t: 0.5, at: [field.x - 4, field.y], door: [field.x + 4, field.y] };
+    v.round = { job: 'reedCutter', leg: 'back', t: 0.5, at: [field.x - 4, field.y], door: [field.x + 4, field.y] };
     const before = drawn(s, v);
     expect(rotate(s, field.id, 3)).toBeNull();
     near(drawn(s, v), before);

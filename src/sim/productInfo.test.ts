@@ -65,6 +65,8 @@ describe('the chain of each product', () => {
     const s = baking();
     addBuilding(s, 'mill', { x: 14, y: 14, rot: 0 }, { done: true });
     addBuilding(s, 'bakery', { x: 20, y: 14, rot: 0 }, { done: true });
+    // Room for all nine farmers: the harvest is limited by the land.
+    for (let i = 0; i < 3; i++) addBuilding(s, 'field', { x: 26 + 4 * i, y: 14, rot: 0 }, { done: true });
     for (let i = 0; i < 9; i++) work(s, 'farmer');
     work(s, 'miller');
     work(s, 'baker');

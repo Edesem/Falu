@@ -198,7 +198,7 @@ describe('moving a building', () => {
     s.dayClock = 0.4;
     const spots = () => s.villagers.map((v) => villagerPosition(s, v, s.dayClock, true));
     const still = (before: [number, number][]) => spots().forEach(([x, y], i) => expect(Math.hypot(x - before[i][0], y - before[i][1])).toBeLessThan(0.1));
-    for (const kind of ['field', 'house'] as const) {
+    for (const kind of ['woodcutterHut', 'house'] as const) {
       const b = find(s, kind);
       let before = spots();
       expect(move(s, b, kind === 'house' ? plotFor(s) : freeSpot(s, b))).toBeNull();

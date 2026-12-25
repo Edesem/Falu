@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
-import { applyBuilderWork, moveCost, placementProblem } from '../sim/building';
+import { addBuilding, applyBuilderWork, moveCost, placementProblem } from '../sim/building';
 import { GameStore } from '../sim/store';
 import { createFullVillage, type GameState } from '../sim/state';
+import { unlockAll } from '../sim/unlocks';
+import { poseFor } from '../sim/testing/testPose';
 import { fmtCost } from './labels';
 import { Inspector } from './Inspector';
 import { MoveBar } from './MoveBar';
@@ -36,29 +38,26 @@ function show(s: GameState, id: number) {
 function village() {
   const s = createFullVillage(1);
   Object.assign(s.resources, { wood: 1000, reed: 1000, clay: 1000, stone: 1000 });
-  return { s, field: s.buildings.find((b) => b.kind === 'field')! };
+  unlockAll(s);
+  return { s, hut: addBuilding(s, 'storehouse', poseFor(s, 'storehouse'), { done: true }) };
 }
 
-/** The village with its field on the way to somewhere else. */
+/** The village with its storehouse on the way to somewhere else. */
 function moving() {
-  const { s, field } = village();
-  const others = { ...s, buildings: s.buildings.filter((b) => b !== field) };
-  for (let d = 4; d < 40; d += 0.5) {
-    const to = { x: Math.round(field.x + d), y: Math.round(field.y), rot: field.rot };
-    if (placementProblem(others, 'field', to) !== null) continue;
-    new GameStore(s).dispatch({ type: 'moveBuilding', buildingId: field.id, ...to });
-    return { s, down: s.buildings.find((b) => b.takeDown)!, up: s.buildings.find((b) => b.moveFrom)! };
-  }
-  throw new Error('no free spot');
+  const { s, hut } = village();
+  const others = { ...s, buildings: s.buildings.filter((b) => b !== hut) };
+  const to = poseFor(others, 'storehouse', { near: [hut.x + 8, hut.y], not: (p) => Math.hypot(p.x - hut.x, p.y - hut.y) < 4 });
+  new GameStore(s).dispatch({ type: 'moveBuilding', buildingId: hut.id, ...to });
+  return { s, down: s.buildings.find((b) => b.takeDown)!, up: s.buildings.find((b) => b.moveFrom)! };
 }
 
 describe('moving a building from its card', () => {
   it('names the price and picks the building up', () => {
-    const { s, field } = village();
-    show(s, field.id);
-    fireEvent.click(screen.getByRole('button', { name: `Move (${fmtCost(moveCost(s, field))})` }));
-    expect(tool).toMatchObject({ type: 'building', kind: 'field', moving: field.id });
-    expect(screen.getByRole('status').textContent).toContain(fmtCost(moveCost(s, field)));
+    const { s, hut } = village();
+    show(s, hut.id);
+    fireEvent.click(screen.getByRole('button', { name: `Move (${fmtCost(moveCost(s, hut))})` }));
+    expect(tool).toMatchObject({ type: 'building', kind: 'storehouse', moving: hut.id });
+    expect(screen.getByRole('status').textContent).toContain(fmtCost(moveCost(s, hut)));
     // Only decorations can be removed.
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
   });
@@ -68,7 +67,7 @@ describe('moving a building from its card', () => {
     show(s, down.id);
     expect(screen.getByText(/Being taken down/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Call off the move' }));
-    expect(s.buildings.filter((b) => b.kind === 'field')).toHaveLength(2);
+    expect(s.buildings.filter((b) => b.kind === 'storehouse')).toHaveLength(1);
     expect(s.buildings.some((b) => b.takeDown || b.moveFrom)).toBe(false);
   });
 
