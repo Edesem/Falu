@@ -152,7 +152,6 @@ describe('JobBoard out of season', () => {
     renderWith(<JobBoard />, new GameStore(state));
     const row = () => screen.getByTestId('job-clayDigger-count').closest('tr')!;
     expect(row().classList.contains('job-stalled')).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove clay digger' }));
     while (screen.getByTestId('job-clayDigger-count').textContent !== '0') fireEvent.click(screen.getByRole('button', { name: 'Remove clay digger' }));
     expect(row().classList.contains('job-stalled')).toBe(false);
     expect(screen.getByTestId('job-clayDigger-offseason')).toBeTruthy();
