@@ -27,13 +27,17 @@ const SHOTS = [
 async function draw({ shots, W, H }) {
   const source = await (await fetch('/src/view/greenModel.ts')).text();
   const THREE = await import(source.match(/"(\/node_modules\/\.vite\/deps\/three\.js[^"]*)"/)[1]);
-  const { GREEN, buildGreen, dressGreen } = await import('/src/view/greenModel.ts');
-  const { buildLinden, leafTint } = await import('/src/view/ezTreeLibrary.ts');
+  const { GREEN } = await import('/src/sim/greenLayout.ts');
+  const { buildGreen } = await import('/src/view/greenModel.ts');
+  const { dressGreen } = await import('/src/view/greenDress.ts');
+  const { buildTreeLibrary } = await import('/src/view/ezTreeLibrary.ts');
+  const { setPlantedTreeLibrary } = await import('/src/view/plantedTrees.ts');
+  const { FESTIVALS } = await import('/src/sim/festival.ts');
   const { LOOKS } = await import('/src/view/looks.ts');
   const { makePerson, animatePerson, figureScale } = await import('/src/view/people.ts');
   // The library as Vite serves it to the game's own lazy import.
   const lib = await (await fetch('/src/view/ezTreeLibrary.ts')).text();
-  const linden = buildLinden(await import(lib.match(/import\("([^"]*ez-tree[^"]*)"\)/)[1]), 1);
+  setPlantedTreeLibrary(buildTreeLibrary(await import(lib.match(/import\("([^"]*ez-tree[^"]*)"\)/)[1]), 1));
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(W, H);
@@ -119,20 +123,8 @@ async function draw({ shots, W, H }) {
       scene.add(field);
     }
 
-    const tall = new THREE.Group();
-    const wood = new THREE.Mesh(linden.branches, linden.bark);
-    tall.add(wood);
-    if (!winter) {
-      const leaf = linden.leaf.clone();
-      leaf.onBeforeCompile = linden.leaf.onBeforeCompile;
-      leaf.customProgramCacheKey = linden.leaf.customProgramCacheKey;
-      leaf.color.copy(leafTint('oak', new THREE.Color({ spring: '#6c9f3f', summer: '#4c7f33', autumn: '#dca72f' }[season])));
-      tall.add(new THREE.Mesh(linden.leaves, leaf));
-    }
-    tall.traverse((o) => o.isMesh && ((o.castShadow = true), (o.receiveShadow = true)));
-    tall.scale.setScalar(1.6);
-    scene.add(buildGreen(season, tall));
-    if (look) scene.add(dressGreen(look));
+    scene.add(buildGreen(season));
+    if (look) scene.add(dressGreen(look, { households: 6, choices: FESTIVALS.find((f) => f.id === look)?.choices?.map((c) => c.id) }));
 
     // The villagers: fiddlers on the stage, dancers in the ring, one or two looking on.
     const folk = [];
