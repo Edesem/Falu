@@ -1,0 +1,79 @@
+import type * as THREE from 'three';
+import balance from '../sim/balance.json';
+import { WITH_LAKE } from '../sim/testing/lakeGame';
+/** These tests place things anywhere on the map, so the fog is lifted. */
+import { createOpenInitialState as createInitialState } from '../sim/testing/openMap';
+import type { PathDraft } from '../sim/pathBrush';
+import { drawPath } from '../sim/paths';
+import type { GameState } from '../sim/state';
+import { createPathBrushView } from './pathBrushView';
+
+const P = balance.paths;
+
+function bareState(): GameState {
+  const s = createInitialState(3, 'T', 'bare', WITH_LAKE);
+  s.map.paths = [];
+  s.buildings = [];
+  s.plots = [];
+  s.nodes = [];
+  return s;
+}
+
+const spot = (s: GameState) => ({ x: s.map.clearing!.x + 1, y: s.map.clearing!.y + 1.5 });
+const drawn = (group: THREE.Group) => group.children.filter((c) => c.visible).length;
+
+describe('the path brush on the ground', () => {
+  it('paints a dragged stroke into the draft', () => {
+    const s = bareState();
+    const { x, y } = spot(s);
+    const brush = createPathBrushView();
+    brush.down(undefined, { erase: false, width: 1.1 }, [x, y], false);
+    expect(brush.active).toBe(true);
+    brush.move([x + 2, y]);
+    brush.move([x + 4, y]);
+    const out = brush.finish(s, [x + 4, y])!;
+    expect(brush.active).toBe(false);
+    expect(out.reason).toBeNull();
+    expect(out.draft.strokes).toHaveLength(1);
+    expect(out.draft.strokes[0].width).toBe(1.1);
+    // The stroke reaches where the pointer was let go.
+    expect(out.draft.strokes[0].points.at(-1)![0]).toBeGreaterThan(x + 3.8);
+  });
+
+  it('rubs out what the eraser is dragged over', () => {
+    const s = bareState();
+    const { x, y } = spot(s);
+    drawPath(s, [[x, y], [x + 6, y]]);
+    const brush = createPathBrushView();
+    brush.down(undefined, { erase: true, width: 1.5 }, [x + 6, y], false);
+    brush.move([x + 5, y]);
+    const out = brush.finish(s, [x + 5, y])!;
+    expect(out.draft.erasures).toEqual([{ trail: [[x + 6, y], [x + 5, y]], radius: 0.75 }]);
+  });
+
+  it('forgets a dropped stroke', () => {
+    const s = bareState();
+    const { x, y } = spot(s);
+    const brush = createPathBrushView();
+    brush.down(undefined, { erase: false, width: P.width }, [x, y], false);
+    brush.drop();
+    expect(brush.active).toBe(false);
+    expect(brush.finish(s, [x + 4, y])).toBeNull();
+  });
+
+  it('draws the draft and the brush ring only while the tool is in hand', () => {
+    const s = bareState();
+    const { x, y } = spot(s);
+    const brush = createPathBrushView();
+    const draft: PathDraft = { strokes: [{ points: [[x, y], [x + 4, y]], width: P.width }], erasures: [] };
+    const tool = { type: 'path', draft };
+    brush.hover([x, y]);
+    brush.show(s, tool, P.width);
+    expect(drawn(brush.group)).toBe(2);
+    brush.hover(null);
+    brush.show(s, tool, P.width);
+    expect(drawn(brush.group)).toBe(1);
+    brush.show(s, null, P.width);
+    expect(drawn(brush.group)).toBe(0);
+  });
+});

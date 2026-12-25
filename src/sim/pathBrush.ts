@@ -45,15 +45,15 @@ export function eraseDraft(state: GameState, draft: PathDraft, erasure: Erasure)
 }
 
 /** The stretches of the paths on the map that confirming would rub out, to show the player. */
-export function erasedParts(state: GameState, draft: PathDraft): Pt[][] {
-  const out: Pt[][] = [];
+export function erasedParts(state: GameState, draft: PathDraft): BrushStroke[] {
+  const out: BrushStroke[] = [];
   if (!draft.erasures.length) return out;
   for (const path of state.map.paths) {
     let run: Pt[] = [];
     for (const p of [...pathSamples(path), null]) {
       if (p && isErased(draft.erasures, p)) run.push(p);
       else {
-        if (polylineLength(run) > 0) out.push(run);
+        if (polylineLength(run) > 0) out.push({ points: run, width: path.width });
         run = [];
       }
     }

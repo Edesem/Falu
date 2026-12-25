@@ -79,7 +79,8 @@ describe('erasing from a draft', () => {
     expect(hit.erasures).toHaveLength(1);
     const gone = erasedParts(s, hit);
     expect(gone).toHaveLength(1);
-    expect(gone[0].every(([px]) => px >= x + 5 - P.sampleStep)).toBe(true);
+    expect(gone[0].width).toBe(P.width);
+    expect(gone[0].points.every(([px]) => px >= x + 5 - P.sampleStep)).toBe(true);
     // Nothing changes on the map until the player confirms.
     expect(lengths(s)[0]).toBeCloseTo(6);
   });

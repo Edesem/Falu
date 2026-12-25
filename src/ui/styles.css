@@ -1104,3 +1104,9 @@ body.dragging-villager, body.dragging-villager * { cursor: grabbing !important; 
 /* What visitors to a festival said (see visitors.ts). */
 .visitors { list-style: none; margin: 0 0 12px; padding: 0; }
 .visitors li { margin-bottom: 6px; }
+
+/* The path brush's controls, over the village while the tool is in hand. */
+.app .brush-bar { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 9px; padding: 9px 12px; white-space: nowrap; }
+.brush-bar button[aria-pressed='true'] { outline: 2px solid var(--forest); }
+.brush-size { display: inline-flex; align-items: center; gap: 6px; }
+.brush-size > span { min-width: 56px; text-align: center; }
