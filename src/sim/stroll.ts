@@ -76,7 +76,7 @@ function crossesWater(s: GameState, a: Pt, b: Pt): boolean {
 const resampled = new WeakMap<Path, { line: readonly Pt[]; points: Pt[] }>();
 
 /** A street as points about `SPACING` apart, so a stroll can stop or turn anywhere along it. */
-function evenly(path: Path): Pt[] {
+export function evenly(path: Path): Pt[] {
   const line = laidSamples(path);
   let hit = resampled.get(path);
   if (!hit || hit.line !== line) {

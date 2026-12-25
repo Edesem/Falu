@@ -3,7 +3,7 @@
  * small things that make it a village. The lanes come from a hand-drawn plan (`neighbourPlans.json`), turned to suit the
  * land; the rest is filled in along them from the village's name, people, size and what it is known for.
  *
- * It is worked out, never saved, and is scenery: only `neighbourSites.ts` (trees cleared off it) and the view read it.
+ * It is worked out, never saved, and is scenery: only `neighbourSites.ts` (trees cleared off it), `neighbourFolk.ts` (its people) and the view read it.
  */
 import balance from './balance.json';
 import type { DecorKind } from './decor';
@@ -109,7 +109,7 @@ const facing = (p: Pt, n: Pt, w: number, h: number, off: number): Obb => ({
   h,
 });
 /** A box on another's ground, `x` to the side and `z` back from its middle, turned with it. */
-const within = (o: Obb, x: number, z: number, w: number, h: number): Obb => {
+export const within = (o: Obb, x: number, z: number, w: number, h: number): Obb => {
   const [c, s] = [Math.cos(o.rot), Math.sin(o.rot)];
   return { x: o.x + x * c - z * s, y: o.y + x * s + z * c, rot: o.rot, w, h };
 };
