@@ -118,6 +118,9 @@ export const FOLIAGE: Record<Season, { conifer: string; broad: string[] | null }
   winter: { conifer: '#b9c9c8', broad: null },
 };
 
+/** The leaves of the linden on the village green: lighter than the wood's oaks, clear yellow in autumn, none in winter. */
+export const LINDEN_LEAVES: Record<Season, string | null> = { spring: '#6c9f3f', summer: '#4c7f33', autumn: '#dca72f', winter: null };
+
 /**
  * Berry bush leaves by season. Deeper and more saturated than the oaks' on purpose: the meadow is light yellow-green,
  * and a bush in the oaks' mid-green melted into it. Autumn bushes turn a strong red and orange against the pale grass.

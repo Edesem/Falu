@@ -1,5 +1,6 @@
 import { WITH_LAKE } from '../sim/testing/lakeGame';
 import balance from '../sim/balance.json';
+import { GREEN, onGreen } from '../sim/greenLayout';
 import { createInitialState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { grassDirtyBoxes, grassFeatures } from './grass';
@@ -43,6 +44,17 @@ describe('the land the grass grows on', () => {
     expect(clearAt(land, b.x, b.y)).toBe(0);
     const tree = s.nodes.find((n) => n.kind === 'tree')!;
     expect(clearAt(land, tree.x, tree.y)).toBe(0);
+  });
+
+  it('is kept short on the village green, but grows into its corners', () => {
+    const g = createInitialState(1, 'x', 'bare', WITH_LAKE);
+    const b = { ...g.buildings[0], id: 999, kind: 'green' as const, x: 30, y: 30, w: 3, h: 3, rot: 0.3 };
+    g.buildings = [b];
+    g.nodes = [];
+    const l = new GrassLand(g);
+    const at = (x: number, z: number) => clearAt(l, ...onGreen(b, x, z));
+    for (const [x, z] of [[0, 0], [-1.24, 0.42], [GREEN.stage.x, GREEN.stage.z], [0, 1.3]]) expect(at(x, z), `${x}, ${z}`).toBe(0);
+    for (const x of [-1.46, 1.46]) for (const z of [-1.46, 1.46]) expect(at(x, z)).toBe(1);
   });
 
   it('is open over most of the map', () => {

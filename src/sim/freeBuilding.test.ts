@@ -90,9 +90,9 @@ describe('free placement', () => {
 
   it('puts a green near a path, and a quarry near an outcrop', () => {
     const s = bareWorld();
-    expect(placementProblem(s, 'green', { x: 15, y: 12, rot: 0 })).toMatch(/path|street/);
+    expect(placementProblem(s, 'green', { x: 15, y: 11.5, rot: 0 })).toMatch(/path|street/);
     applyCommand(s, { type: 'drawPath', points: [[8, 16], [22, 16]] });
-    expect(placementProblem(s, 'green', { x: 15, y: 14.3, rot: 0 })).toBeNull();
+    expect(placementProblem(s, 'green', { x: 15, y: 13.8, rot: 0 })).toBeNull();
     s.nodes = [{ id: 1, kind: 'outcrop', x: 12, y: 8, amount: 400 }];
     expect(placementProblem(s, 'quarry', { x: 12, y: 5.9, rot: 0 })).toBeNull();
     expect(placementProblem(s, 'quarry', { x: 20, y: 5.9, rot: 0 })).toMatch(/outcrop/);

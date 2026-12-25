@@ -96,3 +96,14 @@ describe('toolPreview agrees with placeBuilding at a clearance boundary', () => 
     expect(disagreements).toBe(0);
   });
 });
+
+describe('moving a building that is smaller than they are built today', () => {
+  it('shows the footprint it has', () => {
+    const s = bareWorld(1);
+    const b = addBuilding(s, 'green', { x: 20, y: 20, rot: 0 }, { done: true });
+    Object.assign(b, { w: 2, h: 2 });
+    const preview = (moving?: number) => toolPreview(s, { type: 'building', kind: 'green', rot: 0, moving }, 30, 20)!.box;
+    expect([preview(b.id).w, preview(b.id).h]).toEqual([2, 2]);
+    expect(preview().w).toBe(3);
+  });
+});
