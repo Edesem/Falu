@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
-import { addBuilding, applyBuilderWork, moveCost, placementProblem } from '../sim/building';
+import { addBuilding, applyBuilderWork, moveCost } from '../sim/building';
 import { GameStore } from '../sim/store';
 import { createFullVillage, type GameState } from '../sim/state';
 import { unlockAll } from '../sim/unlocks';
