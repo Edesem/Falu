@@ -4,6 +4,7 @@ import { roadRoute, routeCost } from './roads';
 import { closestOnSegment, obbCorners, pointInObb, type Pt } from './geom';
 import { turnKey, type Building, type GameMap, type Plot } from './map';
 import type { GameNode } from './nodes';
+import { anyStandingWithin } from './nodeIndex';
 import { pathCrossings, type Crossing } from './crossings';
 import { inSolid, solidBox, WALK_OVER } from './solid';
 import { distanceToWater, inWater } from './world';
@@ -37,6 +38,8 @@ export interface PathWorld {
 
 /** How wide each kind of node is to someone walking: a tree is its trunk, not its crown, so people can wind between the trees of a forest. */
 const RADIUS = balance.orders.collision.radius as Record<string, number>;
+/** The furthest from its middle that any node stands in the way. */
+const WIDEST_NODE = Math.max(0.3, ...Object.values(RADIUS)) + WALK_CLEARANCE;
 
 /**
  * Whether a node is standing in the way: everything but sheep, which wander. Picked-clean bushes count too (they are small,
@@ -263,7 +266,8 @@ export function blockedAt(world: PathWorld, x: number, y: number): boolean {
   if (x < 0 || y < 0 || x > map.width || y > map.height) return true;
   if (inWater(map, x, y)) return true;
   if (inSolid(world.buildings, x, y) || world.buildings.some((b) => WALK_OVER.includes(b.kind) && pointInObb([x, y], b)) || world.plots.some((p) => pointInObb([x, y], p))) return true;
-  return world.nodes.some((n) => solidNode(n) && Math.hypot(n.x - x, n.y - y) < (RADIUS[n.kind] ?? 0.3) + WALK_CLEARANCE);
+  // Asked for every load carried, every frame: only the nodes near the spot are looked at.
+  return anyStandingWithin(world.nodes, x, y, WIDEST_NODE, (n) => solidNode(n) && Math.hypot(n.x - x, n.y - y) < (RADIUS[n.kind] ?? 0.3) + WALK_CLEARANCE);
 }
 
 const WATER_GAP = balance.orders.collision.waterGap;
