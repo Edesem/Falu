@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import { porchSetback } from './doors';
+import { inShape, shapeDistance } from './fieldShape';
 import { pointInObb, type Obb } from './geom';
 import type { Building, BuildingKind } from './map';
 
@@ -9,8 +10,11 @@ import type { Building, BuildingKind } from './map';
 
 type Point = [number, number];
 
-/** Flat ground that people may cross: the green and the clay pit are not in the way. */
-export const WALK_OVER: readonly BuildingKind[] = ['green', 'clayPit'];
+/** Flat ground that people may cross: the green, the clay pit and the fields are not in the way. */
+export const WALK_OVER: readonly BuildingKind[] = ['green', 'clayPit', 'field'];
+
+/** Of those, the ones people may also be sent to stand on. Nobody is sent into the crops. */
+const STAND_OVER: readonly BuildingKind[] = ['green', 'clayPit'];
 
 /** Open ground whose workers stand in among their work: there are no walls to clip through. */
 export const WORKED_INSIDE: readonly BuildingKind[] = ['field', 'reedBed', 'clayPit', 'green', 'vineyard', 'orchard'];
@@ -29,10 +33,16 @@ export function solidBox(b: Pick<Building, 'x' | 'y' | 'rot' | 'w' | 'h'> & Part
   return { x: b.x - Math.sin(b.rot) * mid, y: b.y + Math.cos(b.rot) * mid, rot: b.rot, w: b.w, h: back - front };
 }
 
-/** Whether a point is inside the walls of any building, or within `margin` of them. */
+/** Whether a point is on the ground a building takes: a field's own shape, else its walls. */
+export function covers(b: Pick<Building, 'x' | 'y' | 'rot' | 'w' | 'h' | 'shape'> & Partial<Pick<Building, 'kind' | 'house'>>, p: Point): boolean {
+  return b.shape ? inShape(p, b.shape) : pointInObb(p, solidBox(b));
+}
+
+/** Whether a point is inside the walls of any building or in a field's crops, or within `margin` of them. */
 export function inSolid(buildings: readonly Building[], x: number, y: number, margin = 0): boolean {
   return buildings.some((b) => {
-    if (WALK_OVER.includes(b.kind)) return false;
+    if (STAND_OVER.includes(b.kind)) return false;
+    if (b.shape) return shapeDistance([x, y], b.shape) <= margin;
     const box = solidBox(b);
     return pointInObb([x, y], { ...box, w: box.w + 2 * margin, h: box.h + 2 * margin });
   });
@@ -42,7 +52,11 @@ export function inSolid(buildings: readonly Building[], x: number, y: number, ma
 function toWalls(buildings: readonly Building[], x: number, y: number): number {
   let best = Infinity;
   for (const b of buildings) {
-    if (WALK_OVER.includes(b.kind)) continue;
+    if (STAND_OVER.includes(b.kind)) continue;
+    if (b.shape) {
+      best = Math.min(best, Math.max(0, shapeDistance([x, y], b.shape)));
+      continue;
+    }
     const box = solidBox(b);
     const [c, s] = [Math.cos(box.rot), Math.sin(box.rot)];
     const [dx, dy] = [x - box.x, y - box.y];

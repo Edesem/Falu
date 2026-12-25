@@ -15,6 +15,7 @@ import { answerSettlers, chooseNewcomers, dismissFestival, prepareFestival, unpr
 import { trade, type Good } from './market';
 import { hireOutBand } from './band';
 import { buyUpgrade, hireCraftsperson } from './purchases';
+import { cutField, drawField, removeField } from './fieldWork';
 import { keepingSpots } from './keepSpots';
 import { canWork, giveJob, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
@@ -43,6 +44,11 @@ export type Command =
   | { type: 'moveSheep'; id: number; x: number; y: number }
   | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; rot: number; house?: HouseOptions }
   | { type: 'cancelSite'; buildingId: number }
+  /** Draws a new field, or adds to the ones it touches. */
+  | { type: 'drawField'; points: [number, number][] }
+  /** Takes a drawn shape out of every field under it. */
+  | { type: 'cutField'; points: [number, number][] }
+  | { type: 'removeField'; buildingId: number }
   | { type: 'removeDecoration'; buildingId: number }
   | { type: 'moveBuilding'; buildingId: number; x: number; y: number; rot: number }
   | { type: 'rotateBuilding'; buildingId: number; steps: number }
@@ -190,6 +196,12 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => moveBuilding(state, cmd.buildingId, cmd.x, cmd.y, cmd.rot), 'the moved building');
     case 'rotateBuilding':
       return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => rotateBuilding(state, cmd.buildingId, cmd.steps));
+    case 'drawField':
+      return drawField(state, cmd.points);
+    case 'cutField':
+      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => cutField(state, cmd.points), 'the field');
+    case 'removeField':
+      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => removeField(state, cmd.buildingId), 'the field');
     case 'removeDecoration':
       return removeDecoration(state, cmd.buildingId);
     case 'cancelSite':

@@ -4,7 +4,7 @@
  */
 import balance from './balance.json';
 import { effectiveBuildingCost } from './cultures';
-import { AREA_PER_FARMER, fieldArea, fieldPlaces, STANDARD_AREA } from './fieldShape';
+import { AREA_PER_FARMER, boxRound, edgeGap, fieldArea, fieldPlaces, joinShapes, ringsOf, STANDARD_AREA } from './fieldShape';
 import type { Building } from './map';
 import { RESOURCES, type GameState, type Resources, type Villager } from './state';
 import { shareOutFarmers } from './workShare';
@@ -49,3 +49,41 @@ export function fieldPrice(s: GameState, area: number): Partial<Resources> {
 export const fieldPaid = (s: GameState, b: Building): Partial<Resources> => b.paid ?? fieldPrice(s, fieldArea(b));
 
 export const fieldBuildPoints = (area: number): number => (SPEC.buildPoints * area) / STANDARD_AREA;
+
+/** Whether a field is being moved, as one in an older save may be: it is left as it is until it stands again. */
+export const fieldMoving = (b: Building): boolean => b.takeDown !== undefined || b.moveFrom !== undefined;
+
+/**
+ * Makes one field of a newly finished one and every finished field it touches. The largest stays, with its furrows and its
+ * history; the others become part of it. The land under crops counts towards the deeds, however many fields it makes.
+ */
+export function mergeField(s: GameState, b: Building): void {
+  let shape = ringsOf(b);
+  const absorbed: Building[] = [];
+  for (let more = true; more; ) {
+    more = false;
+    for (const f of finishedFields(s)) {
+      if (f === b || absorbed.includes(f) || fieldMoving(f) || edgeGap(shape, ringsOf(f)) > balance.fields.joinReach) continue;
+      const joined = joinShapes(shape, ringsOf(f));
+      // Parts that only meet at a corner stay two fields.
+      if (joined?.length !== 1) continue;
+      shape = joined[0];
+      absorbed.push(f);
+      more = true;
+    }
+  }
+  if (absorbed.length) {
+    const all = [b, ...absorbed];
+    const keeper = all.reduce((a, c) => (fieldArea(c) > fieldArea(a) + 1e-6 || (fieldArea(c) > fieldArea(a) - 1e-6 && c.id < a.id) ? c : a));
+    const paid: Partial<Resources> = {};
+    for (const f of all) for (const r of RESOURCES) if (fieldPaid(s, f)[r]) paid[r] = (paid[r] ?? 0) + fieldPaid(s, f)[r]!;
+    const gone = new Set(all.filter((f) => f !== keeper).map((f) => f.id));
+    const required = all.reduce((t, f) => t + f.required, 0);
+    Object.assign(keeper, boxRound(shape, keeper.rot), { shape, paid, required, progress: required });
+    s.buildings = s.buildings.filter((f) => !gone.has(f.id));
+    for (const p of s.map.pads) if (gone.has(p.ownerId)) p.ownerId = keeper.id;
+    for (const v of s.villagers) if (v.task?.type === 'build' && gone.has(v.task.buildingId)) v.task.buildingId = keeper.id;
+  }
+  const land = finishedFields(s).reduce((t, f) => t + fieldArea(f), 0);
+  s.built.field = Math.max(s.built.field ?? 0, Math.floor(land / STANDARD_AREA + 1e-6));
+}

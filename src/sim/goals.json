@@ -3,7 +3,7 @@
     {"id": "storeWood", "kind": "stockpile", "resource": "wood", "base": 180, "perPerson": 15, "seasons": ["spring", "summer", "autumn"], "until": "winter", "reward": 2, "text": "Store {target} wood before winter"},
     {"id": "storeFood", "kind": "stockpile", "resource": "food", "base": 100, "perPerson": 25, "seasons": ["summer", "autumn"], "until": "winter", "reward": 2, "text": "Have {target} food in store before winter"},
     {"id": "raiseHouse", "kind": "build", "building": "house", "target": 1, "seasons": ["spring", "summer", "autumn"], "reward": 3, "text": "Raise {target} more house", "textMany": "Raise {target} more houses"},
-    {"id": "buildField", "kind": "build", "building": "field", "target": 1, "seasons": ["spring", "summer"], "reward": 2, "text": "Sow {target} more field", "textMany": "Sow {target} more fields"},
+    {"id": "buildField", "kind": "build", "building": "field", "target": 1, "seasons": ["spring", "summer"], "reward": 2, "text": "Sow {target} more field’s worth of land (225 m²)", "textMany": "Sow {target} more fields’ worth of land (225 m² each)"},
     {"id": "buildWoodcutterHut", "kind": "build", "building": "woodcutterHut", "target": 1, "seasons": ["spring", "summer", "autumn"], "reward": 2, "text": "Build {target} more woodcutter’s hut", "textMany": "Build {target} more woodcutter’s huts"},
     {"id": "buildStorehouse", "kind": "build", "building": "storehouse", "target": 1, "seasons": ["spring", "summer", "autumn"], "reward": 3, "text": "Build {target} storehouse", "textMany": "Build {target} storehouses"},
     {"id": "buildFono", "kind": "build", "building": "spinningHouse", "target": 1, "seasons": ["spring", "summer", "autumn"], "until": "winter", "max": 1, "reward": 4, "text": "Build a fonó before winter"},
