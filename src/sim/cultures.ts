@@ -153,7 +153,8 @@ export function startRecovery(state: GameState): void {
  */
 export function houseGrowthFactor(state: Pick<GameState, 'buildings'>): number {
   const G = balance.house.growth;
-  const houses = state.buildings.filter((b) => b.kind === 'house').length;
+  // A house being moved stands twice for a while: the old one does not count.
+  const houses = state.buildings.filter((b) => b.kind === 'house' && b.takeDown === undefined).length;
   return Math.min(G.max, 1 + Math.max(0, houses - G.freeHouses) * G.perHouse);
 }
 
