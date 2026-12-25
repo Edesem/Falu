@@ -1447,6 +1447,7 @@ export function VillageView() {
       if (tool?.type === 'field' && e.type === 'keydown' && !underPhoneNote() && !(e.target instanceof HTMLInputElement)) {
         const back = e.key === 'Escape' ? stepBack(tool) : null;
         if (back) {
+          e.preventDefault();
           fieldPress = null;
           return setDraft(back);
         }
