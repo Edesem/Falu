@@ -97,6 +97,18 @@ describe('what visitors find to say', () => {
     expect(visitorTopics(s).wanting).toContain('variety');
   });
 
+  it('sees one look in Saxon houses, whatever their roofs were built with', () => {
+    const s = plain();
+    s.identity = 'saxon';
+    houses(s).forEach((h, i) => {
+      h.house = { size: 'small', roof: i % 2 ? 'shingle' : 'thatch', porch: false, shutters: '#3b6ea5' };
+      h.pride = 10_000;
+      h.prideCulture = 'hungarian';
+    });
+    add(s, 'bench');
+    expect(visitorTopics(s).wanting).toContain('variety');
+  });
+
   it('tells houses apart as they are drawn: by their regional style, and not by whether the plain fittings were written down', () => {
     const s = plain();
     const [a, b] = houses(s);

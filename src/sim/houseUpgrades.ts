@@ -79,7 +79,7 @@ export function isSaxonHouse(state: GameState, b: Building): boolean {
 }
 
 /** The upgrades that change what a roof is made of. */
-export const isRoofUpgrade = (id: UpgradeId): boolean => id === 'shingleRoof' || id === 'thatchRoof';
+export const isRoofUpgrade = (id: HouseWorkId): boolean => id === 'shingleRoof' || id === 'thatchRoof';
 
 /** Why this house cannot take the upgrade as it stands (already has it), or null. */
 function haveProblem(house: HouseOptions, id: UpgradeId, value?: string): string | null {
@@ -166,6 +166,11 @@ export function applyUpgradeWork(state: GameState, points: number): number {
   for (const b of state.buildings) {
     const u = b.upgrade;
     if (!u || !b.done) continue;
+    // A house that turned Saxon since the order keeps its red shingle: nothing to raise, so the materials go back.
+    if (isRoofUpgrade(u.id) && isSaxonHouse(state, b)) {
+      cancelHouseUpgrade(state, b.id);
+      continue;
+    }
     if (points <= 0) break;
     const spent = Math.min(points, u.required - u.progress);
     u.progress += spent;

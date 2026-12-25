@@ -42,17 +42,18 @@ export function BuildingThumb({ kind, house }: { kind: BuildingKind; house?: Hou
   const name = kind === 'villageSign' ? state.villageName : '';
   const tier = kind === 'villageSign' ? state.progression.tier : 0;
   const sign = kind === 'villageSign' ? { name, tier } : undefined;
-  const [picture, setPicture] = useState<string | null>(() => cachedBuildingPreview(kind, house, sign) ?? null);
+  const saxon = kind === 'house' && state.identity === 'saxon';
+  const [picture, setPicture] = useState<string | null>(() => cachedBuildingPreview(kind, house, sign, saxon) ?? null);
   useEffect(() => {
     let live = true;
     const written = kind === 'villageSign' ? { name, tier } : undefined;
-    const known = cachedBuildingPreview(kind, house, written);
+    const known = cachedBuildingPreview(kind, house, written, saxon);
     if (known !== undefined) setPicture(known);
-    void requestBuildingPreview(kind, house, written).then((url) => live && setPicture(url));
+    void requestBuildingPreview(kind, house, written, saxon).then((url) => live && setPicture(url));
     return () => {
       live = false;
     };
-  }, [kind, house, name, tier]);
+  }, [kind, house, name, tier, saxon]);
   return <Thumb id={kind} icon={KIND_ICONS[kind]} picture={picture} />;
 }
 

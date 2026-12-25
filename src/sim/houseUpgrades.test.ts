@@ -151,3 +151,17 @@ describe('the roof of a Saxon house', () => {
     expect(up(s, h, upgrade)).toBe('A Saxon house always has a red shingle roof');
   });
 });
+
+describe('a house that turns Saxon', () => {
+  it('has a roof upgrade under way called off and paid back', () => {
+    const { s, h } = setup();
+    h.house = { ...h.house!, roof: 'shingle' };
+    const reed = s.resources.reed;
+    expect(up(s, h, 'thatchRoof')).toBeNull();
+    s.identity = 'saxon';
+    applyBuilderWork(s, 10);
+    expect(h.upgrade).toBeUndefined();
+    expect(s.resources.reed).toBe(reed);
+    expect(h.house!.roof).toBe('shingle');
+  });
+});
