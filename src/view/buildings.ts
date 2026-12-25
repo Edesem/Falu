@@ -4,7 +4,7 @@ import balance from '../sim/balance.json';
 import { buildingObb, constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
 import { fenceEdges, type Edge } from './fences';
-import { BUILDING_SPECS, type Building, type GameMap, type HouseOptions } from '../sim/map';
+import { BUILDING_SPECS, type Building, type GameMap, type HouseOptions, shapeHash } from '../sim/map';
 import { TIERS } from '../sim/progression';
 import { buildNameBoard, buildVillageSign } from './villageSign';
 import { obbCorners, type Obb } from '../sim/geom';
@@ -1187,7 +1187,7 @@ export function towerKey(tower: Building['tower']): string {
 
 export function buildingKey(b: Building, look: BuildingLook): string {
   const f = b.done ? 1 : Math.floor((b.progress / b.required) * 20) / 20;
-  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, b.takeDown !== undefined, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house, houseStyleFor(look.home)) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : '', b.kind === 'embroideryWorkshop' ? (look.stitchers ?? '') : ''].join('|');
+  return [b.kind, b.rot, shapeHash(b.shape), f, look.season, look.familyColor, look.inhabited, look.festive, b.takeDown !== undefined, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house, houseStyleFor(look.home)) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : '', b.kind === 'embroideryWorkshop' ? (look.stitchers ?? '') : ''].join('|');
 }
 
 /** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */

@@ -89,6 +89,8 @@ import { buildPond, buildRocks, buildTrees } from './nature';
 import { buildVineyardSlopes } from './vineyardSlopes';
 import { buildCrossings, buildStreams } from './streams';
 import { buildOutline } from './selectionOutline';
+import { outlineGeometry } from './fieldOutline';
+import { shapeHash } from '../sim/map';
 import { freeze } from './staticMatrix';
 import { disposeScene } from './disposeScene';
 import { FestivalDecorations } from './festivalDecor';
@@ -204,6 +206,8 @@ function applySeasonLook(scene: THREE.Scene, season: Season, envs: Map<Season, T
 
 /** How far above a villager's feet a name sits (just over a hat), and the idle marker above that. */
 const HEAD_CLEAR = ADULT_HEIGHT * 1.4;
+/** How wide the line round a selected or drawn field is. */
+const FIELD_EDGE_WIDTH = 0.09;
 /** How far over the ground a neighbouring village's name stands. */
 const NEIGHBOUR_NAME_HEIGHT = 3;
 const MARKER_CLEAR = ADULT_HEIGHT * 1.65;
@@ -500,6 +504,14 @@ export function VillageView() {
     markOverlay(selectRing);
     selectRing.visible = false;
     scene.add(selectRing);
+
+    // A selected field is shown by its own edge: a ring round its box would say little about its shape.
+    const fieldEdge = new THREE.Mesh(new THREE.BufferGeometry(), selectRing.material);
+    markOverlay(fieldEdge);
+    fieldEdge.visible = false;
+    fieldEdge.frustumCulled = false;
+    scene.add(fieldEdge);
+    let fieldEdgeKey = -1;
     // A golden halo around the selected rock, bush or tree, rebuilt when the selection changes.
     let halo: THREE.Group | null = null;
     let haloFor: THREE.Object3D | null = null;
@@ -1548,6 +1560,13 @@ export function VillageView() {
         const b = s.buildings.find((o) => o.id === sel.id);
         ringSize = b ? Math.max(b.w, b.h) * 1.15 : 1;
       }
+      const selectedField = sel?.type === 'building' ? s.buildings.find((o) => o.id === sel.id && o.shape) : undefined;
+      fieldEdge.visible = !!selectedField && !uiRef.current.photo;
+      if (selectedField && shapeHash(selectedField.shape) !== fieldEdgeKey) {
+        fieldEdgeKey = shapeHash(selectedField.shape);
+        fieldEdge.geometry.dispose();
+        fieldEdge.geometry = outlineGeometry(selectedField.shape!, FIELD_EDGE_WIDTH, (x, y) => terrainHeight(s.map, x, y) + 0.05);
+      }
       else if (sel?.type === 'place') {
         target = placeMeshes.get(sel.id)?.obj;
         ringSize = 1.4;
@@ -1567,7 +1586,7 @@ export function VillageView() {
         haloSource = solid ? solid.obj : sheepMeshes.has(sel.id) ? null : trees.outlineSource(sel.id);
       }
       setHalo(haloSource);
-      selectRing.visible = !!target?.visible;
+      selectRing.visible = !!target?.visible && !selectedField;
       if (target) {
         const pulse = 1 + Math.sin(t * 4) * 0.06;
         selectRing.position.set(target.position.x, target.position.y + 0.03, target.position.z);

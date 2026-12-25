@@ -1,3 +1,4 @@
+import { inShape } from '../sim/fieldShape';
 import { pointInObb, pointInPolygon } from '../sim/geom';
 import { buildingObb } from '../sim/building';
 import { isExplored } from '../sim/fog';
@@ -84,8 +85,10 @@ export function renderMinimap(s: Pick<GameState, 'map' | 'explored' | 'nodes' | 
     const r = Math.hypot(o.w, o.h) / 2;
     for (let py = Math.floor((o.y - r) * MINIMAP_SCALE); py <= Math.ceil((o.y + r) * MINIMAP_SCALE); py++)
       for (let px = Math.floor((o.x - r) * MINIMAP_SCALE); px <= Math.ceil((o.x + r) * MINIMAP_SCALE); px++)
-        if (px >= 0 && py >= 0 && px < width && py < height && seen(px, py) && pointInObb([(px + 0.5) / MINIMAP_SCALE, (py + 0.5) / MINIMAP_SCALE], o))
-          put(px, py, MINIMAP_COLORS.building);
+        if (px >= 0 && py >= 0 && px < width && py < height && seen(px, py)) {
+          const at: [number, number] = [(px + 0.5) / MINIMAP_SCALE, (py + 0.5) / MINIMAP_SCALE];
+          if (b.shape ? inShape(at, b.shape) : pointInObb(at, o)) put(px, py, MINIMAP_COLORS.building);
+        }
   }
   return { width, height, data };
 }

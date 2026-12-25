@@ -1,5 +1,6 @@
 import { buildingObb } from '../sim/building';
 import type { Command } from '../sim/commands';
+import { inShape } from '../sim/fieldShape';
 import { pointInObb, type Obb } from '../sim/geom';
 import { pathSamples } from '../sim/paths';
 import { BUILDING_SPECS } from '../sim/map';
@@ -23,7 +24,7 @@ export type RemoveCommand = Extract<Command, { type: 'removePath' | 'removePlot'
  */
 export function removeTarget(state: GameState, x: number, y: number): RemoveCommand | null {
   const p: [number, number] = [x, y];
-  const site = state.buildings.find((b) => !b.done && pointInObb(p, buildingObb(b)));
+  const site = state.buildings.find((b) => !b.done && (b.shape ? inShape(p, b.shape) : pointInObb(p, buildingObb(b))));
   if (site) return { type: 'cancelSite', buildingId: site.id };
   const decoration = state.buildings.find((b) => b.done && BUILDING_SPECS[b.kind].decoration && pointInObb(p, inflated(buildingObb(b), PATH_SLACK)));
   if (decoration) return { type: 'removeDecoration', buildingId: decoration.id };
