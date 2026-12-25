@@ -13,7 +13,7 @@ import { calendarOf } from './calendar';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { newEvents } from './events';
 import { LEGACY_NEIGHBOURS, unplaced } from './neighbours';
-import { placeNeighbours } from './neighbourSites';
+import { clearVillageGround, placeNeighbours } from './neighbourSites';
 import { newProgression, takePresent, TIERS } from './progression';
 import { placeDef, placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
@@ -268,6 +268,8 @@ export function deserialize(json: string): GameState {
     placeNeighbours(state);
     for (const n of state.neighbours) n.foundOn = state.day;
   }
+  // Villages found before they were drawn still have trees on their ground.
+  clearVillageGround(state);
   // Before version 15 houses did not age: every one is taken as sound on the day the save is loaded.
   if (data.version < 15) for (const b of state.buildings) if (b.kind === 'house' && b.done) b.repairedOn = state.day;
   dropUnknownGoals(state);

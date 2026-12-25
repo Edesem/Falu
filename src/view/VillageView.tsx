@@ -44,6 +44,8 @@ import { applyCameraView, applyFigureViews, cameraView, figureViews } from './vi
 import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
 import { isMature } from '../sim/vintage';
 import { villageStitchers } from './embroideredGoods';
+import { disposeInstances } from './disposeInstances';
+import { NeighbourScenes } from './neighbourSceneView';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
@@ -201,7 +203,7 @@ function applySeasonLook(scene: THREE.Scene, season: Season, envs: Map<Season, T
 /** How far above a villager's feet a name sits (just over a hat), and the idle marker above that. */
 const HEAD_CLEAR = ADULT_HEIGHT * 1.4;
 /** How far over the ground a neighbouring village's name stands. */
-const NEIGHBOUR_NAME_HEIGHT = 1.5;
+const NEIGHBOUR_NAME_HEIGHT = 3;
 const MARKER_CLEAR = ADULT_HEIGHT * 1.65;
 
 /** A dome of stars that fades in at night. They write no depth, so the ambient occlusion (which reads the scene depth) ignores them. */
@@ -428,7 +430,8 @@ export function VillageView() {
     let meadow = new Meadow(store.state);
     /** What the grass was last set up for. */
     let grassFor: { state: typeof store.state; season: Season | null; density: number; features: Feature[] } = { state: store.state, season: null, density: 0, features: grassFeatures(store.state) };
-    scene.add(dynamic, people, fences, meadow.group);
+    const villagesAround = new NeighbourScenes();
+    scene.add(dynamic, people, fences, meadow.group, villagesAround.group);
     const festivalDecor = new FestivalDecorations(scene, (x, y) => terrainHeight(store.state.map, x, y), (x, y) => blockedAt(store.state, x, y));
 
     // Placement preview: a tinted footprint with a bright outline.
@@ -555,13 +558,6 @@ export function VillageView() {
     const sheepMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();
     /** The sim's sheep as of the last rebuild, so the frame loop need not search every node for them. */
     const sheepNodes = new Map<number, GameNode>();
-
-    function disposeInstances(o: THREE.Object3D) {
-      o.traverse((c) => {
-        if (c instanceof THREE.InstancedMesh) c.dispose();
-        else if (c instanceof THREE.Mesh && c.userData.ownGeometry) c.geometry.dispose();
-      });
-    }
 
     /** Whether the land under a world point has been seen. */
     const seen = (x: number, z: number) => isExplored(store.state, x, z);
@@ -732,6 +728,9 @@ export function VillageView() {
           disposeInstances(entry.obj);
           buildingMeshes.delete(id);
         }
+      const newGround = villagesAround.update(s, now);
+      if (newGround.length) meadow.update(s, newGround);
+      chimneys.push(...villagesAround.chimneys);
       smoke.setSources(chimneys, now);
 
       // Stones shrink as they are worked and vanish when used up.

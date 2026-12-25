@@ -126,11 +126,11 @@ describe('v5 save fixture', () => {
     const old = JSON.parse(raw);
     expect(old.version).toBe(5);
     const loaded = deserialize(raw);
-    expect(loaded.nodes.length).toBe(old.state.nodes.length);
-    loaded.nodes.forEach((n, i) => {
-      expect(n.x).toBe(old.state.nodes[i].x + 0.5);
-      expect(n.y).toBe(old.state.nodes[i].y + 0.5);
-    });
+    // Those now under a neighbouring village are cleared away.
+    const stays = (old.state.nodes as { x: number; y: number }[]).filter((n) =>
+      loaded.neighbours.every((v) => Math.hypot(n.x + 0.5 - v.x, n.y + 0.5 - v.y) > balance.neighbours.radius),
+    );
+    expect(loaded.nodes.map((n) => [n.x, n.y])).toEqual(stays.map((n) => [n.x + 0.5, n.y + 0.5]));
     for (let i = 0; i < 10; i++) advanceDay(loaded);
     expect(loaded.day).toBe(old.state.day + 10);
   });
