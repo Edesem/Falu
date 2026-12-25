@@ -1,13 +1,14 @@
 import type { GameNode } from './nodes';
 
 /**
- * A bucket grid over the tree nodes, so a "which trees are near here" question looks at a few buckets instead of every node.
+ * A bucket grid over the nodes, so a "what stands near here" question looks at a few buckets instead of every node.
+ * Sheep are left out, as they wander; every other node stays where it is.
  * The buckets are an internal lattice for sampling only: the map stays gridless, nothing here is saved, and answers are
  * exactly what scanning every node would give (same nodes, same order).
  *
  * The grid is cached per `nodes` array and kept in step cheaply: nodes appended to the same array are added on the next
  * query, and any other change (an array replaced by `filter`, one that got shorter, or one whose last node is no longer the
- * one last indexed) rebuilds it. Nodes never move or change kind. Code that removes nodes should replace the array (`filter`)
+ * one last indexed) rebuilds it. The nodes in it never move or change kind. Code that removes nodes should replace the array (`filter`)
  * rather than edit it in place.
  */
 
@@ -26,7 +27,7 @@ interface Grid {
   /** The last node looked at, to notice an array edited in place. */
   last?: GameNode;
   buckets: Map<number, Entry[]>;
-  /** Cell range holding any tree, so a huge radius never loops over empty space. */
+  /** Cell range holding any node, so a huge radius never loops over empty space. */
   minX: number;
   maxX: number;
   minY: number;
@@ -51,7 +52,7 @@ function gridFor(nodes: readonly GameNode[]): Grid {
   for (; grid.seen < nodes.length; grid.seen++) {
     const node = nodes[grid.seen];
     grid.last = node;
-    if (node.kind !== 'tree') continue;
+    if (node.kind === 'sheep') continue;
     const cx = cellOf(node.x);
     const cy = cellOf(node.y);
     grid.minX = Math.min(grid.minX, cx);
@@ -67,14 +68,16 @@ function gridFor(nodes: readonly GameNode[]): Grid {
   return grid;
 }
 
+const isTree = (n: GameNode) => n.kind === 'tree';
+
 /** The tree nodes (stumps included) whose centres lie within `r` of a point and that `keep` accepts (all by default), in array order. */
 export function treesWithin(nodes: readonly GameNode[], x: number, y: number, r: number, keep?: (n: GameNode) => boolean): GameNode[] {
   const { buckets, minX, maxX, minY, maxY } = gridFor(nodes);
   const found: Entry[] = [];
-  // Only cells that can hold a tree are visited, so r = Infinity or 1e9 costs no more than the occupied area.
+  // Only cells that can hold a node are visited, so r = Infinity or 1e9 costs no more than the occupied area.
   for (let cy = Math.max(cellOf(y - r), minY); cy <= Math.min(cellOf(y + r), maxY); cy++)
     for (let cx = Math.max(cellOf(x - r), minX); cx <= Math.min(cellOf(x + r), maxX); cx++)
-      for (const e of buckets.get(keyOf(cx, cy)) ?? []) if (Math.hypot(e.node.x - x, e.node.y - y) <= r && (!keep || keep(e.node))) found.push(e);
+      for (const e of buckets.get(keyOf(cx, cy)) ?? []) if (Math.hypot(e.node.x - x, e.node.y - y) <= r && isTree(e.node) && (!keep || keep(e.node))) found.push(e);
   return found.sort((a, b) => a.at - b.at).map((e) => e.node);
 }
 
@@ -83,11 +86,16 @@ export function treesWithin(nodes: readonly GameNode[], x: number, y: number, r:
  * stops at the first one and builds no list. Ground queries ask it of every cell of the map.
  */
 export function anyTreeWithin(nodes: readonly GameNode[], x: number, y: number, r: number, keep?: (n: GameNode) => boolean): boolean {
+  return anyStandingWithin(nodes, x, y, r, keep ? (n) => isTree(n) && keep(n) : isTree);
+}
+
+/** Whether any node but a sheep that `keep` accepts stands within `r` of a point. Asked many times a frame, so it stops at the first one. */
+export function anyStandingWithin(nodes: readonly GameNode[], x: number, y: number, r: number, keep: (n: GameNode) => boolean): boolean {
   const { buckets, minX, maxX, minY, maxY } = gridFor(nodes);
   for (let cy = Math.max(cellOf(y - r), minY); cy <= Math.min(cellOf(y + r), maxY); cy++)
     for (let cx = Math.max(cellOf(x - r), minX); cx <= Math.min(cellOf(x + r), maxX); cx++) {
       const bucket = buckets.get(keyOf(cx, cy));
-      if (bucket) for (const e of bucket) if (Math.hypot(e.node.x - x, e.node.y - y) <= r && (!keep || keep(e.node))) return true;
+      if (bucket) for (const e of bucket) if (Math.hypot(e.node.x - x, e.node.y - y) <= r && keep(e.node)) return true;
     }
   return false;
 }

@@ -3,6 +3,7 @@ import { findPath, findPathWithin, pathLength, pointAlong, blockedAt, routeBetwe
 import { pointInObb } from './geom';
 import { inWater } from './world';
 import type { Building, GameMap, Plot } from './map';
+import { createRng } from './rng';
 import type { GameNode } from './nodes';
 
 /** An empty 40 x 40 meadow, to put a few obstacles on. */
@@ -378,5 +379,54 @@ describe('findPathWithin', () => {
   it('finds the way only when it is no longer than asked for', () => {
     expect(findPathWithin(world, [15, 20], [25, 20], 12)).toBeNull();
     expect(pathLength(findPathWithin(world, [15, 20], [25, 20], 40)!)).toBeLessThan(40);
+  });
+});
+
+describe('blockedAt among many nodes', () => {
+  const at = (id: number, kind: GameNode['kind'], x: number, y: number): GameNode => ({ id, kind, x, y, amount: 10 });
+  /** The plain look at every node, which the quick look must agree with. */
+  const scan = (nodes: readonly GameNode[], x: number, y: number) =>
+    nodes.some((n) => n.kind !== 'sheep' && Math.hypot(n.x - x, n.y - y) < ((balance.orders.collision.radius as Record<string, number>)[n.kind] ?? 0.3) + WALK_CLEARANCE);
+
+  it('does not look at nodes far from the spot again once it knows where they stand', () => {
+    let looks = 0;
+    const far = Array.from({ length: 50 }, (_, i) => {
+      const n = at(i + 1, 'tree', 0, 0);
+      Object.defineProperty(n, 'x', { get: () => (looks++, 35) });
+      Object.defineProperty(n, 'y', { get: () => (looks++, 35) });
+      return n;
+    });
+    const w = meadow({ nodes: [...far, at(100, 'stone', 5, 5)] });
+    blockedAt(w, 5, 5);
+    looks = 0;
+    expect(blockedAt(w, 5, 5)).toBe(true);
+    expect(blockedAt(w, 8, 8)).toBe(false);
+    expect(looks).toBe(0);
+  });
+
+  it('gives the same answer as looking at every node, whatever their kind', () => {
+    const rng = createRng(5);
+    const kinds = ['tree', 'stone', 'bush', 'outcrop', 'sheep'] as const;
+    const nodes = Array.from({ length: 400 }, (_, i) => at(i + 1, kinds[i % kinds.length], rng() * 40, rng() * 40));
+    const w = meadow({ nodes });
+    let blocked = 0;
+    for (let i = 0; i < 4000; i++) {
+      const [x, y] = [rng() * 40, rng() * 40];
+      const expected = scan(nodes, x, y);
+      if (expected) blocked++;
+      expect(blockedAt(w, x, y), `${x},${y}`).toBe(expected);
+    }
+    expect(blocked).toBeGreaterThan(100);
+  });
+
+  it('notices a bush put down, a stone cleared away and a sheep that has walked off', () => {
+    const nodes = [at(1, 'stone', 5, 5), at(2, 'sheep', 10, 10)];
+    const w = meadow({ nodes });
+    expect(blockedAt(w, 5, 5)).toBe(true);
+    nodes.push(at(3, 'bush', 20, 20));
+    expect(blockedAt(w, 20, 20)).toBe(true);
+    nodes[1].x = 12;
+    expect(blockedAt(w, 12, 10)).toBe(false);
+    expect(blockedAt({ ...w, nodes: nodes.filter((n) => n.id !== 1) }, 5, 5)).toBe(false);
   });
 });
