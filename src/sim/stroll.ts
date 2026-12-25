@@ -3,11 +3,10 @@ import { leaveWorkOn } from './dayHours';
 import { DAYLIGHT_SECONDS_PER_DAY, walkUnitsPerDay } from './orders';
 import { distanceToPaths, laidSamples } from './paths';
 import { inWater } from './world';
-import { blockedAt, findPath, pathLength, pointAlong, type Pt } from './pathfinding';
+import { blockedAt, findPath, obstacleSignature, pathLength, pointAlong, type Pt } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
 import { createRng } from './rng';
 import type { GameMap, Path } from './map';
-import type { GameNode } from './nodes';
 import type { GameState, Lead, Villager } from './state';
 
 /**
@@ -106,11 +105,12 @@ function nearStreets(s: GameState, anchor: Pt): Pt[][] {
 }
 
 /** Lays the walk out from `from` at the moment `start`, round `anchor`. `fresh` is the day's first setting out. */
-function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fresh: boolean, village: string, day = s.day): Leg[] {
+function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fresh: boolean, day = s.day): Leg[] {
   const end = leaveWorkOn(day);
   const rng = createRng(Math.imul(s.map.seed ?? 0, 31) ^ Math.imul(v.id, 0x9e3779b1) ^ Math.imul(day + 1, 0x85ebca6b));
   const between = ([lo, hi]: number[]) => lo + rng() * (hi - lo);
   const pace = walkUnitsPerDay(s, day) * S.pace;
+  const village = obstacleSignature(s);
   const legs: Leg[] = [];
   let now = start;
   let here: Pt = from;
@@ -287,10 +287,10 @@ export function strollPosition(s: GameState, v: Villager, anchor: Pt, dayFractio
   const key = planKey(s.day, start, setOut && from);
   const world = worldMarks(s, anchor);
   let plan = byId.get(v.id);
-  if (!plan || plan.key !== key) byId.set(v.id, (plan = takeLaidAhead(s, v, key, world) ?? { key, world, legs: lay(s, v, anchor, from, start, true, world), seen: start }));
+  if (!plan || plan.key !== key) byId.set(v.id, (plan = takeLaidAhead(s, v, key, world) ?? { key, world, legs: lay(s, v, anchor, from, start, true), seen: start }));
   else if (plan.world !== world) {
     const here = spotAt(s.map, plan.legs, plan.seen) ?? from;
-    plan.legs = [...upTo(s.map, plan.legs, plan.seen), ...lay(s, v, anchor, here, plan.seen, false, world)];
+    plan.legs = [...upTo(s.map, plan.legs, plan.seen), ...lay(s, v, anchor, here, plan.seen, false)];
     plan.world = world;
   }
   plan.seen = Math.max(plan.seen, t);
@@ -299,8 +299,8 @@ export function strollPosition(s: GameState, v: Villager, anchor: Pt, dayFractio
 
 const planKey = (day: number, start: number, from?: Pt) => `${day}|${start}|${from ? from.join() : ''}`;
 
-/** Tomorrow's plans, with the newest node there was. One put down since may stand in the way; one felled overnight does not matter. */
-const aheadPlans = new WeakMap<GameState, Map<number, { plan: Plan; newest?: GameNode }>>();
+/** Tomorrow's plans, with all that stood in the way when they were laid out (`obstacleSignature`). */
+const aheadPlans = new WeakMap<GameState, Map<number, { plan: Plan; village: string }>>();
 
 /** Lays out tomorrow's walk round `anchor` tonight, so that dawn need not lay out everyone's at once. */
 export function layAhead(s: GameState, v: Villager, anchor: Pt): void {
@@ -308,15 +308,15 @@ export function layAhead(s: GameState, v: Villager, anchor: Pt): void {
   if (!byId) aheadPlans.set(s, (byId = new Map()));
   const day = s.day + 1;
   const world = worldMarks(s, anchor);
-  const plan = { key: planKey(day, START), world, legs: lay(s, v, anchor, anchor, START, true, world, day), seen: START };
-  byId.set(v.id, { plan, newest: s.nodes.at(-1) });
+  const plan = { key: planKey(day, START), world, legs: lay(s, v, anchor, anchor, START, true, day), seen: START };
+  byId.set(v.id, { plan, village: obstacleSignature(s) });
 }
 
-/** The plan laid out last night, if it is what would be laid out now. */
+/** The plan laid out last night, if it is what would be laid out now, as in a game loaded since: not after a tree is felled, a house has grown or the green is dressed. */
 function takeLaidAhead(s: GameState, v: Villager, key: string, world: string): Plan | undefined {
   const ahead = aheadPlans.get(s)?.get(v.id);
   aheadPlans.get(s)?.delete(v.id);
-  return ahead && ahead.plan.key === key && ahead.plan.world === world && ahead.newest === s.nodes.at(-1) ? ahead.plan : undefined;
+  return ahead && ahead.plan.key === key && ahead.plan.world === world && ahead.village === obstacleSignature(s) ? ahead.plan : undefined;
 }
 
 /** Runs `ask`, which looks at a moment still to come, without a stroller's plan being settled up to it. */

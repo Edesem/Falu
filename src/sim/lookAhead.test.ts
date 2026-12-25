@@ -1,6 +1,7 @@
 import { bedtimeOf } from './bedtime';
 import { leaveWorkOn } from './dayHours';
 import { lookToEvening, lookToMorning } from './lookAhead';
+import { pointAlong } from './pathfinding';
 import { villagerPosition } from './positions';
 import { GameStore } from './store';
 import { createFullVillage, type GameState } from './state';
@@ -68,10 +69,59 @@ describe('looking ahead', () => {
     const [x, y] = villagerPosition(walk, walk.villagers.find((v) => v.id === stroller.id)!, 0.45, true);
     advanceDay(s);
     s.nodes = [...s.nodes, { id: 99999, kind: 'outcrop', x, y, amount: 9 }];
-    const fresh = structuredClone(s);
+    const fresh = structuredClone(s); // remembers nothing of last night
     const twin = fresh.villagers.find((v) => v.id === stroller.id)!;
     expect(villagerPosition(s, stroller, 0.45, true)).not.toEqual([x, y]);
     for (const f of [0.1, 0.3, 0.5, 0.7]) expect(villagerPosition(s, stroller, f, true)).toEqual(villagerPosition(fresh, twin, f, true));
+  });
+
+  it('does not follow a way found the evening before through something put down since', () => {
+    const { s } = countedVillage();
+    const stroller = s.villagers.find((v) => v.id === 3)!; // lives a few steps from the street
+    stroller.job = 'idle';
+    s.villagers = [stroller];
+    everyone(s, 1);
+    lookToMorning(s, stroller);
+    const trial = structuredClone(s);
+    trial.day++;
+    everyone(trial, 0.1);
+    // Halfway along the first walk of the day, from the door to the street.
+    const [, plan] = exportStrolls(trial)[0];
+    const first = plan.legs.find((l) => l.path.length > 1)!;
+    const [x, y] = pointAlong(first.path, 0.5);
+    s.nodes = [...s.nodes, { id: 99999, kind: 'stone', x, y, amount: 9 }];
+    s.day++;
+    const twin = structuredClone(s);
+    everyone(s, 0.1);
+    everyone(twin, 0.1);
+    expect(exportStrolls(s)[0][1].legs).toEqual(exportStrolls(twin)[0][1].legs);
+    expect(exportStrolls(s)[0][1].legs).not.toEqual(plan.legs);
+  });
+
+  it.each<[string, (s: GameState) => void]>([
+    ['a house has grown', (s) => void Object.assign(s.buildings.find((b) => b.kind === 'house')!, { house: { size: 'large' } })],
+    ['a tree has gone', (s) => void (s.nodes = s.nodes.slice(1))],
+    ['the green is dressed for a festival', (s) => void (s.festival.history = [{ id: 'harvest', day: s.day, held: true } as never])],
+  ])('lays the stroll out afresh when %s overnight, as a game loaded that night would', (_, change) => {
+    const { s, looks } = countedVillage();
+    const stroller = s.villagers.find((v) => v.age >= 15)!;
+    stroller.job = 'idle';
+    s.villagers = [stroller];
+    if (!s.buildings.some((b) => b.kind === 'green')) s.buildings.push({ ...s.buildings[0], id: 9999, kind: 'green', x: 3, y: 3, rot: 0, done: true, familyId: undefined });
+    s.map.paths = [];
+    everyone(s, 1);
+    const morning = () => {
+      looks();
+      villagerPosition(s, stroller, 0.3, true);
+      return looks();
+    };
+    lookToMorning(s, stroller);
+    s.day++;
+    expect(morning()).toBe(0);
+    lookToMorning(s, stroller);
+    s.day++;
+    change(s);
+    expect(morning()).toBeGreaterThan(s.nodes.length / 2); // laying a walk out goes through every node
   });
 
   it('leaves no way to work or stroll to be worked out at dawn, and changes none', () => {
