@@ -1176,7 +1176,7 @@ export function towerKey(tower: Building['tower']): string {
 
 export function buildingKey(b: Building, look: BuildingLook): string {
   const f = b.done ? 1 : Math.floor((b.progress / b.required) * 20) / 20;
-  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house, houseStyleFor(look.home)) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : '', b.kind === 'embroideryWorkshop' ? (look.stitchers ?? '') : ''].join('|');
+  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, b.takeDown !== undefined, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house, houseStyleFor(look.home)) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : '', b.kind === 'embroideryWorkshop' ? (look.stitchers ?? '') : ''].join('|');
 }
 
 /** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */
@@ -1251,6 +1251,8 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   // The sim's rotation runs from x towards y (clockwise on the map); three.js turns about y the other way round.
   g.rotation.y = -b.rot;
   g.userData = { buildingId: b.id };
+  // An old building being taken down is its building site run backwards.
+  if (b.takeDown !== undefined) b = { ...b, progress: b.required - b.progress };
   const fill = b.done ? 1 : Math.min(1, b.progress / b.required);
   const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green' || b.kind === 'vineyard' || b.kind === 'fishPond' || b.kind === 'orchard';
   if (patch) {

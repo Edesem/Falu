@@ -1,7 +1,8 @@
+import { moveCost } from '../sim/building';
 import { BUILDING_SPECS } from '../sim/map';
 import { toolPreview } from '../view/toolPreview';
 import { isTouchFirst } from './device';
-import { BUILDING_LABELS } from './labels';
+import { BUILDING_LABELS, fmtCost } from './labels';
 import { placeBuildingTool } from './placing';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -48,10 +49,13 @@ export function MoveBar() {
     );
   }
   if (tool.moving === undefined) return null;
+  const moving = store.state.buildings.find((b) => b.id === tool.moving);
+  const fee = moving ? fmtCost(moveCost(store.state, moving)) : '';
   return (
     <div className="move-bar" role="status">
       <span>
         {isTouchFirst() ? 'Tap' : 'Click'} to set the {name} down
+        {fee && ` (moving costs ${fee})`}
       </span>
       <button className="small" aria-label="Cancel move" onClick={() => setTool(null)}>
         Cancel

@@ -13,12 +13,12 @@ import { craftToday, craftWord } from '../sim/craft';
 import balance from '../sim/balance.json';
 import { bearsBerries, isBareBush, isSapling, saplingSeasonsLeft } from '../sim/nodes';
 import { forestOutlook } from '../sim/forestOutlook';
-import { storageCap } from '../sim/building';
+import { moveCost, storageCap } from '../sim/building';
 import { hallStage, TIERS } from '../sim/progression';
 import { fullName } from '../sim/names';
 import { explorers, isKnown, placeDef, rumourText } from '../sim/places';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type Villager, type WorkJob } from '../sim/state';
-import { BUILDING_LABELS, JOB_LABELS, peopleLabel } from './labels';
+import { BUILDING_LABELS, fmtCost, JOB_LABELS, peopleLabel } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { goodName, isProduct, outputsOf, productDefs, recipes, stockOf, workshopJobsOf, workshopStatus } from '../sim/workshops';
 import { daysToMature, goodEnoughForFame, winePercent } from '../sim/vintage';
@@ -239,29 +239,47 @@ export function Inspector() {
           </button>
         </p>
       )}
-      {b.done && BUILDING_SPECS[b.kind].movable && (
+      {b.done && !BUILDING_SPECS[b.kind].founding && (
         <p>
           <button
             className="small"
             onClick={() => {
-              setTool({ type: 'building', kind: b.kind, rot: b.rot, moving: b.id });
+              setTool({ type: 'building', kind: b.kind, rot: b.rot, moving: b.id, ...(b.house && { house: b.house }) });
               select(null);
             }}
           >
-            Move
-          </button>{' '}
+            Move{!BUILDING_SPECS[b.kind].movable && ` (${fmtCost(moveCost(state, b))})`}
+          </button>
+          {BUILDING_SPECS[b.kind].movable && (
+            <>
+              {' '}
+              <button
+                className="small"
+                onClick={() => {
+                  notify(game.dispatch({ type: 'removeDecoration', buildingId: b.id }));
+                  select(null);
+                }}
+              >
+                Remove
+              </button>
+            </>
+          )}
+        </p>
+      )}
+      {(b.takeDown !== undefined || (b.moveFrom && findSite(state, b.moveFrom.id))) && (
+        <p>
           <button
             className="small"
             onClick={() => {
-              notify(game.dispatch({ type: 'removeDecoration', buildingId: b.id }));
+              notify(game.dispatch({ type: 'cancelSite', buildingId: b.id }));
               select(null);
             }}
           >
-            Remove
+            Call off the move
           </button>
         </p>
       )}
-      {b.done ? b.kind !== 'house' && <p>Finished</p> : <SiteProgress status={siteStatus(state, b, game.dayFraction)} />}
+      {b.done ? b.kind !== 'house' && <p>Finished</p> : <SiteProgress status={siteStatus(state, b, game.dayFraction)} takingDown={b.takeDown !== undefined} />}
     </section>
   );
 }
@@ -341,13 +359,13 @@ function siteMessage(st: SiteStatus): string {
 }
 
 /** A green bar that fills from empty as the building goes up, with what is going on beneath it. */
-function SiteProgress({ status }: { status: SiteStatus }) {
+function SiteProgress({ status, takingDown }: { status: SiteStatus; takingDown?: boolean }) {
   return (
     <>
       <p>
-        Under construction: {STAGE_LABELS[status.stage]} · {status.percent}%
+        {takingDown ? 'Being taken down' : `Under construction: ${STAGE_LABELS[status.stage]}`} · {status.percent}%
       </p>
-      <div className="site-progress" role="progressbar" aria-label="Construction progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={status.percent}>
+      <div className="site-progress" role="progressbar" aria-label={takingDown ? 'Taking down progress' : 'Construction progress'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={status.percent}>
         <div className="site-progress-fill" style={{ width: `${status.percent}%` }} />
       </div>
       <p className="site-status">{siteMessage(status)}</p>
