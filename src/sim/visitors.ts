@@ -3,6 +3,7 @@
  * as a whole by its beauty score, praise one thing and wish for another. Words in `visitors.json`, thresholds in
  * `balance.json` `visitors`. It is only talk: nothing is gained or lost by it.
  */
+import { isSaxonHouse } from './houseUpgrades';
 import balance from './balance.json';
 import { beautyScore, newcomerBeauty, tidyHouseCount } from './beauty';
 import { calendarOf } from './calendar';
@@ -51,8 +52,10 @@ export function visitorTopics(state: GameState): { praised: (keyof typeof words.
     houses.map((h, i) => {
       // As drawn: in the style of whoever lives there (or last did), and with the plain fittings if none were written down.
       const living = state.families.find((f) => f.id === h.familyId);
-      const [culture, style] = living ? [living.culture, styleOf(state, living)] : [h.prideCulture, h.prideStyle];
-      const { size, roof, porch, shutters, wash, gate } = h.house ?? DEFAULT_HOUSE;
+      const saxon = isSaxonHouse(state, h);
+      const [culture, style] = saxon ? ['saxon'] : living ? [living.culture, styleOf(state, living)] : [h.prideCulture, h.prideStyle];
+      const { size, roof: built, porch, shutters, wash, gate } = h.house ?? DEFAULT_HOUSE;
+      const roof = saxon ? 'shingle' : built;
       return JSON.stringify([culture, style, size, roof, porch, shutters, wash, gate, [...family[i]].sort()]);
     }),
   );

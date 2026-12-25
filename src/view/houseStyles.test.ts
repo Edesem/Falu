@@ -4,12 +4,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { addBuilding } from '../sim/building';
 import type { HouseOptions } from '../sim/map';
-import { createInitialState } from '../sim/state';
+import { createInitialState, type GameState } from '../sim/state';
 import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
 import { longHouseSpot, parseLongHouse, setLongHouseModel } from './longHouse';
 import { ADULT_HEIGHT } from './scale';
 import { houseDoor } from '../sim/doors';
-import { HOUSE_STYLES, STYLE_SAMPLES, houseStyleFor, houseStyleProblems, type Home, type HouseStyle } from './houseStyles';
+import { HOUSE_STYLES, STYLE_SAMPLES, houseHome, houseStyleFor, houseStyleProblems, type Home, type HouseStyle } from './houseStyles';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
 
@@ -600,5 +600,85 @@ describe('the hipped roofs of Transylvania', () => {
     g.updateMatrixWorld(true);
     const snow = boxOfName(g, 'eaveSnow');
     expect(snow.min.z).toBeLessThanOrEqual(boxOfName(g, 'roofReturn').min.z + 0.02);
+  });
+});
+
+describe('the roof and walls of a Saxon house', () => {
+  const material = (g: THREE.Object3D, name: string) => (g.getObjectByName(name) as THREE.Mesh).material as THREE.MeshStandardMaterial;
+  const hsl = (g: THREE.Object3D, name: string) => material(g, name).color.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+  const stored: HouseOptions[] = [
+    { ...upgraded, roof: 'thatch', porch: false },
+    { ...upgraded, roof: 'thatch' },
+    upgraded,
+  ];
+
+  it('is red shingle, whatever was built or paid for', () => {
+    const asShingle = material(build(romanian), 'roofSlope').map;
+    for (const opts of stored) {
+      const g = build(saxon, opts);
+      const roof = hsl(g, 'roofSlope');
+      expect(roof.h * 360).toBeLessThan(25);
+      expect(roof.s).toBeGreaterThan(0.4);
+      expect(material(g, 'roofSlope').map).toBe(asShingle);
+    }
+  });
+
+  it('stands on clear white walls, the gable too', () => {
+    for (let id = 1; id <= 12; id++) {
+      const g = buildingModelUnmerged(state, { ...house, id, house: upgraded }, look(saxon));
+      for (const name of ['wall', 'plasterGable']) expect(hsl(g, name).l).toBeGreaterThan(0.96);
+    }
+  });
+
+  it('keeps a whitewash colour the family paid for', () => {
+    const colour = (wash?: string) => material(build(saxon, { ...upgraded, wash }), 'wall').color.getHexString();
+    expect(colour('ochre')).not.toBe(colour());
+  });
+
+  it('is red shingle while the builders are still at it', () => {
+    const site = { ...house, done: false, progress: 0.7, required: 1, house: { ...upgraded, roof: 'thatch' as const } };
+    const g = buildingModelUnmerged(state, site, look(saxon));
+    expect(hsl(g, 'roofSlope').h * 360).toBeLessThan(25);
+  });
+});
+
+describe('whose house it is', () => {
+  const village = () => createInitialState(1, 'x');
+  const first = (s: GameState) => s.buildings.find((b) => b.kind === 'house')!;
+
+  it('is the family’s own', () => {
+    const s = village();
+    s.families[0].culture = 'saxon';
+    expect(houseHome(s, first(s))?.culture).toBe('saxon');
+  });
+
+  it('is Saxon for every house of a Saxon village, lived in or not', () => {
+    const s = village();
+    s.identity = 'saxon';
+    s.families[0].culture = 'romanian';
+    expect(houseHome(s, first(s))).toEqual(saxon);
+    expect(houseHome(s, { ...first(s), familyId: undefined })).toEqual(saxon);
+  });
+
+  it('is nobody’s while no family has moved in', () => {
+    const s = village();
+    expect(houseHome(s, { ...first(s), familyId: undefined })).toBeUndefined();
+  });
+});
+
+describe('Saxon whitewash', () => {
+  const light = (home: Home, id: number, extra: Partial<BuildingLook> = {}) => {
+    const g = buildingModelUnmerged(state, { ...house, id, house: upgraded }, { ...look(home), ...extra });
+    const m = (g.getObjectByName('wall') as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    return 0.2126 * m.color.r + 0.7152 * m.color.g + 0.0722 * m.color.b;
+  };
+
+  it('is clearly whiter than any other people’s', () => {
+    const others = Array.from({ length: 12 }, (_, id) => light(romanian, id + 1));
+    expect(light(saxon, 1)).toBeGreaterThan(Math.max(...others) * 1.2);
+  });
+
+  it('greys like any wall once the house is worn', () => {
+    expect(light(saxon, 1, { worn: true })).toBeLessThan(light(romanian, 1));
   });
 });

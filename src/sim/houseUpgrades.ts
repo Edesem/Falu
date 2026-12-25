@@ -71,6 +71,16 @@ export function otherPrice(state: GameState, id: UpgradeId): Price | null {
   return alt && !holds(state, alt) && Object.keys(alt).every((good) => hasLearned(state, good)) ? alt : null;
 }
 
+/** Whether the house is Saxon: any house of a Saxon village, else by the family in it, or the one that last made it theirs. */
+export function isSaxonHouse(state: GameState, b: Building): boolean {
+  if (b.kind !== 'house') return false;
+  const family = state.families.find((f) => f.id === b.familyId);
+  return state.identity === 'saxon' || (family ? family.culture : b.prideCulture) === 'saxon';
+}
+
+/** The upgrades that change what a roof is made of. */
+export const isRoofUpgrade = (id: HouseWorkId): boolean => id === 'shingleRoof' || id === 'thatchRoof';
+
 /** Why this house cannot take the upgrade as it stands (already has it), or null. */
 function haveProblem(house: HouseOptions, id: UpgradeId, value?: string): string | null {
   const has =
@@ -97,6 +107,7 @@ export function upgradeProblem(state: GameState, buildingId: number, id: Upgrade
   const spec = specOf(id);
   if (!spec) return 'No such upgrade';
   if (b.upgrade) return busyWith(b.upgrade);
+  if (isRoofUpgrade(id) && isSaxonHouse(state, b)) return 'A Saxon house always has a red shingle roof';
   if (!state.progression.taken.includes(spec.node)) return `Learn ${nodeById(spec.node).name} first`;
   if (id === 'whitewash' && (!value || !Object.hasOwn(WASH_COLOURS, value))) return 'Choose one of the whitewash colours';
   if ([...inscriptionOf(id, inscription)].length > balance.houseUpgrades.maxInscription) return `The inscription is too long (at most ${balance.houseUpgrades.maxInscription} letters)`;
@@ -155,6 +166,11 @@ export function applyUpgradeWork(state: GameState, points: number): number {
   for (const b of state.buildings) {
     const u = b.upgrade;
     if (!u || !b.done) continue;
+    // A house that turned Saxon since the order keeps its red shingle: nothing to raise, so the materials go back.
+    if (isRoofUpgrade(u.id) && isSaxonHouse(state, b)) {
+      cancelHouseUpgrade(state, b.id);
+      continue;
+    }
     if (points <= 0) break;
     const spent = Math.min(points, u.required - u.progress);
     u.progress += spent;

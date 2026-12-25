@@ -790,3 +790,14 @@ describe('the unlock celebration', () => {
     expect(screen.queryByTestId('celebration')).toBeNull();
   });
 });
+
+describe('the build menu of a Saxon village', () => {
+  it('lays only shingle roofs', () => {
+    const store = richStore();
+    store.state.identity = 'saxon';
+    renderWith(<BuildMenu />, store);
+    expect(screen.getByLabelText('Roof').textContent).toContain('Shingle');
+    expect(screen.getByTestId('build-house').textContent).toMatch(/wood/);
+    expect(screen.getByTestId('build-house').textContent).not.toMatch(/reed/);
+  });
+});

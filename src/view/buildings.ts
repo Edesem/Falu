@@ -4,7 +4,7 @@ import balance from '../sim/balance.json';
 import { buildingObb, constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
 import { fenceEdges } from './fences';
-import { BUILDING_SPECS, type Building, type GameMap } from '../sim/map';
+import { BUILDING_SPECS, type Building, type GameMap, type HouseOptions } from '../sim/map';
 import { TIERS } from '../sim/progression';
 import { buildNameBoard, buildVillageSign } from './villageSign';
 import { obbCorners, type Obb } from '../sim/geom';
@@ -13,7 +13,7 @@ import type { Culture, GameState } from '../sim/state';
 import { motifGrid } from './embroidery';
 import { embroideredGoods } from './embroideredGoods';
 import { stitches } from './figureParts';
-import { houseStyleFor, type Home } from './houseStyles';
+import { houseStyleFor, type Home, type HouseStyle } from './houseStyles';
 import { DECOR_LOOKS, VINE_EARTH, VINE_LEAVES } from './looks';
 import { field } from './crops';
 import { carverWorkshop, fishPond, saltWorks, still } from './productBuildings';
@@ -122,6 +122,13 @@ const GRIME = '#6f6450';
 const DAUB = '#8c6a48';
 const PLANK = '#b09468';
 
+/** How much more light a people's own white wall throws back (see `mat`). */
+const CLEAR_WHITE = 1.6;
+
+/** A house's roof covering: what it was built with, unless its people have their own. */
+const houseRoof = (style: HouseStyle, built: HouseOptions['roof'], season: Season, shade?: number): THREE.Material =>
+  roofMaterial(style.covering ? 'shingle' : built, season, shade, style.covering);
+
 /** The house of a family: whitewashed, steep roof with its gable to the street, and its own small differences. */
 function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number): void {
   const opts = b.house ?? { size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5' };
@@ -130,7 +137,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   // A worn house has greyed walls and a darkened roof.
   const worn = !!look.worn;
   const weather = (colour: string) => (worn ? `#${new THREE.Color(colour).lerp(new THREE.Color(GRIME), 0.6).getHexString()}` : colour);
-  const v = worn ? { ...variety, wall: weather(variety.wall), roofTint: variety.roofTint * 0.7 } : variety;
+  const v = worn ? { ...variety, wall: weather(hs.wall ?? variety.wall), roofTint: variety.roofTint * 0.7 } : { ...variety, wall: hs.wall ?? variety.wall };
   const winter = look.season === 'winter';
   const dl = look.decor && DECOR_LOOKS[look.decor.culture];
   const has = (k: DecorKind) => !!dl && !!look.decor?.kinds.includes(k);
@@ -164,10 +171,14 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   body.position.z = z0;
   body.scale.setScalar(S);
   g.add(body);
-  const wash = opts.wash && Object.hasOwn(WASH_COLOURS, opts.wash) ? weather(WASH_COLOURS[opts.wash]) : v.wall;
+  const painted = !!opts.wash && Object.hasOwn(WASH_COLOURS, opts.wash);
+  const wash = painted ? weather(WASH_COLOURS[opts.wash!]) : v.wall;
+  // A people's own white is brighter than paint alone: the light and the plaster's grain would dull it to cream.
+  const bright = hs.wall && !painted && !worn ? CLEAR_WHITE : undefined;
+  const plaster = () => mat(wash, { map: 'plaster', bright });
   if (model) {
     const style = {
-      plaster: mat(wash, { map: 'plaster' }),
+      plaster: plaster(),
       plinth: mat(PLINTH, { map: 'stone' }),
       // The thatch's colours are in the model; the shade multiplies them. Snow covers it in winter.
       thatch: winter ? mat(SNOW, { rough: 0.8 }) : mat(tint('#ffffff', thatchShade(v.roofTint)), { vertex: true }),
@@ -191,7 +202,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     }
   } else {
     part(body, box(hw * 2 + 0.02, plinth, len + 0.02), mat(PLINTH, { map: 'stone' }), 0, plinth / 2, 0);
-    part(body, box(hw * 2, wallH - plinth, len), mat(wash, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0).name = 'wall';
+    part(body, box(hw * 2, wallH - plinth, len), plaster(), 0, plinth + (wallH - plinth) / 2, 0).name = 'wall';
     // A painted band under the eaves, typical of the region.
     part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(weather(opts.shutters)), 0, wallH - 0.04, 0);
     if (hs.facade === 'band') paintedBand(body, hw, len, wallH - 0.0675, weather('#f4efe4'), weather(opts.shutters));
@@ -203,7 +214,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     // and under a full hip, whose eave would otherwise hang before the windows.
     const overhang = asLong ? 0.08 : opts.porch ? 0.14 : 0.07;
     const eave = stepped || gated || hip >= 1 ? 0 : overhang;
-    const roofing = roofMaterial(opts.roof, look.season, v.roofTint);
+    const roofing = houseRoof(hs, opts.roof, look.season, v.roofTint);
     const boards = mat('#8a6040', { map: 'planks', side: THREE.DoubleSide });
     // The gate stands close before the corner on its side and hides it, so the eave does not come round there.
     if (hip) hippedRoof(body, hw, len, wallH, rise, roofing, boards, overhang, 1, eave, hip, gated ? [-1] : [-1, 1]);
@@ -224,8 +235,8 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
         part(body, box(+(edge * 2).toFixed(3), 0.03, 0.03), mat(SNOW), 0, edgeY, len / 2 + overhang - 0.02).name = 'eaveSnow';
       }
     }
-    if (stepped) steppedGable(body, hw, len, wallH, rise, mat(wash, { map: 'plaster' }), winter);
-    if (plastered) plasterGable(body, hw, len, wallH, rise, hip, overhang, mat(wash, { map: 'plaster' }), roofing);
+    if (stepped) steppedGable(body, hw, len, wallH, rise, plaster(), winter);
+    if (plastered) plasterGable(body, hw, len, wallH, rise, hip, overhang, plaster(), roofing);
     // Where the yard side's door and window are: a house of the long one's shape has its door near the street, as the model does.
     const doorZ = asLong ? -len / 2 + 0.21 : len * 0.12;
     const sideZ = asLong ? Math.min(0.15, len * 0.18) : -len * 0.25;
@@ -1153,7 +1164,7 @@ function site(g: THREE.Group, b: Building, look: BuildingLook): void {
       part(s, box(rl, 0.02, 0.02), post, side * (Math.cos(angle) * rl / 2), wallH + rise - (Math.sin(angle) * rl) / 2, z, [0, 0, -side * angle]);
   }
   const cover = stage === 'roof' ? Math.max(0.05, (f - 0.5) / 0.25) : 1;
-  gableRoof(s, hw, len, wallH, rise, roofMaterial(b.house?.roof ?? 'shingle', look.season), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), 0.07, cover);
+  gableRoof(s, hw, len, wallH, rise, houseRoof(houseStyleFor(look.home), b.house?.roof ?? 'shingle', look.season), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), 0.07, cover);
 }
 
 function patchSite(g: THREE.Group, b: Building): void {

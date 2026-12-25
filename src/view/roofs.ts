@@ -14,11 +14,11 @@ export function tint(hex: string, k: number): string {
   return '#' + c.getHexString();
 }
 
-export function roofMaterial(kind: 'thatch' | 'shingle', season: Season, shade = 1): THREE.Material {
+export function roofMaterial(kind: 'thatch' | 'shingle', season: Season, shade = 1, colour?: string): THREE.Material {
   if (season === 'winter') return mat(SNOW, { map: kind, rough: 0.8 });
   // Round the shade so similar roofs share one material.
   const k = Math.round(shade * 20) / 20;
-  return kind === 'thatch' ? mat(tint('#c9a463', k), { map: 'thatch' }) : mat(tint('#7a5236', k), { map: 'shingle' });
+  return kind === 'thatch' ? mat(tint('#c9a463', k), { map: 'thatch' }) : mat(tint(colour ?? '#7a5236', k), { map: 'shingle' });
 }
 
 /** A steep gable roof over a wall box of half-width hw and length len, ridge along z. */

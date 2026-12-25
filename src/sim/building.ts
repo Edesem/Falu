@@ -536,6 +536,8 @@ export function placeBuilding(
   const pose = resolvePose(state, kind, x, y, rot);
   const problem = placementProblem(state, kind, pose);
   if (problem) return problem;
+  // A Saxon village lays only shingle roofs, so that is what the house costs and is built with.
+  if (kind === 'house' && state.identity === 'saxon') house = { ...(house ?? DEFAULT_HOUSE), roof: 'shingle' };
   const cost = effectiveBuildingCost(state, kind, house);
   if (!canAfford(state, cost)) return 'Not enough materials';
   for (const r of RESOURCES) state.resources[r] -= cost[r] ?? 0;

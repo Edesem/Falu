@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import balance from '../sim/balance.json';
-import { HOUSE_UPGRADES, REPAIR, WASH_COLOURS, houseHas, housePrice, houseWork, otherPrice, renewsHouse, repairProblem, upgradePercent, upgradeProblem, type HouseWorkId, type Price, type UpgradeSpec } from '../sim/houseUpgrades';
+import { isRoofUpgrade, isSaxonHouse, HOUSE_UPGRADES, REPAIR, WASH_COLOURS, houseHas, housePrice, houseWork, otherPrice, renewsHouse, repairProblem, upgradePercent, upgradeProblem, type HouseWorkId, type Price, type UpgradeSpec } from '../sim/houseUpgrades';
 import { goodName, isProduct, stockOf } from '../sim/workshops';
 import { houseRoom } from '../sim/life';
 import { DEFAULT_HOUSE, type Building } from '../sim/map';
@@ -54,7 +54,7 @@ export function HouseCard({ state, house }: { state: GameState; house: Building 
             </p>
           )}
           <p className="facts">
-            {[`${capital(has.size)} house`, has.roof === 'thatch' ? 'Thatched roof' : 'Shingle roof', has.porch && 'Porch', has.gate && 'Carved gate'].filter(Boolean).join(' · ')}
+            {[`${capital(has.size)} house`, has.roof === 'thatch' && !isSaxonHouse(state, house) ? 'Thatched roof' : 'Shingle roof', has.porch && 'Porch', has.gate && 'Carved gate'].filter(Boolean).join(' · ')}
           </p>
           {has.inscription && <p className="facts">Gate inscription: “{has.inscription}”</p>}
           {isWorn(state, house) && !(house.upgrade && renewsHouse(house.upgrade.id)) && <Repair state={state} house={house} />}
@@ -123,7 +123,8 @@ function Upgrades({ state, house }: { state: GameState; house: Building }) {
     );
   }
 
-  const open = HOUSE_UPGRADES.filter((u) => !houseHas(house.house ?? DEFAULT_HOUSE, u.id));
+  const saxon = isSaxonHouse(state, house);
+  const open = HOUSE_UPGRADES.filter((u) => !houseHas(house.house ?? DEFAULT_HOUSE, u.id) && !(saxon && isRoofUpgrade(u.id)));
 
   const row = (u: UpgradeSpec) => {
     const value = u.id === 'whitewash' ? wash : undefined;
