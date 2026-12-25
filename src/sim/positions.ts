@@ -277,7 +277,11 @@ function greenSpot(s: GameState, v: Villager): Point | null {
   // Musicians the stage has no room for join the dancers, after the last of them.
   const among = mine === 'play' ? slot - STAGE_HOLDS + s.villagers.filter((o) => part(o) === 'dance').length : slot;
   const at = (mine === 'play' ? stageSpot(green, slot) : undefined) ?? companySpot(green, among, mine !== 'watch', festivalIdToday(s));
-  return hasWayOut(s, at) ? at : edgeSpot(s, green, v.id);
+  // The company reaches past the edge of the green, where a house or a plot may stand.
+  const plots = s.plots as unknown as Building[];
+  const room = balance.orders.collision.bodyRadius;
+  const open = !inSolid(s.buildings, ...at, room) && !inSolid(plots, ...at, room) && hasWayOut(s, at);
+  return open ? at : edgeSpot(s, green, v.id, plots);
 }
 
 /** Whether this villager is dancing at the green at this fraction of the day: the young singles and the musicians, while the gathering lasts. */

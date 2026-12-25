@@ -97,4 +97,13 @@ describe('workFocus', () => {
     expect(festivalFocus(s, villager(s, { job: 'farmer' }), 0.85)).toEqual(middle);
     expect(festivalFocus(s, villager(s, { job: 'farmer' }), NOON)).toBeNull();
   });
+
+  it('is the ring of the green a musician plays at, when there are two', () => {
+    const s = village();
+    const greens = [{ x: 21, y: 16 }, { x: 40, y: 30 }].map((at) => addBuilding(s, 'green', { ...at, rot: 0 }, { done: true }));
+    const players = s.villagers.filter((v) => v.age >= 17).slice(0, 2);
+    for (const v of players) v.job = 'musician';
+    const faced = players.map((v) => workFocus(s, v, NOON));
+    for (const g of greens) expect(faced).toContainEqual(onGreen(g, GREEN.ring.x, GREEN.ring.z));
+  });
 });

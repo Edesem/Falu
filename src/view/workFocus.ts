@@ -28,16 +28,15 @@ function nearestWater(s: GameState, p: Pt): Pt | null {
   return best;
 }
 
-/** The middle of the green's dance ring, if the village has its green. */
-function danceRing(s: GameState): Pt | null {
-  const green = s.buildings.find((b) => b.kind === 'green' && b.done);
-  return green ? onGreen(green, GREEN.ring.x, GREEN.ring.z) : null;
+/** The middle of a finished green's dance ring. */
+function danceRing(green: Building | undefined | null): Pt | null {
+  return green?.kind === 'green' && green.done ? onGreen(green, GREEN.ring.x, GREEN.ring.z) : null;
 }
 
 /** What someone at the festival turns to: the dancing, from the fires being lit to the end of the evening. */
 export function festivalFocus(s: GameState, v: Villager, dayFraction: number): Pt | null {
   const on = festivalGathering(s, v) && dayFraction >= hoursOn(s.day).gatherAt && dayFraction < partsAt(s);
-  return on ? danceRing(s) : null;
+  return on ? danceRing(s.buildings.find((b) => b.kind === 'green' && b.done)) : null;
 }
 
 /**
@@ -62,7 +61,7 @@ export function workFocus(s: GameState, v: Villager, dayFraction: number, from: 
   }
   if (v.job === 'builder' && v.paving) return pavingAhead(s);
   if (v.job === 'builder') return wall(builderSite(s));
-  if (v.job === 'musician') return danceRing(s);
+  if (v.job === 'musician') return danceRing(workBuildingOf(s, v));
   if (v.job === 'fisher') return nearestWater(s, from);
   return wall(workBuildingOf(s, v));
 }

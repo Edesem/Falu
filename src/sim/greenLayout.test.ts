@@ -7,6 +7,7 @@ import { BUILDING_SPECS } from './map';
 import { festivalDancing, villagerPosition } from './positions';
 import { findPath, pointAlong, routeBetween } from './pathfinding';
 import { aside } from './solid';
+import { pointInObb } from './geom';
 import { deserialize, serialize } from './save';
 import { companySpot, GREEN, greenScale, mayTreeUp, onGreen, stageLift, stageSpot } from './greenLayout';
 import { bareWorld } from './testing/testPose';
@@ -125,6 +126,26 @@ describe('a festival evening on the green', () => {
     s.villagers = Array.from({ length: 16 }, (_, i) => ({ ...grown[0], id: 500 + i, age: 20, spouseId: undefined, betrothedId: undefined, job: i < 8 ? 'musician' : 'idle' }) as (typeof grown)[0]);
     const at = s.villagers.map((v) => villagerPosition(s, v, EVENING));
     for (const [i, p] of at.entries()) for (const q of at.slice(i + 1)) expect(gap(p, q)).toBeGreaterThan(0.05);
+  });
+
+  it('puts nobody inside a building or a plot that stands right beside the green', () => {
+    for (const w of [2, 3]) for (const beside of ['storehouse', 'plot'] as const) {
+      const { s } = evening();
+      const green = s.buildings.find((b) => b.kind === 'green')!;
+      Object.assign(green, { x: 30, y: 30, rot: 0, w, h: w });
+      const grown = s.villagers.find((v) => v.age >= 17)!;
+      s.villagers = Array.from({ length: 40 }, (_, i) => ({ ...grown, id: 500 + i, age: 60, job: 'idle' }) as typeof grown);
+      s.nodes = [];
+      s.plots = [];
+      s.map.paths = [];
+      s.buildings = s.buildings.filter((b) => b === green || b.kind === 'villageHall');
+      const [bw, bh] = BUILDING_SPECS.storehouse.size;
+      const at = { x: 30, y: 30 + w / 2 + 0.1 + bh / 2, rot: 0 };
+      if (beside === 'plot') s.plots.push({ id: 900, ...at, w: bw, h: bh } as never);
+      else addBuilding(s, 'storehouse', at, { done: true });
+      const box = { ...at, w: bw, h: bh };
+      expect(s.villagers.filter((v) => pointInObb(villagerPosition(s, v, EVENING), box)).length, `${w} ${beside}`).toBe(0);
+    }
   });
 
   it('keeps whoever practises on the stage on it, however they are nudged aside', () => {
