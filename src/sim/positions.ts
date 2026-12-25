@@ -6,7 +6,7 @@ import type { Building, BuildingKind, Region, Stream } from './map';
 import { calendarOf } from './calendar';
 import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
 import { festivalById, festivalIdToday, singsToday, preparedToday, paradeToday } from './festival';
-import { obstacleSignature } from './pathfinding';
+import { routeSignature } from './pathfinding';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
 import { hoursOn, leaveWorkOn } from './dayHours';
@@ -202,7 +202,7 @@ function meetingSpot(s: GameState, fono: Building): Point {
 
 /** The round, kept until something it is made of changes: it is asked for every singer on every frame. */
 function carolRound(s: GameState) {
-  const key = `${obstacleSignature(s)}|${s.buildings.map((b) => `${b.x},${b.y},${b.done},${b.familyId}`).join(';')}`;
+  const key = `${routeSignature(s)}|${s.buildings.map((b) => `${b.x},${b.y},${b.done},${b.familyId}`).join(';')}`;
   let round = rounds.get(s);
   if (round?.key === key) return round;
   const stops: Point[] = [];

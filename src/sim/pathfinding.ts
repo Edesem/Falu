@@ -933,6 +933,8 @@ function groundWay(cache: RouteCache, world: PathWorld, a: Pt, b: Pt, info?: { g
     const found = findPath(world, a, b, out);
     const bound = found ? pathLength(found) : out.gaveUp ? -Infinity : Math.hypot(b[0] - a[0], b[1] - a[1]) * 2.5 + 10;
     cache.routes.set(key, (kept = { from: a, to: b, way: found ?? [], bound, gaveUp: out.gaveUp }));
+    // The same answer is the way back.
+    cache.routes.set(routeKey(b, a), { from: b, to: a, way: [...kept.way].reverse(), bound, gaveUp: out.gaveUp });
   }
   if (info && kept.gaveUp) info.gaveUp = true;
   return kept.way.length ? (kept.way as Pt[]) : null;
