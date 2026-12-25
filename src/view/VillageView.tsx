@@ -17,10 +17,8 @@ import { isLongPress, moveMarkerAt } from './moveMarker';
 import { CameraSlide } from './cameraSlide';
 import { CameraFollow, PressTravel } from './cameraFollow';
 import { HeldKeys, appliesOnRelease, Fingers, leftLetGoInChord, mouseButtonsFor, touchesFor, isClick, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
-import balance from '../sim/balance.json';
-import { PathStroke } from './pathInput';
-import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
-import { ribbonGeometry } from './pathRibbon';
+import { createPathBrushView } from './pathBrushView';
+import { strokeReleaseAction } from './pathPreview';
 import { buildPlannedPaths } from './plannedPaths';
 import { useGame } from '../ui/useGame';
 import { activeFamilies, type GameState } from '../sim/state';
@@ -411,7 +409,7 @@ export function VillageView() {
     void longHouseLoad
       .catch(() => undefined)
       .then(async () => {
-        for (const tool of [hover, ghost, ribbon, buildCamp(), vineSlopes.group, geese.group, dressGreen('midsummer', {}), dressGreen('stMartin', {}), dressGreen('may', {})]) await prepare(tool);
+        for (const tool of [hover, ghost, brush.group, buildCamp(), vineSlopes.group, geese.group, dressGreen('midsummer', {}), dressGreen('stMartin', {}), dressGreen('may', {})]) await prepare(tool);
         await warmUpBuildings(store.state, prepare, () => closed);
         if (!closed) warmUpPreviews();
       });
@@ -490,16 +488,9 @@ export function VillageView() {
     /** Builds the shaders for something about to be drawn, for the target the frame is drawn into (see renderFrame). */
     const prepare = (o: THREE.Object3D) => compileInBackground(renderer, o, camera, scene, graphics.settings.effects && post ? post.composer.readBuffer : null);
 
-    // The path being dragged: a soft ribbon, green while the way is clear and red from the first sample that is not.
-    const ribbon = new THREE.Mesh(
-      new THREE.BufferGeometry(),
-      new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-    );
-    markOverlay(ribbon);
-    ribbon.renderOrder = 2;
-    ribbon.frustumCulled = false;
-    ribbon.visible = false;
-    scene.add(ribbon);
+    // The path brush: the draft being painted and rubbed out, and the ring under the pointer.
+    const brush = createPathBrushView();
+    scene.add(brush.group);
 
     // A pulsing ring under whatever is selected.
     const selectRing = new THREE.Mesh(
@@ -952,58 +943,12 @@ export function VillageView() {
       return groundPointAt(raycaster, ground, store.state.map);
     }
 
-    // Dragging with the path tool: the stroke smooths the pointer, the preview shows where the path would go.
-    let stroke: PathStroke | null = null;
-    let strokePreview: StrokePreview | null = null;
-    const GREEN = new THREE.Color('#4fd34f');
-    const RED = new THREE.Color('#e0473a');
-    function showPreview() {
-      if (!stroke) return;
-      strokePreview = previewStroke(store.state, stroke.control());
-      const map = store.state.map;
-      const g = ribbonGeometry(
-        strokePreview.samples,
-        balance.paths.width,
-        balance.paths.softEdge,
-        (x, y) => terrainHeight(map, x, y),
-        0.03,
-        strokePreview.invalidFrom ?? undefined,
-      );
-      const colours = new Float32Array(g.alpha.length * 4);
-      for (let i = 0; i < g.alpha.length; i++) {
-        const c = GREEN.clone().lerp(RED, g.colorMix[i]);
-        colours.set([c.r, c.g, c.b, g.alpha[i] * 0.6], i * 4);
-      }
-      ribbon.geometry.dispose();
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.BufferAttribute(g.positions, 3));
-      geometry.setAttribute('color', new THREE.BufferAttribute(colours, 4));
-      geometry.setIndex(new THREE.BufferAttribute(g.indices, 1));
-      ribbon.geometry = geometry;
-      ribbon.visible = g.positions.length > 0;
-    }
-    function dropStroke() {
-      stroke?.cancel();
-      stroke = null;
-      strokePreview = null;
-      ribbon.visible = false;
-    }
     function finishStroke(e: PointerEvent) {
-      if (!stroke) return;
-      const p = pointUnder(e);
-      if (p) stroke.pointer({ x: p[0], y: p[1] });
-      const control = stroke.finish();
-      stroke = null;
-      ribbon.visible = false;
-      const { notify } = uiRef.current;
-      const preview = previewStroke(store.state, control);
-      strokePreview = null;
-      if (control.length < 2) return notify('Drag to draw a path');
-      const points = committedPoints(store.state, preview);
-      if (!points) return notify(preview.reason ?? 'That path is too short');
-      const refusal = store.dispatch({ type: 'drawPath', points });
-      const noBuilder = !store.state.villagers.some((v) => v.job === 'builder');
-      notify(refusal ?? (noBuilder ? 'Marked out. Give someone the builder job to pave it.' : null));
+      const { tool, notify, setTool } = uiRef.current;
+      const done = brush.finish(store.state, pointUnder(e));
+      if (!done || tool?.type !== 'path') return;
+      setTool({ ...tool, draft: done.draft });
+      notify(done.reason);
     }
 
     // A press with the field tool: a click sets a corner, a drag pulls out a rectangle.
@@ -1076,6 +1021,7 @@ export function VillageView() {
       shownVersion = store.version;
       // A preview stood by a tap stays put, wherever the finger goes to move the map.
       const at: [number, number] | null = tool?.type === 'building' && tool.at ? [tool.at.x, tool.at.y] : pointer;
+      if (tool?.type === 'path') brush.hover(pointer);
       if (!at || !tool || tool.type === 'path' || tool.type === 'field') {
         hover.visible = false;
         ghost.visible = false;
@@ -1186,14 +1132,9 @@ export function VillageView() {
       // Whatever the left button was doing (a tool, a path stroke, a box, a sheep) ends here.
       if (leftLetGoInChord(e)) onUp(e);
       const tool = uiRef.current.tool;
-      if (stroke && tool?.type === 'path') {
-        const at = pointUnder(e);
-        stroke.setShiftStraight(e.shiftKey);
-        if (at) stroke.pointer({ x: at[0], y: at[1] });
-        showPreview();
-      }
       if (tool?.type === 'field') moveDraft(tool, e);
-      const at = tool?.type === 'path' || tool?.type === 'field' ? null : pointUnder(e);
+      const at = tool?.type === 'field' ? null : pointUnder(e);
+      if (tool?.type === 'path') brush.move(at, e.shiftKey);
       // A selected villager: show a pointing cursor over anything they can be sent to.
       const hasVillagers = selectedVillagerIds(uiRef.current.selection).length > 0;
       renderer.domElement.style.cursor = !tool && hasVillagers && orderTarget(pickAt(e), e) ? 'pointer' : '';
@@ -1265,7 +1206,7 @@ export function VillageView() {
       // A pinch is the camera's: give up whatever the first finger had begun.
       if (pinching) {
         dropBox();
-        dropStroke();
+        brush.drop();
         fieldPress = null;
         return;
       }
@@ -1275,11 +1216,7 @@ export function VillageView() {
       if (takesBack(tool, e.pointerType, e.button, e.altKey)) uiRef.current.setTool({ ...tool, at: undefined });
       if (tool?.type === 'path') {
         const at = pointUnder(e);
-        if (!at) return;
-        const { leash, minSpacing, simplifyEpsilon, snapRadius } = balance.paths;
-        stroke = new PathStroke({ leash, minSpacing, simplifyEpsilon, snapRadius });
-        stroke.setShiftStraight(e.shiftKey);
-        stroke.pointer({ x: at[0], y: at[1] });
+        if (at) brush.down(tool.draft, { erase: !!tool.erase, width: uiRef.current.brushWidth }, at, e.shiftKey);
         return;
       }
       // Alt+drag is left to the camera.
@@ -1316,6 +1253,7 @@ export function VillageView() {
       pressedAt = null;
       toolPressedAt = null;
       boxEl.hidden = true;
+      brush.drop();
     }
     function endBox(e: PointerEvent) {
       boxing = false;
@@ -1413,9 +1351,9 @@ export function VillageView() {
         pressedAt = null;
         return;
       }
-      if (stroke) {
+      if (brush.active) {
         if (strokeReleaseAction(e.button, uiRef.current.tool) === 'finish') finishStroke(e);
-        else dropStroke();
+        else brush.drop();
       }
       if (boxing && e.button === 0) endBox(e);
       if (e.button === 0 && fieldPress) return releaseField(e);
@@ -1440,8 +1378,6 @@ export function VillageView() {
     };
     const onKey = (e: KeyboardEvent) => {
       controls.mouseButtons.LEFT = mouseButtonsFor(e.altKey).LEFT as THREE.MOUSE;
-      // Esc first drops a path being dragged; only then does it put the tool away.
-      if (e.key === 'Escape' && e.type === 'keydown' && stroke) return dropStroke();
       const { tool } = uiRef.current;
       if (tool?.type === 'field' && e.type === 'keydown' && !underPhoneNote() && !(e.target instanceof HTMLInputElement)) {
         const back = e.key === 'Escape' ? stepBack(tool) : null;
@@ -1464,10 +1400,7 @@ export function VillageView() {
         ghost.visible = false;
         renderer.domElement.title = '';
       }
-      if (e.key === 'Shift' && stroke) {
-        stroke.setShiftStraight(e.type === 'keydown');
-        showPreview();
-      }
+      if (e.key === 'Shift') brush.setStraight(e.type === 'keydown');
     };
     const onContext = (e: MouseEvent) => e.preventDefault();
     function onLeave(e: PointerEvent) {
@@ -1483,14 +1416,16 @@ export function VillageView() {
     renderer.domElement.addEventListener('pointerdown', onSheepDown, { capture: true });
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('contextmenu', onContext);
-    // Alt+wheel turns a building tool instead of zooming; the capture listener sees it before the camera controls do.
+    // Alt+wheel turns a building tool, or sizes the path brush, instead of zooming; the capture listener sees it before the camera controls do.
     const onWheel = (e: WheelEvent) => {
-      if (!e.altKey || uiRef.current.tool?.type !== 'building') return;
+      const tool = uiRef.current.tool?.type;
+      if (!e.altKey || (tool !== 'building' && tool !== 'path')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       // Some browsers turn Alt+wheel into a sideways scroll, so take whichever axis moved.
       const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-      uiRef.current.rotateTool(delta > 0 ? 1 : -1);
+      if (tool === 'path') uiRef.current.resizeBrush(delta > 0 ? -1 : 1);
+      else uiRef.current.rotateTool(delta > 0 ? 1 : -1);
     };
     renderer.domElement.addEventListener('wheel', onWheel, { capture: true, passive: false });
     const liftFinger = (e: PointerEvent) => {
@@ -1509,6 +1444,7 @@ export function VillageView() {
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', dropBox);
     window.addEventListener('blur', dropBox);
+    window.addEventListener('keydown', brush.escape, { capture: true });
     window.addEventListener('pointercancel', endSheepPress);
     window.addEventListener('blur', endSheepPress);
     window.addEventListener('keydown', onKey);
@@ -1545,6 +1481,7 @@ export function VillageView() {
       }
       controls.touches = touchesFor(uiRef.current.tool?.type, sheepDrag.active || villagerDrag.held) as typeof controls.touches;
       if (previewStale(uiRef.current.tool, shownTool, store.version, shownVersion)) showTool(uiRef.current.tool, lastAt);
+      brush.show(store.state, uiRef.current.tool, uiRef.current.brushWidth);
       const frac = store.dayFraction;
       const t = performance.now() / 1000;
       const decorFor = festivalIdToday(s) ?? (mayTreeUp(s.day) ? 'may' : undefined);
@@ -1848,6 +1785,7 @@ export function VillageView() {
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', dropBox);
       window.removeEventListener('blur', dropBox);
+      window.removeEventListener('keydown', brush.escape, { capture: true });
       window.removeEventListener('pointercancel', endSheepPress);
       window.removeEventListener('blur', endSheepPress);
       window.removeEventListener('keydown', onKey);

@@ -3,10 +3,12 @@ import { BUILD_CATEGORIES } from './buildCategories';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import balance from '../sim/balance.json';
 import type { BuildingKind, HouseOptions } from '../sim/map';
+import { nextBrushWidth, type PathDraft } from '../sim/pathBrush';
 import { defaultPhoto, type PhotoSettings } from './photoSettings';
 
 export type Tool =
-  | { type: 'path' }
+  /** The path brush: painting unless `erase`; `draft` is what has been painted and rubbed out but not confirmed, and goes with the tool. */
+  | { type: 'path'; erase?: boolean; draft?: PathDraft }
   | { type: 'plot' }
   | { type: 'plant' }
   | { type: 'remove' }
@@ -36,6 +38,10 @@ interface UiState {
   setTool: (t: Tool | null) => void;
   /** Turns a building tool by this many steps (R/E is +1, Q is -1, Alt+wheel one per notch). */
   rotateTool: (steps: number) => void;
+  /** How wide the path brush paints and rubs out, in world units; kept while the tool is away. */
+  brushWidth: number;
+  /** A brush `steps` sizes wider (negative is narrower). */
+  resizeBrush: (steps: number) => void;
   selection: Selection;
   select: (s: Selection) => void;
   notice: string | null;
@@ -147,13 +153,15 @@ export function UiProvider({ children }: { children: ReactNode }) {
     setTool(null);
     select(null);
   }, [select]);
+  const [brushWidth, setBrushWidth] = useState(balance.paths.width);
+  const resizeBrush = useCallback((steps: number) => setBrushWidth((w) => nextBrushWidth(w, steps)), []);
   const rotateTool = useCallback((steps: number) => setTool((t) => rotatedTool(t, steps)), []);
   const notify = (msg: string | null) => {
     setNotice(msg);
     if (msg) setNotices((n) => n + 1);
   };
   return (
-    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, villageTab, setVillageTab, goalsOpen, setGoalsOpen, hintsClosedFor, closeHints, focus, focusOn, follow, followVillager, panelRequest, openPanel, photo, setPhoto, togglePhoto, showNames, toggleNames }}>{children}</UiContext.Provider>
+    <UiContext.Provider value={{ tool, setTool, rotateTool, brushWidth, resizeBrush, selection, select, notice, notify, notices, buildCategory, setBuildCategory, villageTab, setVillageTab, goalsOpen, setGoalsOpen, hintsClosedFor, closeHints, focus, focusOn, follow, followVillager, panelRequest, openPanel, photo, setPhoto, togglePhoto, showNames, toggleNames }}>{children}</UiContext.Provider>
   );
 }
 

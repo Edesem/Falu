@@ -15,6 +15,8 @@ export interface Crossing {
   /** The water's width and surface height there. */
   width: number;
   level: number;
+  /** How wide the path crossing it is. */
+  pathWidth: number;
 }
 
 /** Every place a street runs through a stream, found along the streets' samples. */
@@ -35,6 +37,7 @@ export function pathCrossings(map: Pick<GameMap, 'paths' | 'streams'>): Crossing
           length: Math.hypot(exit[0] - entry[0], exit[1] - entry[1]),
           width: near.half * 2,
           level: near.level,
+          pathWidth: path.width,
         });
       };
       let from = -1;

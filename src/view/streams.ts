@@ -103,7 +103,7 @@ function bridgeModel(c: Crossing): THREE.Group {
   const planks = mat('#8a6a45', { map: 'planks' });
   const wood = mat('#5a4030');
   const span = c.length + 1.2;
-  const width = balance.paths.width + 0.3;
+  const width = c.pathWidth + 0.3;
   const count = Math.ceil(span / 0.18);
   const deck = new THREE.BoxGeometry(0.17, 0.04, width);
   for (let i = 0; i < count; i++) {

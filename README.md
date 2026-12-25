@@ -22,7 +22,7 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
 - **Forests**: a tree that is cut down is gone, stump and all, and no wood grows back on its own.
   Use **Plant trees** to bring a wood back; a sapling can be cut after two seasons. Clearing a
   forest for good is one way to shape your land.
-- **Build**: drag to draw curved paths (hold Shift for a straight one, Esc to cancel), mark long house plots beside them (5 wood each; a villager has to build a plot first, about 10 seconds for one, faster with more), then place houses
+- **Build**: paint curved paths with a brush and Confirm them (size it with `[` and `]`, switch to Erase to trim; hold Shift for a straight line, Esc to cancel), mark long house plots beside them (5 wood each; a villager has to build a plot first, about 10 seconds for one, faster with more), then place houses
   on plots and storehouses on open land. Nothing snaps to a grid: R/E turn a building clockwise and Q
   anticlockwise (Alt+wheel too), and the Remove tool takes back a path, an empty plot or an
   unfinished site. A finished building can be turned where it stands, for free, with Turn left and Turn

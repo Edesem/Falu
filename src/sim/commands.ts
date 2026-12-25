@@ -20,6 +20,7 @@ import { keepingSpots } from './keepSpots';
 import { canWork, giveJob, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
 import { fullName } from './names';
+import { buildPaths, type PathDraft } from './pathBrush';
 import { drawPath, removePath } from './paths';
 import { startFromNearSide } from './roadwork';
 import { dismissPromotion, learnNode } from './progression';
@@ -38,6 +39,7 @@ export type Command =
   | { type: 'cancelOrder'; villagerId: number; dayFraction?: number }
   | { type: 'drawPath'; points: [number, number][] }
   | { type: 'removePath'; pathId: number }
+  | ({ type: 'buildPaths' } & PathDraft)
   | { type: 'markPlot'; x: number; y: number }
   | { type: 'removePlot'; plotId: number }
   | { type: 'plantTree'; x: number; y: number }
@@ -178,6 +180,8 @@ function runCommand(state: GameState, cmd: Command): string | null {
     }
     case 'removePath':
       return removePath(state, cmd.pathId);
+    case 'buildPaths':
+      return lockProblem(state, 'street') ?? buildPaths(state, cmd);
     case 'markPlot':
       return startPlot(state, cmd.x, cmd.y);
     case 'removePlot':

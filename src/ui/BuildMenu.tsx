@@ -183,7 +183,7 @@ export function BuildMenu() {
   const press = touch ? 'Tap' : 'Click';
   const stop = touch ? 'When done, tap the card again to stop.' : 'Esc to stop.';
   const hint =
-    tool?.type === 'path' ? `Drag to draw a path. ${touch ? '' : 'Hold Shift for a straight line. '}${stop}`
+    tool?.type === 'path' ? `Drag to draw a path with the brush; nothing is built until you Confirm. ${touch ? '' : 'Hold Shift for a straight line, [ and ] size the brush. '}${stop}`
     : tool?.type === 'plot' ? `${press} beside a path to mark a plot. ${stop}`
     : tool?.type === 'plant' ? `${press} open meadow to plant a sapling (${balance.nodes.plant.cost.wood} wood each). It can be cut after ${balance.nodes.plant.cuttableYears * SEASONS.length} seasons. ${stop}`
     : tool?.type === 'field' ? `${press} the corners of the field, or drag out a rectangle. ${stop}`

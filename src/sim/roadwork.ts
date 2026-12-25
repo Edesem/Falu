@@ -39,7 +39,7 @@ function frontier(path: Path, v: Villager): [number, number] {
   const [ax, ay] = pointAtLength(line, at - P.sectionLength);
   const [bx, by] = pointAtLength(line, at + P.sectionLength);
   const d = Math.hypot(bx - ax, by - ay) || 1;
-  const side = ((v.id % 3) - 1) * (P.width / 3);
+  const side = ((v.id % 3) - 1) * (path.width / 3);
   return [x - ((by - ay) / d) * side, y + ((bx - ax) / d) * side];
 }
 
@@ -56,8 +56,7 @@ const pavedNext = (s: GameState): Path | undefined => s.map.paths.find((p) => p.
  * Turns a newly marked path round when the village cannot walk to the end it was drawn from but can to the other (a line
  * drawn from across water towards home), so the builders start where they can get to and lay the crossing as they go.
  */
-export function startFromNearSide(s: GameState): void {
-  const i = s.map.paths.length - 1;
+export function startFromNearSide(s: GameState, i = s.map.paths.length - 1): void {
   const path = s.map.paths[i];
   const hall = s.buildings.find((b) => b.kind === 'villageHall');
   const home = hall ? doorPoint(hall) : villageCentre(s);
