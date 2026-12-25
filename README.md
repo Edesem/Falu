@@ -74,7 +74,8 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
 - **Market day** (twice a season): every map has 3 to 6 neighbouring villages
   hidden under the fog. Send someone out to find them; a trader tells you which
   way to look, and the market opens once you know one. A found village shows
-  on the map with its lanes, church, houses, farms and fields. Each is usually rich in what it is known
+  on the map with its lanes, church, houses, farms and fields, and its people walking about in cloaks
+  of the village's colour, which yours never wear. Each is usually rich in what it is known
   for, and bigger villages trade more. Culture mix and identity change prices.
   Trade and help win each neighbour's friendship, which closes the culture
   price gap, gets you a little more for what you sell, and slowly fades.

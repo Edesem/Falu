@@ -45,6 +45,7 @@ import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
 import { isMature } from '../sim/vintage';
 import { villageStitchers } from './embroideredGoods';
 import { disposeInstances } from './disposeInstances';
+import { NeighbourPeople } from './neighbourPeople';
 import { NeighbourScenes } from './neighbourSceneView';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
@@ -96,7 +97,7 @@ import { buildGroundMesh, footingHeight, groundPointAt, seat, updateGroundHeight
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked, selectionFor } from './picking';
 import { allBadges, badgeText, houseBadges, villageBadges } from './nameBadge';
-import { HOUSE_STYLE, NameOverlay, NameSprites } from './nameSprites';
+import { HOUSE_STYLE, STRANGER_STYLE, NameOverlay, NameSprites } from './nameSprites';
 import { IDLE_MARKER_RADIUS, placeIdleMarker } from './idleMarker';
 import { sheepKey, sheepModel, sheepPose } from './sheep';
 import type { GameNode } from '../sim/nodes';
@@ -432,7 +433,9 @@ export function VillageView() {
     /** What the grass was last set up for. */
     let grassFor: { state: typeof store.state; season: Season | null; density: number; features: Feature[] } = { state: store.state, season: null, density: 0, features: grassFeatures(store.state) };
     const villagesAround = new NeighbourScenes();
-    scene.add(dynamic, people, fences, meadow.group, villagesAround.group);
+    // Not in `people`: they cannot be picked, boxed or given orders.
+    const strangers = new NeighbourPeople();
+    scene.add(dynamic, people, fences, meadow.group, villagesAround.group, strangers.group);
     const festivalDecor = new FestivalDecorations(scene, (x, y) => terrainHeight(store.state.map, x, y), (x, y) => blockedAt(store.state, x, y));
 
     // Placement preview: a tinted footprint with a bright outline.
@@ -730,6 +733,7 @@ export function VillageView() {
           buildingMeshes.delete(id);
         }
       villagesAround.update(s, now);
+      strangers.update(s);
       chimneys.push(...villagesAround.chimneys);
       smoke.setSources(chimneys, now);
 
@@ -1045,7 +1049,11 @@ export function VillageView() {
     nameTag.hidden = true;
     mount.appendChild(nameTag);
     function showBadge(e: PointerEvent) {
-      const text = !uiRef.current.showNames && e.buttons === 0 && e.pointerType !== 'touch' ? badgeText(store.state, pickAt(e), (id) => villagerMeshes.get(id)?.visible === true) : null;
+      const hovering = !uiRef.current.showNames && e.buttons === 0 && e.pointerType !== 'touch';
+      const own = hovering ? badgeText(store.state, pickAt(e), (id) => villagerMeshes.get(id)?.visible === true) : null;
+      // `pickAt` has aimed the raycaster.
+      const text = own ?? (hovering ? strangers.nameUnder(raycaster) : null);
+      nameTag.classList.toggle('from-away', own === null);
       nameTag.hidden = text === null;
       if (text === null) return;
       const r = mount.getBoundingClientRect();
@@ -1059,6 +1067,7 @@ export function VillageView() {
     // With names on (H), every villager carries a name over their head and every family house one over its roof. They are
     // sprites in the scene, so they move with the picture instead of trailing a frame behind it.
     const villagerNames = new NameSprites(scene);
+    const strangerNames = new NameSprites(scene, STRANGER_STYLE);
     const houseNames = new NameSprites(scene, HOUSE_STYLE);
     // A found neighbour's name stands over its spot, whether or not names are on.
     const neighbourNames = new NameSprites(scene, HOUSE_STYLE);
@@ -1076,6 +1085,7 @@ export function VillageView() {
         camera,
         viewHeight,
       );
+      strangerNames.update(on ? strangers.names() : [], camera, viewHeight);
       const found = uiRef.current.photo ? [] : villageBadges(store.state);
       neighbourNames.update(
         found.map(({ id, text, x, z }) => ({ id, text, x, y: terrainHeight(store.state.map, x, z) + NEIGHBOUR_NAME_HEIGHT, z })),
@@ -1448,6 +1458,7 @@ export function VillageView() {
       camps.update(s, frac, lightNow?.dark ?? 0, t);
       carts.update(s, frac);
       geese.update(s, frameDt * speedFactor);
+      strangers.animate(s, frac, t, seen);
       let fiddler = null as Heard | null;
       s.villagers.forEach((v) => {
         const g = villagerMeshes.get(v.id);
@@ -1663,7 +1674,7 @@ export function VillageView() {
     };
     function renderFrame() {
       // In the pixel look the names are drawn over the picture, not in it, or they come out as blocks.
-      sharpNames.draw([neighbourNames, houseNames, villagerNames], camera, mount.clientWidth, mount.clientHeight, graphics.settings.pixelLook);
+      sharpNames.draw([neighbourNames, houseNames, strangerNames, villagerNames], camera, mount.clientWidth, mount.clientHeight, graphics.settings.pixelLook);
       if (post && lookNow && graphics.settings.effects) {
         post.update(lookNow.params, { camera, sunDir: lookNow.sunDir, sunColor: sun.color, hazeColor: lookNow.hazeColor });
         post.render();
@@ -1734,6 +1745,7 @@ export function VillageView() {
       nameTag.remove();
       villagerNames.dispose();
       houseNames.dispose();
+      strangerNames.dispose();
       neighbourNames.dispose();
       window.removeEventListener('keydown', onPanKey);
       window.removeEventListener('keyup', onPanKey);

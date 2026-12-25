@@ -846,7 +846,22 @@
     "specialtyChance": 0.6,
     "sizes": { "small": 0.4, "middling": 0.4, "large": 0.2 },
     "lot": 10,
-    "marketLots": 6
+    "marketLots": 6,
+    "folk": {
+      "count": { "small": 6, "middling": 9, "large": 13 },
+      "children": 0.2,
+      "elders": 0.2,
+      "ages": { "child": [6, 14], "adult": [18, 55], "elder": [60, 78] },
+      "married": { "child": 0, "adult": 0.7, "elder": 1 },
+      "pace": 0.5,
+      "outBy": 0.12,
+      "homeBefore": 0.06,
+      "sightChance": 0.6,
+      "sightReach": 0.7,
+      "pauseSeconds": [3, 14],
+      "gateReach": 1.1,
+      "doorDepth": 0.15
+    }
   },
   "credit": {
     "onRecord": 0.5
