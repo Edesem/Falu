@@ -136,9 +136,10 @@ export function paradeSpot(s: GameState, v: Villager, dayFraction: number, spot:
     day.ways.set(v.id, (own = { at, way, length: travelLength(s.map, way), wait: Math.max(0, reach(day.from) - reach(spot)) }));
   }
   const place = places(s, day).get(v.id);
-  // Whoever could not be back in time stays on the green.
-  if (!place || own.length + place.lag + own.wait > window(s)) return undefined;
-  const d = Math.max(0, Math.min(own.length, head - place.lag - own.wait));
+  // Whoever has further to go than the rest walks nearer the front, and who could not be back in time even so stays on the green.
+  const spare = window(s) - own.length - own.wait;
+  if (!place || spare < 0) return undefined;
+  const d = Math.max(0, Math.min(own.length, head - Math.min(place.lag, spare) - own.wait));
   if (d <= 0 || d >= own.length) return spot;
   const { at: p, dir } = along(s, own.way, own.length, d);
   // Falls into line on leaving the green and out of it on coming back.

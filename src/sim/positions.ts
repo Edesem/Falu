@@ -13,7 +13,7 @@ import { hoursOn, leaveWorkOn } from './dayHours';
 import { doorPoint, gatherSpot, homePoint, standingSpot, builderSpot, yardOf, yardPoint, houseSpot, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, setOutToday, WORK_DAY, bedOf, wayTo, staysPut } from './orders';
 import type { Spot } from './doors';
 import { buildSpot, edgeSpot, slotPoint } from './slots';
-import { companySpot, stageSpot } from './greenLayout';
+import { companySpot, STAGE_HOLDS, stageSpot } from './greenLayout';
 import { hasWayOut } from './pathfinding';
 import { builderSite } from './houseUpgrades';
 import { pavingSpot } from './roadwork';
@@ -274,7 +274,9 @@ function greenSpot(s: GameState, v: Villager): Point | null {
     if (o === v) break;
     if (part(o) === mine) slot++;
   }
-  const at = (mine === 'play' ? stageSpot(green, slot) : undefined) ?? companySpot(green, slot, mine !== 'watch', festivalIdToday(s));
+  // Musicians the stage has no room for join the dancers, after the last of them.
+  const among = mine === 'play' ? slot - STAGE_HOLDS + s.villagers.filter((o) => part(o) === 'dance').length : slot;
+  const at = (mine === 'play' ? stageSpot(green, slot) : undefined) ?? companySpot(green, among, mine !== 'watch', festivalIdToday(s));
   return hasWayOut(s, at) ? at : edgeSpot(s, green, v.id);
 }
 

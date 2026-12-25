@@ -5,6 +5,8 @@ import { calendarOf } from './calendar';
 import { FESTIVALS, holdFestival } from './festival';
 import { BUILDING_SPECS } from './map';
 import { festivalDancing, villagerPosition } from './positions';
+import { findPath, pointAlong, routeBetween } from './pathfinding';
+import { aside } from './solid';
 import { deserialize, serialize } from './save';
 import { companySpot, GREEN, greenScale, mayTreeUp, onGreen, stageLift, stageSpot } from './greenLayout';
 import { bareWorld } from './testing/testPose';
@@ -117,12 +119,88 @@ describe('a festival evening on the green', () => {
     }
   });
 
+  it('gives musicians the stage has no room for a place of their own among the dancers', () => {
+    const { s } = evening();
+    const grown = s.villagers.filter((v) => v.age >= 17);
+    s.villagers = Array.from({ length: 16 }, (_, i) => ({ ...grown[0], id: 500 + i, age: 20, spouseId: undefined, betrothedId: undefined, job: i < 8 ? 'musician' : 'idle' }) as (typeof grown)[0]);
+    const at = s.villagers.map((v) => villagerPosition(s, v, EVENING));
+    for (const [i, p] of at.entries()) for (const q of at.slice(i + 1)) expect(gap(p, q)).toBeGreaterThan(0.05);
+  });
+
+  it('keeps whoever practises on the stage on it, however they are nudged aside', () => {
+    for (const w of [2, 3]) for (const rot of [0, Math.PI / 4]) {
+      const green = { kind: 'green', done: true, ...box(w, rot) } as never;
+      for (let i = 0; i < 5; i++) for (let j = -3; j <= 3; j++) {
+        const at = aside([green], stageSpot(box(w, rot), i)!, [j / 20, -j / 20]);
+        expect(stageLift([green], ...at), `${w} ${rot} ${i} ${j}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('has them practise there by day', () => {
     const s = createFullVillage();
     addBuilding(s, 'green', { x: 21, y: 16, rot: 0 }, { done: true });
     const v = s.villagers.find((o) => o.age >= 17)!;
     v.job = 'musician';
     expect(stageLift(s.buildings, ...villagerPosition(s, v, 0.5))).toBeGreaterThan(0);
+  });
+});
+
+describe('walking over the green', () => {
+  const world = (w = 3, rot = 0) => {
+    const s = bareWorld(1);
+    const b = addBuilding(s, 'green', { x: 20, y: 20, rot }, { done: true });
+    Object.assign(b, { w, h: w });
+    return { s, b };
+  };
+  const onWay = (way: readonly (readonly [number, number])[]) => Array.from({ length: 401 }, (_, i) => pointAlong(way as [number, number][], i / 400));
+
+  it('goes round the stage, not over it, and round the tree', () => {
+    for (const [w, rot] of [[3, 0], [3, 0.6], [2, 0]]) {
+      const { s, b } = world(w, rot);
+      const { stage, tree } = GREEN;
+      for (const [x, z] of [[stage.x, stage.z], tree]) {
+        for (const [dx, dz] of [[0, 1], [1, 0]]) {
+          const way = findPath(s, onGreen(b, x - 3 * dx, z - 3 * dz), onGreen(b, x + 3 * dx, z + 3 * dz))!;
+          for (const p of onWay(way)) {
+            expect(stageLift(s.buildings, ...p)).toBe(0);
+            expect(gap(p, onGreen(b, ...tree))).toBeGreaterThan(0.38 * greenScale(b));
+          }
+        }
+      }
+    }
+  });
+
+  it('steps onto the stage from its front', () => {
+    for (const w of [2, 3]) {
+      const { s, b } = world(w);
+      const [x, y] = stageSpot(b, 4)!;
+      const way = findPath(s, [x, y - 4], [x, y])!;
+      const on = onWay(way).filter((p) => stageLift(s.buildings, ...p) > 0);
+      const front = onGreen(b, 0, GREEN.stage.z + GREEN.stage.d / 2)[1];
+      expect(on.length).toBeGreaterThan(0);
+      expect(on[0][1]).toBeGreaterThan(front - 0.05);
+    }
+  });
+
+  it('goes round the bonfire on the day of it, and straight over the ring on any other', () => {
+    const { s, b } = world();
+    const [from, to] = [onGreen(b, GREEN.ring.x - 0.8, GREEN.ring.z), onGreen(b, GREEN.ring.x + 0.8, GREEN.ring.z)];
+    const middle = onGreen(b, GREEN.ring.x, GREEN.ring.z);
+    expect(routeBetween(s, from, to)).toHaveLength(2);
+    s.festival.history = [{ id: 'midsummer', day: s.day, held: true, score: 1 }];
+    for (const p of onWay(routeBetween(s, from, to) as [number, number][])) expect(gap(p, middle)).toBeGreaterThan(0.4);
+    s.day++;
+    expect(routeBetween(s, from, to)).toHaveLength(2);
+  });
+
+  it('lets everyone reach their place at every festival', () => {
+    for (const w of [2, 3]) for (const { id } of FESTIVALS) {
+      const { s, b } = world(w);
+      s.festival.history = [{ id, day: s.day, held: true, score: 1 }];
+      const spots = [...Array.from({ length: 5 }, (_, i) => stageSpot(b, i)!), ...Array.from({ length: 12 }, (_, i) => companySpot(b, i, i % 2 === 0, id))];
+      for (const at of spots) expect(findPath(s, [20, 26], at), `${id} ${w} ${at}`).not.toBeNull();
+    }
   });
 });
 

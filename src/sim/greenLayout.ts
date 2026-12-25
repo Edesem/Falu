@@ -5,9 +5,8 @@
  */
 import balance from './balance.json';
 import { calendarOf } from './calendar';
-import type { Obb } from './geom';
+import { localToWorld, type Obb } from './geom';
 import type { Building } from './map';
-import { localToWorld } from './slots';
 
 type Point = [number, number];
 
@@ -52,6 +51,9 @@ export function stageLift(buildings: readonly Building[], x: number, y: number):
 /** The players' places on the stage, from its middle, clear of the stools and the rail. */
 const PLAYERS: readonly Point[] = [[-0.1, 0.12], [0.1, 0.12], [-0.3, 0.12], [0.29, 0.12], [0.03, -0.09]];
 
+/** How many musicians the stage holds. */
+export const STAGE_HOLDS = PLAYERS.length;
+
 /** The `slot`th musician's place on the stage, or none when it is full. */
 export function stageSpot(b: Obb, slot: number): Point | undefined {
   const at = PLAYERS[slot];
@@ -84,6 +86,7 @@ const THINGS: Record<string, readonly Thing[]> = {
   midsummer: [middle(0.42), [-1.24, 0.62, 0.3], [1.26, 0.72, 0.13]],
   szuret: [[-0.24, 1.42, 0.1], [0.48, 1.42, 0.1], [-1.1, 0.5, 0.42], [1.32, 0.42, 0.2], [1.32, 0.71, 0.2]],
   stMartin: [middle(1, 0.28), [-1.08, 0.5, 0.08], [1.26, 0.74, 0.08], [-1, 1.36, 0.08], [1.22, 1.36, 0.08], [1.32, 0.15, 0.26]],
+  may: [middle(0.12)],
   farsang: [middle(0.27), [-1.3, 0.5, 0.26, 0.4], ...[0.98, 0.62, 0.38, 0.03, 0.88, 0.12, -0.28, -0.86].map((k) => round(k, 1.09, 0.11))],
 };
 /** A festival with no look of its own has bunting on the garland poles. */
@@ -136,6 +139,48 @@ export function companySpot(b: Obb, slot: number, dancer: boolean, festival?: st
   const [x, z] = places[slot % places.length];
   const again = Math.floor(slot / places.length) * 0.05;
   return onGreen(b, x + again, z + again);
+}
+
+/** What stops a walker on a green: a round of radius `r`, or a turned box. */
+export type Solid = { x: number; y: number; r: number } | Obb;
+
+/** The stage as a box on the ground. */
+export function stageBox(b: Obb): Obb {
+  const { stage } = GREEN;
+  const k = greenScale(b);
+  const [x, y] = onGreen(b, stage.x, stage.z);
+  return { x, y, rot: b.rot, w: stage.w * k, h: stage.d * k };
+}
+
+/**
+ * Everything on a green that people walk round: the tree, the log benches, the three sides of the stage with a rail (its
+ * front is open, so that is where it is stepped onto) and whatever the day has put there.
+ */
+export function greenSolids(b: Obb, dress: string | undefined): Solid[] {
+  const { stage, tree, benches } = GREEN;
+  const k = greenScale(b);
+  const solid = ([x, z, r, d]: Thing): Solid => {
+    const [wx, wy] = onGreen(b, x, z);
+    return d === undefined ? { x: wx, y: wy, r: r * k } : { x: wx, y: wy, rot: b.rot, w: 2 * r * k, h: 2 * d * k };
+  };
+  const RAIL = 0.005;
+  return [
+    [tree[0], tree[1], 0.4] as Thing,
+    ...benches.at.map((at) => round(at, benches.r, 0.29)),
+    [stage.x, stage.z - stage.d / 2, stage.w / 2, RAIL] as Thing,
+    ...[-1, 1].map((side): Thing => [stage.x + (side * stage.w) / 2, stage.z, RAIL, stage.d / 2]),
+    ...thingsOn(dress),
+  ].map(solid);
+}
+
+/** What the green is dressed for on a day: the festival held on it, or the May tree. */
+export function greenDressOn(s: { day?: number; festival?: { history?: readonly { id: string; day: number; held: boolean }[] } }): string | undefined {
+  const { day } = s;
+  if (day === undefined) return undefined;
+  const history = s.festival?.history ?? [];
+  // In day order, so only today's entries are read back through.
+  for (let i = history.length - 1; i >= 0 && history[i].day >= day; i--) if (history[i].held && history[i].day === day) return history[i].id;
+  return mayTreeUp(day) ? 'may' : undefined;
 }
 
 /** Whether the May tree stands on the green: the last days of spring, for its looks. */

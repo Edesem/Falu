@@ -5,6 +5,7 @@ import { closestOnSegment, obbCorners, pointInObb, type Pt } from './geom';
 import { turnKey, type Building, type GameMap, type Plot } from './map';
 import type { GameNode } from './nodes';
 import { pathCrossings, type Crossing } from './crossings';
+import { greenDressOn, greenSolids } from './greenLayout';
 import { inSolid, solidBox, WALK_OVER } from './solid';
 import { distanceToWater, inWater } from './world';
 
@@ -33,7 +34,13 @@ export interface PathWorld {
   plots: readonly Plot[];
   buildings: readonly Building[];
   nodes: readonly GameNode[];
+  /** The day and the festivals held say what stands on the green (`greenDressOn`). */
+  day?: number;
+  festival?: { history?: readonly { id: string; day: number; held: boolean }[] };
 }
+
+/** How far round the things on the green people walk: closer than round a wall, so that whoever stands beside one is clear of it. */
+const GREEN_GAP = 0.06;
 
 /** How wide each kind of node is to someone walking: a tree is its trunk, not its crown, so people can wind between the trees of a forest. */
 const RADIUS = balance.orders.collision.radius as Record<string, number>;
@@ -204,6 +211,8 @@ function obstaclesFor(world: PathWorld, from: Pt, to: Pt, bound: number, grow: n
   const out: Shape[] = [];
   const near = (x: number, y: number, r: number) => bound === Infinity || Math.hypot(x - from[0], y - from[1]) + Math.hypot(x - to[0], y - to[1]) - 2 * r <= bound;
   for (const b of world.buildings) {
+    if (b.kind === 'green' && b.done && near(b.x, b.y, Math.hypot(b.w, b.h) / 2 + 1))
+      for (const o of greenSolids(b, greenDressOn(world))) out.push('r' in o ? circleShape(o.x, o.y, o.r + Math.min(grow, GREEN_GAP)) : boxShape(o, Math.min(grow, GREEN_GAP)));
     if (WALK_OVER.includes(b.kind)) continue;
     const box = solidBox(b);
     if (!near(box.x, box.y, Math.hypot(box.w, box.h) / 2 + grow)) continue;
@@ -664,6 +673,7 @@ function obstacleSet(world: PathWorld): Set<string> {
   return new Set([
     // A house's walls can reach further back than its footprint (see `solidBox`).
     ...world.buildings.map((b) => `b${box(b)}:${solidBox(b).h}`),
+    greensKey(world),
     ...world.plots.map((p) => `p${box(p)}`),
     ...world.nodes.filter(solidNode).map((n) => `n${n.id}:${n.x}:${n.y}`),
     // A crossing or a stream that changes can open a way or close one, so it counts as something gone.
@@ -790,11 +800,17 @@ function reachesVillage(world: PathWorld, sig: string, from: Pt): boolean {
   return false;
 }
 
+/** The finished greens and what stands on them today. */
+function greensKey(world: PathWorld): string {
+  const greens = world.buildings.filter((b) => b.kind === 'green' && b.done);
+  return greens.length ? `g${greens.map((b) => b.id).join()}:${greenDressOn(world) ?? ''}` : '';
+}
+
 /** The buildings, plots and streets in a few numbers, to notice when one has changed. */
 function builtSignature(world: PathWorld): string {
   // A house made large, or set back for a porch, reaches further back, with no building added.
   const reach = world.buildings.reduce((n, b) => n + (b.kind === 'house' ? solidBox(b).h : 0), 0).toFixed(2);
-  return `${world.buildings.length}:${world.buildings.at(-1)?.id}:${reach}:${turnKey(world.buildings)}|${world.plots.length}:${world.plots.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}`;
+  return `${world.buildings.length}:${world.buildings.at(-1)?.id}:${reach}:${turnKey(world.buildings)}|${world.plots.length}:${world.plots.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}|${greensKey(world)}`;
 }
 
 /** The buildings, plots, nodes and streets in a few numbers, to notice when a remembered way may be out of date. */

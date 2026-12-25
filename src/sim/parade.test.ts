@@ -85,6 +85,17 @@ describe('the walking parade', () => {
     }
   });
 
+  it('takes the whole village along, wherever the house it visits is', () => {
+    for (const house of [[17.35, 8.2], [20, 18], [6, 14], [14, 22]] as [number, number][]) {
+      const s = szuretVillage('parade', [house], 45);
+      expect(paradeRoute(s).length, `${house}`).toBeGreaterThan(0);
+      const { gatherAt } = hoursOn(s.day);
+      const half = (gatherAt + P.until) / 2;
+      const at = (v: Villager, t: number) => villagerPosition(s, v, t);
+      expect(s.villagers.filter((v) => dist(at(v, half), at(v, P.until)) < 1).length, `${house}`).toBe(0);
+    }
+  });
+
   it('parks the cart before the company is back on the green', () => {
     const s = szuretVillage('parade');
     expect(paradeHead(s, P.until - 0.001)).toBeUndefined();
