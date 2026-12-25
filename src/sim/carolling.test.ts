@@ -71,6 +71,18 @@ describe('Christmas carolling', () => {
     expect(festivalScore(more, 'carolling').music).toBeGreaterThan(score.music);
   });
 
+  it('walks the round by the streets as they are now, not as they were when it was first asked about', () => {
+    const s = carolDay();
+    holdFestival(s, 'carolling');
+    const streets = s.map.paths;
+    const at = [0.2, 0.5, 0.8].map((f) => hoursOn(s.day).gatherAt + f * (hoursOn(s.day).partAt - hoursOn(s.day).gatherAt));
+    const walk = (w: GameState) => at.map((f) => villagerPosition(w, w.villagers.find((v) => v.id === 9001)!, f));
+    s.map.paths = [];
+    walk(s);
+    s.map.paths = streets;
+    expect(walk(s)).toEqual(walk(structuredClone(s)));
+  });
+
   it('pays Renown and logs it in the culture of the singers', () => {
     const s = carolDay();
     s.renown = 0;

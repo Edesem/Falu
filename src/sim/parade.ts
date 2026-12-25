@@ -9,7 +9,7 @@ import { paradeToday } from './festival';
 import { isGone } from './away';
 import { isYoung } from './fonoAttendance';
 import { houseSpot, walkUnitsPerDay } from './orders';
-import { hasWayOut, obstacleSignature, routeBetween } from './pathfinding';
+import { hasWayOut, routeBetween, routeSignature } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
 import { aside, inSolid } from './solid';
 import type { Building } from './map';
@@ -77,7 +77,7 @@ function today(s: GameState): Day | undefined {
   const green = s.buildings.find((b) => b.kind === 'green' && b.done);
   if (!green) return undefined;
   // The day's walk stands until the ground it goes over changes. Kept small: it is asked for every marcher on every frame.
-  const key = `${s.day}|${obstacleSignature(s)}`;
+  const key = `${s.day}|${routeSignature(s)}`;
   let day = days.get(s);
   if (day?.key !== key) days.set(s, (day = { key, ...plan(s, green), ways: new Map() }));
   return day;

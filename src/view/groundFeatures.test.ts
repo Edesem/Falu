@@ -1,6 +1,9 @@
 import { WITH_LAKE } from '../sim/testing/lakeGame';
 import balance from '../sim/balance.json';
 import { createFullVillage, createInitialState } from '../sim/state';
+import { drawPath } from '../sim/paths';
+import { bareWorld } from '../sim/testing/testPose';
+import { dirtyRect } from './dirtyRect';
 import { groundFeatures, pathKey } from './groundFeatures';
 
 describe('groundFeatures', () => {
@@ -9,7 +12,7 @@ describe('groundFeatures', () => {
     const features = groundFeatures(s);
     const ids = features.map((f) => f.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const p of s.map.paths) expect(ids).toContain(`path:${p.id}`);
+    for (const p of s.map.paths) expect(ids).toContain(`path:${p.id}:0`);
     for (const p of s.plots) expect(ids).toContain(`plot:${p.id}`);
     for (const b of s.buildings) expect(ids).toContain(`building:${b.id}`);
     expect(ids.filter((id) => id.startsWith('region:'))).toHaveLength(2);
@@ -18,6 +21,18 @@ describe('groundFeatures', () => {
       expect(f.box.maxX).toBeGreaterThanOrEqual(f.box.minX);
       expect(f.box.maxY).toBeGreaterThanOrEqual(f.box.minY);
     }
+  });
+
+  it('repaints only the newly laid end of a long road', () => {
+    const s = bareWorld();
+    expect(drawPath(s, [[8, 16], [28, 16]], { planned: true })).toBeNull();
+    const path = s.map.paths.at(-1)!;
+    path.built = 80;
+    const before = groundFeatures(s);
+    path.built = 81;
+    const rect = dirtyRect(before, groundFeatures(s))!;
+    expect(rect.maxX).toBeGreaterThan(8 + 81 * balance.paths.sectionLength);
+    expect(rect.maxX - rect.minX).toBeLessThan(8);
   });
 
   it('keeps the same hash for the same state and changes a path hash when the path bends a little', () => {
