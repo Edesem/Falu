@@ -72,12 +72,17 @@ const isTree = (n: GameNode) => n.kind === 'tree';
 
 /** The tree nodes (stumps included) whose centres lie within `r` of a point and that `keep` accepts (all by default), in array order. */
 export function treesWithin(nodes: readonly GameNode[], x: number, y: number, r: number, keep?: (n: GameNode) => boolean): GameNode[] {
+  return standingWithin(nodes, x, y, r, keep ? (n) => isTree(n) && keep(n) : isTree);
+}
+
+/** Every node but the sheep whose centre lies within `r` of a point and that `keep` accepts (all by default), in array order. */
+export function standingWithin(nodes: readonly GameNode[], x: number, y: number, r: number, keep?: (n: GameNode) => boolean): GameNode[] {
   const { buckets, minX, maxX, minY, maxY } = gridFor(nodes);
   const found: Entry[] = [];
   // Only cells that can hold a node are visited, so r = Infinity or 1e9 costs no more than the occupied area.
   for (let cy = Math.max(cellOf(y - r), minY); cy <= Math.min(cellOf(y + r), maxY); cy++)
     for (let cx = Math.max(cellOf(x - r), minX); cx <= Math.min(cellOf(x + r), maxX); cx++)
-      for (const e of buckets.get(keyOf(cx, cy)) ?? []) if (Math.hypot(e.node.x - x, e.node.y - y) <= r && isTree(e.node) && (!keep || keep(e.node))) found.push(e);
+      for (const e of buckets.get(keyOf(cx, cy)) ?? []) if (Math.hypot(e.node.x - x, e.node.y - y) <= r && (!keep || keep(e.node))) found.push(e);
   return found.sort((a, b) => a.at - b.at).map((e) => e.node);
 }
 
