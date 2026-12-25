@@ -50,7 +50,8 @@ describe('the scale of the world', () => {
   it('narrows the roads of an older save to the same width', () => {
     const s = createInitialState(1, 'x');
     for (const p of s.map.paths) p.width = 1.1;
-    const loaded = deserialize(serialize(s));
+    // From version 16 the width is the player's own choice with the path brush.
+    const loaded = deserialize(JSON.stringify({ ...JSON.parse(serialize(s)), version: 15 }));
     expect(loaded.map.paths.length).toBeGreaterThan(0);
     for (const p of loaded.map.paths) expect(p.width).toBe(balance.paths.width);
   });

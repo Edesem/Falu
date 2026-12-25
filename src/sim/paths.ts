@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { distanceToPolyline, nearestOnPolyline, polylineLength, samplePath, type Pt } from './spline';
+import { distanceToPolyline, nearestOnPolyline, polylineLength, rdp, samplePath, type Pt } from './spline';
 import { closestOnSegment, obbPointDistance, obbPolylineDistance } from './geom';
 import { BUILDING_SPECS, type Building, type Path, type Plot } from './map';
 import { isBareBush } from './nodes';
@@ -81,8 +81,8 @@ export function distanceToPath(path: Path, x: number, y: number, limit = Infinit
 }
 
 /** Why a path may not pass through (x, y), or null if it may. Picked-clean bushes never block; they are cleared by `drawPath`. */
-export function blockAt(state: GameState, x: number, y: number): string | null {
-  const half = P.width / 2;
+export function blockAt(state: GameState, x: number, y: number, pathWidth = P.width): string | null {
+  const half = pathWidth / 2;
   const { width, height } = state.map;
   if (x < 0 || y < 0 || x > width || y > height) return 'Paths must stay on the map';
   if (!isExplored(state, x, y)) return 'Unexplored ground: send someone to look first';
@@ -100,7 +100,7 @@ export function blockAt(state: GameState, x: number, y: number): string | null {
 }
 
 /** The first sample of a polyline a path cannot cross, with the reason; null if the whole line is clear. */
-export function firstBlockedSample(state: GameState, samples: readonly Pt[]): { index: number; reason: string } | null {
+export function firstBlockedSample(state: GameState, samples: readonly Pt[], pathWidth = P.width): { index: number; reason: string } | null {
   const streams = state.map.streams ?? [];
   // A path may cross a river or creek (a ford, a plank bridge) but not run along inside it: how long the current stretch in water is, and how wide that water.
   let wetLength = 0;
@@ -111,7 +111,7 @@ export function firstBlockedSample(state: GameState, samples: readonly Pt[]): { 
   let entered: typeof streams = [];
   let latest: typeof streams = [];
   for (let i = 0; i < samples.length; i++) {
-    const reason = blockAt(state, samples[i][0], samples[i][1]);
+    const reason = blockAt(state, samples[i][0], samples[i][1], pathWidth);
     if (reason) return { index: i, reason };
     if (!streams.length) continue;
     let width = 0;
@@ -158,8 +158,8 @@ export function firstBlockedSample(state: GameState, samples: readonly Pt[]): { 
 }
 
 /** Picked-clean bushes lying on a path are cleared away. */
-function clearBareBushes(state: GameState, samples: readonly Pt[]): void {
-  const reach = P.width / 2 + P.nodeRadius;
+function clearBareBushes(state: GameState, samples: readonly Pt[], pathWidth: number): void {
+  const reach = pathWidth / 2 + P.nodeRadius;
   const onPath = (x: number, y: number) =>
     samples.some((p, i) => {
       const q = closestOnSegment([x, y], samples[Math.max(0, i - 1)], p);
@@ -207,26 +207,27 @@ function extend(state: GameState, control: Pt[], at: 'first' | 'last', snap: Sna
 
 /**
  * Draws a path through control points (world units), free. With `planned` it is only marked out, for builders to pave (`roadwork.ts`). Refuses with a reason when the curve
- * would leave the map; see the freemap plan, section 2.4.
+ * would leave the map; see the freemap plan, section 2.4. Its ends snap to nearby paths unless `snap` is off (the brush snaps as it
+ * paints, and must not put back what the eraser took off an end).
  */
-export function drawPath(state: GameState, points: readonly Pt[], { planned = false } = {}): string | null {
+export function drawPath(state: GameState, points: readonly Pt[], { planned = false, width = P.width, snap = true } = {}): string | null {
   if (points.length < 2) return 'A path needs at least two points';
   if (points.length > P.maxPoints) return 'That path has too many points';
   const control: Pt[] = points.map(([x, y]) => [round3(x), round3(y)]);
   // An end that comes close to another path snaps onto it.
-  const first = snapTo(state.map.paths, control[0]);
-  const last = snapTo(state.map.paths, control[control.length - 1]);
+  const first = snap ? snapTo(state.map.paths, control[0]) : null;
+  const last = snap ? snapTo(state.map.paths, control[control.length - 1]) : null;
   if (first) control[0] = first.point;
   if (last) control[control.length - 1] = last.point;
   const samples = samplePath(control, P.sampleStep);
   if (polylineLength(samples) < P.minLength) return 'That path is too short';
-  const blocked = firstBlockedSample(state, samples);
+  const blocked = firstBlockedSample(state, samples, width);
   if (blocked) return blocked.reason;
-  clearBareBushes(state, samples);
+  clearBareBushes(state, samples, width);
   // A path still to be paved stays on its own: what is laid of it is counted from its first point.
-  if (planned) state.map.paths.push({ id: state.nextId++, points: control, width: P.width, built: 0 });
+  if (planned) state.map.paths.push({ id: state.nextId++, points: control, width, built: 0 });
   else if (extend(state, control, 'first', first, last) || extend(state, control, 'last', last, first)) return null;
-  else state.map.paths.push({ id: state.nextId++, points: control, width: P.width });
+  else state.map.paths.push({ id: state.nextId++, points: control, width });
   return null;
 }
 
@@ -238,6 +239,14 @@ export function distanceToPaths(state: Pick<GameState, 'map'>, x: number, y: num
     if (line.length > 1) best = Math.min(best, distanceToPolyline(line, [x, y]));
   }
   return best;
+}
+
+/** Whether (x, y) is within `room` of the edge of paved path, however wide that path is. */
+export function nearPavedPath(state: Pick<GameState, 'map'>, x: number, y: number, room: number): boolean {
+  return state.map.paths.some((path) => {
+    const line = laidSamples(path);
+    return line.length > 1 && distanceToPolyline(line, [x, y]) < path.width / 2 + room;
+  });
 }
 
 const PL = balance.placement;
@@ -276,6 +285,78 @@ export function removePath(state: GameState, pathId: number): string | null {
   }
   for (const [plot, id] of heirs) plot.pathId = id;
   state.map.paths = state.map.paths.filter((p) => p.id !== pathId);
+  return null;
+}
+
+/** One pass of the eraser: everything within `radius` of the trail it was dragged along. */
+export interface Erasure {
+  trail: Pt[];
+  radius: number;
+}
+
+export const isErased = (erasures: readonly Erasure[], p: Pt): boolean => erasures.some((e) => distanceToPolyline(e.trail, p) <= e.radius);
+
+/**
+ * The stretches of a sampled line the eraser left alone, each with how far along the line it starts. An end it cut never stays in
+ * a river or creek, and what is too short to be a path is dropped.
+ */
+export function unerased(state: GameState, samples: readonly Pt[], erasures: readonly Erasure[]): { samples: Pt[]; start: number }[] {
+  const wet = (p: Pt) => !!state.map.streams?.some((s) => streamDistance(s, p[0], p[1], 0) < 0);
+  const gone = samples.map((p) => isErased(erasures, p));
+  const along = [0];
+  for (let i = 1; i < samples.length; i++) along.push(along[i - 1] + Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]));
+  const out: { samples: Pt[]; start: number }[] = [];
+  for (let i = 0; i < samples.length; i++) {
+    if (gone[i]) continue;
+    let from = i;
+    while (i + 1 < samples.length && !gone[i + 1]) i++;
+    let to = i;
+    if (from > 0) while (from <= to && wet(samples[from])) from++;
+    if (to < samples.length - 1) while (to >= from && wet(samples[to])) to--;
+    const run = samples.slice(from, to + 1);
+    if (run.length > 1 && polylineLength(run) >= P.minLength) out.push({ samples: run, start: along[from] });
+  }
+  return out;
+}
+
+/** The control points of a stretch cut out of a longer line. */
+export const refit = (samples: readonly Pt[]): Pt[] => rdp(samples, P.cutTolerance).map(([x, y]) => [round3(x), round3(y)]);
+
+/**
+ * Rubs the erased stretches off the paths on the map, except those in `keep`. A cut path keeps what was paved of each piece. Refused,
+ * changing nothing, when a house plot or a building that must be near a street would be left without one.
+ */
+export function erasePaths(state: GameState, erasures: readonly Erasure[], keep: ReadonlySet<number> = new Set()): string | null {
+  if (!erasures.length) return null;
+  const touched = new Set<number>();
+  let nextId = state.nextId;
+  const paths = state.map.paths.flatMap((path): Path[] => {
+    const samples = pathSamples(path);
+    if (keep.has(path.id) || !samples.some((p) => isErased(erasures, p))) return [path];
+    touched.add(path.id);
+    const paved = path.built === undefined ? Infinity : path.built * P.sectionLength;
+    return unerased(state, samples, erasures).map((run, i) => {
+      // The first piece keeps the old id, so what stands beside it still knows its street.
+      const piece: Path = { id: i === 0 ? path.id : nextId++, points: refit(run.samples), width: path.width };
+      const laidHere = Math.max(0, paved - run.start);
+      if (laidHere < polylineLength(pathSamples(piece)) - 1e-9) piece.built = laidHere / P.sectionLength;
+      return piece;
+    });
+  });
+  const after = { map: { ...state.map, paths } };
+  const heirs = new Map<Plot, number>();
+  for (const plot of state.plots) {
+    if (!touched.has(plot.pathId)) continue;
+    const heir = servingPath(after, plot, -1);
+    if (!heir) return 'A house plot depends on this path';
+    heirs.set(plot, heir.id);
+  }
+  if (state.buildings.some((b) => BUILDING_SPECS[b.kind].rule === 'nearStreet' && streetServed(state, b, -1) && !streetServed(after, b, -1))) {
+    return 'A building that must stand next to a street depends on this path';
+  }
+  for (const [plot, id] of heirs) plot.pathId = id;
+  state.map.paths = paths;
+  state.nextId = nextId;
   return null;
 }
 

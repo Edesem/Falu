@@ -37,6 +37,15 @@ describe('coverage', () => {
 describe('splatPaths', () => {
   const base = { halfWidth: 1, soft: 0.2, px: PX, width: W, height: H };
 
+  it('paints each line at its own half width', () => {
+    const out = buffers();
+    splatPaths({ ...base, polylines: [[[2, 2], [18, 2]], [[2, 8], [18, 8]]], halfWidths: [1.5, 0.5], rect: full }, out);
+    // Distances are told as against the base half width, so one threshold serves every line.
+    expect(coverage(out.dist[at(100, 32)], 1, 0.2)).toBe(1);
+    expect(coverage(out.dist[at(100, 93)], 1, 0.2)).toBe(0);
+    expect(coverage(out.dist[at(100, 82)], 1, 0.2)).toBe(1);
+  });
+
   it('writes ~0 distance on the centreline and leaves far pixels untouched', () => {
     const out = buffers();
     splatPaths({ ...base, polylines: [[[2, 5], [18, 5]]], rect: full }, out);
