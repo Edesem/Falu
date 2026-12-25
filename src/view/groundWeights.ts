@@ -15,6 +15,7 @@ import type { Season } from '../sim/calendar';
 import type { GameMap, Stream } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { distanceToPolygon, type Obb } from '../sim/geom';
+import { foundLayouts } from '../sim/neighbourLayout';
 import { laidSamples } from '../sim/paths';
 import { wearCells, wearGrid } from '../sim/wear';
 import balance from '../sim/balance.json';
@@ -176,10 +177,13 @@ export function updateGroundWeights(
   const box = { x0, y0, x1, y1 };
   fillRect(pathDist, W, box, Infinity);
   fillRect(pathAlong, W, box, 0);
-  if (s.map.paths.length)
+  // The found neighbouring villages' lanes and gardens are painted as yours are.
+  const around = foundLayouts(s).map(({ layout }) => layout);
+  const paths = [...s.map.paths, ...around.flatMap((l) => l.lanes)];
+  if (paths.length)
     splatPaths(
       {
-        polylines: s.map.paths.map(laidSamples).filter((line) => line.length > 1).map((line) => line.map(([x, y]): [number, number] => [x - half, y - half])),
+        polylines: paths.map(laidSamples).filter((line) => line.length > 1).map((line) => line.map(([x, y]): [number, number] => [x - half, y - half])),
         halfWidth: balance.paths.width / 2,
         soft: balance.paths.softEdge,
         px: WEIGHT_PX,
@@ -215,7 +219,7 @@ export function updateGroundWeights(
   const rowAngle = rowScratch.get(W * H);
   fillRect(garden, W, box, 0);
   fillRect(rowAngle, W, box, 0);
-  for (const p of s.plots) {
+  for (const p of [...s.plots, ...around.flatMap((l) => l.plots)]) {
     if (plotUnbuilt(p)) continue;
     const r = Math.hypot(p.w, p.h) / 2 + GARDEN_EDGE;
     const px0 = Math.max(x0, Math.floor((p.x - r) * WEIGHT_PX));

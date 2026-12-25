@@ -728,8 +728,7 @@ export function VillageView() {
           disposeInstances(entry.obj);
           buildingMeshes.delete(id);
         }
-      const newGround = villagesAround.update(s, now);
-      if (newGround.length) meadow.update(s, newGround);
+      villagesAround.update(s, now);
       chimneys.push(...villagesAround.chimneys);
       smoke.setSources(chimneys, now);
 

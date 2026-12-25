@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import balance from '../sim/balance.json';
 import { aabbOfObb, obbPointDistance, type Aabb } from '../sim/geom';
+import { foundLayouts } from '../sim/neighbourLayout';
 import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
-import { neighbourBuildings } from './neighbourScene';
 import { fbm, noise2 } from './noise';
 import { PATCH, vineyardPatchesFor } from './vineyardSlopes';
 
@@ -103,7 +103,7 @@ export class GrassLand {
           if (inside(i / LAND_PER_UNIT - G.margin, j / LAND_PER_UNIT - G.margin)) edge[(j - j0) * cols + i - i0] = 1;
     };
     for (const n of s.nodes) if (n.kind === 'tree') mark({ minX: n.x, minY: n.y, maxX: n.x, maxY: n.y }, (x, z) => (x - n.x) ** 2 + (z - n.y) ** 2 < R * R);
-    for (const p of s.plots) mark(aabbOfObb(p), (x, z) => obbPointDistance(p, [x, z]) < R);
+    for (const p of [...s.plots, ...foundLayouts(s).flatMap(({ layout }) => layout.plots)]) mark(aabbOfObb(p), (x, z) => obbPointDistance(p, [x, z]) < R);
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
         const x = i / LAND_PER_UNIT - G.margin;
@@ -126,7 +126,7 @@ export class GrassLand {
         for (let i = Math.max(i0, Math.floor((a.minX - reach + G.margin) * CLEAR_PER_UNIT)); i <= Math.min(i1, Math.ceil((a.maxX + reach + G.margin) * CLEAR_PER_UNIT)); i++)
           if (distance((i + 0.5) / CLEAR_PER_UNIT - G.margin, (j + 0.5) / CLEAR_PER_UNIT - G.margin) < reach) this.clearData[j * this.clearW + i] = 0;
     };
-    for (const b of [...s.buildings, ...neighbourBuildings(s).map((p) => p.building)]) cut(aabbOfObb(b), WALL_GAP, (x, z) => obbPointDistance(b, [x, z]));
+    for (const b of [...s.buildings, ...foundLayouts(s).flatMap(({ layout }) => layout.pieces.filter((p) => p.kind !== 'linden'))]) cut(aabbOfObb(b), WALL_GAP, (x, z) => obbPointDistance(b, [x, z]));
     // Only the trunk's foot: the wood's own floor is in the ground's map.
     const trunk = balance.nodes.treeClearance / 2;
     for (const n of s.nodes) if (n.kind === 'tree') cut({ minX: n.x, minY: n.y, maxX: n.x, maxY: n.y }, trunk, (x, z) => Math.hypot(x - n.x, z - n.y));

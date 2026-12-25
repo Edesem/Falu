@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import balance from '../sim/balance.json';
-import { calendarOf, YEAR_DAYS } from '../sim/calendar';
+import { calendarOf, YEAR_DAYS, type Season } from '../sim/calendar';
 import type { GameMap } from '../sim/map';
 import type { GameNode } from '../sim/nodes';
-import { geo, mat } from './materials';
+import { geo, mat, part } from './materials';
 import { FOLIAGE } from './looks';
 import { leafTint, type TreeLibrary } from './ezTreeLibrary';
 import { leafLook, treeHeight, treeSpeciesAt, type Species } from './treeSpecies';
@@ -93,9 +93,15 @@ function ezPlanted(g: THREE.Group, day: number, n: GameNode, lib: TreeLibrary, m
   const growth = plantedGrowth(day, n);
   const tier = growth < 1 ? 'small' : 'medium';
   const k = growth < 1 ? 0.3 + 0.7 * growth : 0.65 + 0.35 * Math.min(1, n.amount / TREE.amount);
-  const model = lib[species][tier][n.id % lib[species][tier].length];
-  const season = calendarOf(day).season;
-  const look = leafLook(species, season, (n.id * 0.381966) % 1, n.id);
+  g.add(ezTree(lib, species, tier, n.id, calendarOf(day).season, k));
+  g.position.set(n.x, footingHeight(map, n.x, n.y) - 0.02, n.y);
+  return freeze(g);
+}
+
+/** One EZ-Tree in a season's leaves; which variant it is and how it is turned come from its `id` (not negative). */
+function ezTree(lib: TreeLibrary, species: Species, tier: 'small' | 'medium', id: number, season: Season, k: number): THREE.Group {
+  const model = lib[species][tier][id % lib[species][tier].length];
+  const look = leafLook(species, season, (id * 0.381966) % 1, id);
   const holder = new THREE.Group();
   const branches = new THREE.Mesh(model.branches, model.bark);
   branches.castShadow = branches.receiveShadow = true;
@@ -116,8 +122,25 @@ function ezPlanted(g: THREE.Group, day: number, n: GameNode, lib: TreeLibrary, m
     holder.add(leaves);
   }
   holder.scale.setScalar(treeHeight(species, tier) * k);
-  holder.rotation.y = n.id * 2.399963;
-  g.add(holder);
-  g.position.set(n.x, footingHeight(map, n.x, n.y) - 0.02, n.y);
-  return freeze(g);
+  holder.rotation.y = id * 2.399963;
+  return holder;
+}
+
+/** Whether the EZ-Tree models have loaded, for things that must be redrawn when they do. */
+export const treeLibraryLoaded = (): boolean => library !== null;
+
+/** A village's own broadleaf tree at the origin, `k` of a grown tree's height: an EZ-Tree, or a toy one until those load. */
+export function villageTree(id: number, season: Season, k: number): THREE.Group {
+  const g = new THREE.Group();
+  // It shares its shapes with the other trees, so it is not merged into the village around it.
+  g.userData.mergeUnit = true;
+  if (library) {
+    g.add(ezTree(library, 'oak', 'medium', id, season, k));
+    return g;
+  }
+  const leaves = FOLIAGE[season].broad;
+  const trunk = part(g, geo('villageTrunk', () => new THREE.CylinderGeometry(0.03, 0.06, 0.8, 6)), mat('#6b4a2b', { flat: true }), 0, 0.4 * k, 0);
+  trunk.scale.setScalar(k);
+  if (leaves) part(g, geo('villageCrown', () => new THREE.IcosahedronGeometry(0.45, 1)), mat(leaves[id % leaves.length], { flat: true }), 0, 1.1 * k, 0).scale.setScalar(k);
+  return g;
 }
