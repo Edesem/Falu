@@ -31,7 +31,7 @@ function dayOfHelp(state: GameState): number {
 export const towerPercent = (tower: { progress: number }): number => Math.min(99, Math.floor((tower.progress / T.points) * 100));
 
 /** The finished towers. */
-export const towers = (state: Pick<GameState, 'buildings'>): Building[] => state.buildings.filter((b) => b.tower?.builtOn !== undefined);
+export const towers = (state: Pick<GameState, 'buildings'>): Building[] => state.buildings.filter((b) => b.done && b.tower?.builtOn !== undefined);
 
 /** Why `raiseTower` would refuse, or null. */
 export function towerProblem(state: GameState, buildingId: number): string | null {

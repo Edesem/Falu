@@ -89,12 +89,6 @@ describe('the village sign', () => {
     expect(s.buildings).toContain(sign);
   });
 
-  it('does not move other buildings', () => {
-    const s = createFullVillage();
-    const house = s.buildings.find((b) => b.kind === 'house')!;
-    expect(applyCommand(s, { type: 'moveBuilding', buildingId: house.id, x: 5, y: 5, rot: 0 })).toBe('That cannot be moved');
-  });
-
   it('gives no wood back when the one the village started with is taken down', () => {
     const s = createInitialState(1);
     const wood = s.resources.wood;

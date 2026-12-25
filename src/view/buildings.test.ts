@@ -240,3 +240,22 @@ describe('a worn house', () => {
     }
   });
 });
+
+describe('a building being taken down', () => {
+  const site = () => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'storehouse', { x: 30, y: 30, rot: 0 });
+    b.takeDown = 999;
+    return { s, b };
+  };
+  const height = (s: ReturnType<typeof site>['s'], b: ReturnType<typeof site>['b']) => bounds(buildingModel(s, b, look)).max.y;
+
+  it('comes down as the builders work, the reverse of going up', () => {
+    const { s, b } = site();
+    const standing = height(s, b);
+    const key = buildingKey(b, look);
+    b.progress = b.required * 0.9;
+    expect(height(s, b)).toBeLessThan(standing);
+    expect(buildingKey(b, look)).not.toBe(key);
+  });
+});
