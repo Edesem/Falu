@@ -505,10 +505,10 @@ export function findPathWithin(world: PathWorld, from: Pt, to: Pt, longest: numb
  * The way someone would choose to go: the shortest one, unless following the paths is worth it (ground on a path counts for
  * less, `paths.routePreference`). Null when there is no way, like `findPath`.
  */
-export function preferredWay(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp: boolean; road?: boolean }): Pt[] | null {
-  const direct = findPath(world, from, to, info);
+export function preferredWay(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp: boolean; road?: boolean }, find: typeof findPath = findPath): Pt[] | null {
+  const direct = find(world, from, to, info);
   if (!direct) return null;
-  const road = roadRoute(world.map, from, to, (p, q) => findPath(world, p, q));
+  const road = roadRoute(world.map, from, to, (p, q) => find(world, p, q));
   if (info) info.road = !!road;
   if (!road || routeCost(world.map, road) >= routeCost(world.map, direct) || throughNode(world, road)) return direct;
   shortest.set(road, pathLength(direct));
@@ -812,22 +812,37 @@ function greensKey(world: PathWorld): string {
   return greens.length ? `g${greens.map((b) => b.id).join()}:${greenDressOn(world) ?? ''}` : '';
 }
 
-/** The buildings, plots and streets in a few numbers, to notice when one has changed. */
-function builtSignature(world: PathWorld): string {
+/**
+ * The buildings, plots and crossings in a few numbers: what stands in the way or opens one, nodes aside. Paving a street
+ * changes nothing here until it bridges water.
+ */
+function standingSignature(world: PathWorld): string {
   // A house made large, or set back for a porch, reaches further back, with no building added.
   const reach = world.buildings.reduce((n, b) => n + (b.kind === 'house' ? solidBox(b).h : 0), 0).toFixed(2);
-  return `${world.buildings.length}:${world.buildings.at(-1)?.id}:${reach}:${turnKey(world.buildings)}|${world.plots.length}:${world.plots.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}|${greensKey(world)}`;
+  return `${world.buildings.length}:${world.buildings.at(-1)?.id}:${reach}:${turnKey(world.buildings)}|${world.plots.length}:${world.plots.at(-1)?.id}|${crossingsKey(world.map)}|${greensKey(world)}`;
 }
 
-/** The buildings, plots, nodes and streets in a few numbers, to notice when a remembered way may be out of date. */
+const crossingsKey = (map: GameMap) => crossingsOf(map).map((c) => `${c.x},${c.y},${c.angle},${c.length}`).join(';');
+
+/** The streets and how far they are laid, coarsely, so that ways are not chosen again for every section. */
+const streetsKey = (map: GameMap) => `${streetsSignature(map)}:${map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}`;
+
+/** The buildings, plots, nodes and crossings in a few numbers, to notice when what can be walked may have changed. */
 export function obstacleSignature(world: PathWorld): string {
-  return `${builtSignature(world)}|${world.nodes.length}:${world.nodes.at(-1)?.id}`;
+  return `${standingSignature(world)}|${world.nodes.length}:${world.nodes.at(-1)?.id}`;
+}
+
+/** `obstacleSignature` and the streets: it changes whenever someone might choose to go another way. */
+export function routeSignature(world: PathWorld): string {
+  return `${obstacleSignature(world)}|${streetsKey(world.map)}`;
 }
 
 interface KeptRoute {
   from: Pt;
   to: Pt;
   way: readonly Pt[];
+  /** The search was too big to finish, which is not the same as there being no way. */
+  gaveUp?: boolean;
   /** Something cleared away can only change this way if it stood where a walk no longer than this goes. */
   bound: number;
 }
@@ -841,7 +856,10 @@ interface RouteCache {
   routes: Map<string, KeptRoute>;
 }
 
+/** The ways chosen, streets and all. */
 const routeCaches = new WeakMap<object, RouteCache>();
+/** The ways over the ground, which outlast the paving: searching for these is the slow part. */
+const groundCaches = new WeakMap<object, RouteCache>();
 const MAX_ROUTES = 4000;
 
 const solidById = (nodes: readonly GameNode[]) => new Map(nodes.filter(solidNode).map((n) => [n.id, n]));
@@ -872,16 +890,13 @@ function followNodes(cache: RouteCache, nodes: readonly GameNode[]): void {
  * and it is forgotten when the buildings, the plots or the streets change, or a node that matters to it does, so it is safe to ask for every frame.
  */
 export function routeBetween(world: PathWorld, a: Pt, b: Pt): readonly Pt[] {
-  const sig = builtSignature(world);
-  let cache = routeCaches.get(world);
-  if (!cache || cache.sig !== sig || cache.routes.size > MAX_ROUTES)
-    routeCaches.set(world, (cache = { sig, nodes: world.nodes, count: world.nodes.length, solid: solidById(world.nodes), routes: new Map() }));
-  followNodes(cache, world.nodes);
-  const key = (p: Pt, q: Pt) => `${p[0].toFixed(3)},${p[1].toFixed(3)}>${q[0].toFixed(3)},${q[1].toFixed(3)}`;
-  const hit = cache.routes.get(key(a, b));
+  const standing = standingSignature(world);
+  const cache = cacheFor(routeCaches, world, `${standing}|${streetsKey(world.map)}`);
+  const hit = cache.routes.get(routeKey(a, b));
   if (hit) return hit.way;
+  const ground = cacheFor(groundCaches, world, standing);
   const info = { gaveUp: false, road: false };
-  const found = preferredWay(world, a, b, info);
+  const found = preferredWay(world, a, b, info, (w, p, q, out) => groundWay(ground, w, p, q, out));
   const route = found ?? [a, b];
   // Where the paths were in the running, one clearing can tip the choice to a way that much longer than the one taken.
   // A search too big to finish is slow and one tree less will not finish it, so clearing alone never repeats it; where there
@@ -891,9 +906,34 @@ export function routeBetween(world: PathWorld, a: Pt, b: Pt): readonly Pt[] {
     : info.gaveUp
       ? -Infinity
       : Math.hypot(b[0] - a[0], b[1] - a[1]) * 2.5 + 10;
-  cache.routes.set(key(a, b), { from: a, to: b, way: route, bound });
+  cache.routes.set(routeKey(a, b), { from: a, to: b, way: route, bound });
   const back = [...route].reverse();
   extendRoute(route, back);
-  cache.routes.set(key(b, a), { from: b, to: a, way: back, bound });
+  cache.routes.set(routeKey(b, a), { from: b, to: a, way: back, bound });
   return route;
+}
+
+const routeKey = (p: Pt, q: Pt) => `${p[0].toFixed(3)},${p[1].toFixed(3)}>${q[0].toFixed(3)},${q[1].toFixed(3)}`;
+
+/** The cache of this world, emptied when `sig` has changed and caught up with its nodes. */
+function cacheFor(caches: WeakMap<object, RouteCache>, world: PathWorld, sig: string): RouteCache {
+  let cache = caches.get(world);
+  if (!cache || cache.sig !== sig || cache.routes.size > MAX_ROUTES)
+    caches.set(world, (cache = { sig, nodes: world.nodes, count: world.nodes.length, solid: solidById(world.nodes), routes: new Map() }));
+  followNodes(cache, world.nodes);
+  return cache;
+}
+
+/** `findPath`, remembered in `cache`. A search that found nothing is kept as an empty way. */
+function groundWay(cache: RouteCache, world: PathWorld, a: Pt, b: Pt, info?: { gaveUp: boolean }): Pt[] | null {
+  const key = routeKey(a, b);
+  let kept = cache.routes.get(key);
+  if (!kept) {
+    const out = { gaveUp: false };
+    const found = findPath(world, a, b, out);
+    const bound = found ? pathLength(found) : out.gaveUp ? -Infinity : Math.hypot(b[0] - a[0], b[1] - a[1]) * 2.5 + 10;
+    cache.routes.set(key, (kept = { from: a, to: b, way: found ?? [], bound, gaveUp: out.gaveUp }));
+  }
+  if (info && kept.gaveUp) info.gaveUp = true;
+  return kept.way.length ? (kept.way as Pt[]) : null;
 }

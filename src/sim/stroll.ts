@@ -269,7 +269,8 @@ function worldMarks(s: GameState, anchor: Pt): string {
   for (const b of s.buildings) sum += b.x * 7 + b.y * 13 + b.rot;
   for (const p of s.plots) sum += p.x * 17 + p.y * 19 + p.rot;
   for (const path of s.map.paths) for (const q of path.points) sum += q[0] * 23 + q[1] * 29;
-  for (const path of s.map.paths) sum += Math.floor(path.built ?? 0) * 31;
+  // As coarse as the ways themselves (`paths.rerouteSections`): a plan for every section laid would stall the game.
+  for (const path of s.map.paths) sum += Math.floor((path.built ?? -1) / balance.paths.rerouteSections) * 31;
   // Trees come and go all day and barely matter to a stroll, so they are left out.
   return `${anchor[0]},${anchor[1]}|${s.buildings.length}|${s.plots.length}|${s.map.paths.length}|${sum}`;
 }
