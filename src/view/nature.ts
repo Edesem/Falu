@@ -652,7 +652,8 @@ export function buildTrees(
     const tree = new THREE.Group();
     if (part) {
       tree.add(new THREE.Mesh(part.model.branches));
-      if (leaves) tree.add(new THREE.Mesh(part.model.leaves));
+      // The leaves keep their material: the outline follows their cut-out shape, not the square cards.
+      if (leaves) tree.add(new THREE.Mesh(part.model.leaves, part.leaves.material));
       tree.scale.setScalar(ezScale(part, t));
     } else {
       tree.add(new THREE.Mesh(trunkGeo), new THREE.Mesh(t.conifer ? cones.geometry : blobs.geometry));

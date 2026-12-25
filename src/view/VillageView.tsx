@@ -89,7 +89,7 @@ import { placeMark, type Mark } from '../sim/places';
 import { buildPond, buildRocks, buildTrees } from './nature';
 import { buildVineyardSlopes } from './vineyardSlopes';
 import { buildCrossings, buildStreams } from './streams';
-import { buildOutline } from './selectionOutline';
+import { outlineTargets, SelectionOutline } from './selectionOutline';
 import { groundKey, outlineGeometry } from './fieldOutline';
 import { addCorner, dragRectangle, dropHover, fieldKey, fieldTool, finishDraft, hoverDraft, hoverMoved, snapPoint, stepBack, undoCorner, type FieldTool } from './fieldDraft';
 import { fieldPreview, fieldShaders } from './fieldPreview';
@@ -492,17 +492,8 @@ export function VillageView() {
     const brush = createPathBrushView();
     scene.add(brush.group);
 
-    // A pulsing ring under whatever is selected.
-    const selectRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.42, 0.5, 40).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#ffd35a', transparent: true, opacity: 0.9, depthWrite: false }),
-    );
-    markOverlay(selectRing);
-    selectRing.visible = false;
-    scene.add(selectRing);
-
-    // A selected field is shown by its own edge: a ring round its box would say little about its shape.
-    const fieldEdge = new THREE.Mesh(new THREE.BufferGeometry(), selectRing.material);
+    // A selected field is shown by its own edge: a rim round its crops would say little about its shape.
+    const fieldEdge = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#ffd35a', transparent: true, opacity: 0.9, depthWrite: false }));
     markOverlay(fieldEdge);
     fieldEdge.visible = false;
     fieldEdge.frustumCulled = false;
@@ -526,27 +517,9 @@ export function VillageView() {
       }
       if (shown) draft.add(fieldPreview(store.state, shown, (x, y) => terrainHeight(store.state.map, x, y)));
     }
-    // A golden halo around the selected rock, bush or tree, rebuilt when the selection changes.
-    let halo: THREE.Group | null = null;
-    let haloFor: THREE.Object3D | null = null;
-    function setHalo(source: THREE.Object3D | null) {
-      if (source === haloFor) return;
-      haloFor = source;
-      if (halo) scene.remove(halo);
-      halo = source ? buildOutline(source) : null;
-      if (halo) scene.add(halo);
-    }
-    // A boxed group gets a ring each, made on demand.
-    const groupRings: THREE.Mesh[] = [];
-    function ringFor(i: number) {
-      if (!groupRings[i]) {
-        const ring = new THREE.Mesh(selectRing.geometry, selectRing.material);
-        markOverlay(ring);
-        scene.add(ring);
-        groupRings[i] = ring;
-      }
-      return groupRings[i];
-    }
+    // The yellow rim around whoever and whatever is selected.
+    const outline = new SelectionOutline();
+    let outlined: THREE.Object3D[] = [];
 
     // A flag on the ground where the selected villager was sent: a ring with a short post.
     const moveMarker = new THREE.Group();
@@ -1600,14 +1573,6 @@ export function VillageView() {
 
       showDraft();
       const sel = uiRef.current.selection;
-      let target: THREE.Object3D | undefined;
-      let ringSize = 0.5;
-      if (sel?.type === 'villager') target = villagerMeshes.get(sel.id);
-      else if (sel?.type === 'building') {
-        target = buildingMeshes.get(sel.id)?.obj;
-        const b = s.buildings.find((o) => o.id === sel.id);
-        ringSize = b ? Math.max(b.w, b.h) * 1.15 : 1;
-      }
       const selectedField = sel?.type === 'building' ? s.buildings.find((o) => o.id === sel.id && o.shape) : undefined;
       fieldEdge.visible = !!selectedField && !uiRef.current.photo;
       const edgeKey = selectedField ? `${shapeHash(selectedField.shape)}|${groundKey(s.map, selectedField)}` : '';
@@ -1616,31 +1581,13 @@ export function VillageView() {
         fieldEdge.geometry.dispose();
         fieldEdge.geometry = outlineGeometry(selectedField.shape!, FIELD_EDGE_WIDTH, (x, y) => terrainHeight(s.map, x, y) + 0.05);
       }
-      else if (sel?.type === 'place') {
-        target = placeMeshes.get(sel.id)?.obj;
-        ringSize = 1.4;
-      } else if (sel?.type === 'node') target = (stoneMeshes.get(sel.id) ?? bushMeshes.get(sel.id) ?? sheepMeshes.get(sel.id))?.obj;
-      const members = sel?.type === 'villagers' ? sel.ids.map((id) => villagerMeshes.get(id)).filter((m): m is Person => !!m?.visible) : [];
-      groupRings.forEach((r, i) => (r.visible = i < members.length));
-      members.forEach((m, i) => {
-        const ring = ringFor(i);
-        ring.visible = true;
-        ring.position.set(m.position.x, m.position.y + 0.03, m.position.z);
-        ring.scale.setScalar(0.5 * (1 + Math.sin(t * 4) * 0.06));
+      outlined = outlineTargets(sel, {
+        villager: (id) => villagerMeshes.get(id),
+        building: (id) => (selectedField ? null : buildingMeshes.get(id)?.obj),
+        place: (id) => placeMeshes.get(id)?.obj,
+        // A forest tree is drawn with many others at once, so it lends a stand-in of its own shape.
+        node: (id) => (stoneMeshes.get(id) ?? bushMeshes.get(id) ?? sheepMeshes.get(id))?.obj ?? trees.outlineSource(id),
       });
-      // Rocks, bushes and trees get a halo around their shape (sheep keep the ring only).
-      let haloSource: THREE.Object3D | null = null;
-      if (sel?.type === 'node') {
-        const solid = stoneMeshes.get(sel.id) ?? bushMeshes.get(sel.id);
-        haloSource = solid ? solid.obj : sheepMeshes.has(sel.id) ? null : trees.outlineSource(sel.id);
-      }
-      setHalo(haloSource);
-      selectRing.visible = !!target?.visible && !selectedField;
-      if (target) {
-        const pulse = 1 + Math.sin(t * 4) * 0.06;
-        selectRing.position.set(target.position.x, target.position.y + 0.03, target.position.z);
-        selectRing.scale.setScalar(ringSize * pulse);
-      }
       const flag = moveMarkerAt(s, sel);
       moveMarker.visible = !!flag;
       if (flag) moveMarker.position.set(flag[0], terrainHeight(s.map, flag[0], flag[1]) + 0.03, flag[1]);
@@ -1747,6 +1694,7 @@ export function VillageView() {
         post.update(lookNow.params, { camera, sunDir: lookNow.sunDir, sunColor: sun.color, hazeColor: lookNow.hazeColor });
         post.render();
       } else renderer.render(scene, camera);
+      outline.render(renderer, outlined, camera);
     }
     /** Draws one frame at PHOTO_SCALE times the view's size and saves it as a PNG; the view returns to its own resolution after. */
     setPhotoCapture((fileName) => {
@@ -1834,6 +1782,7 @@ export function VillageView() {
       idleGeometry.dispose();
       idleMaterial.dispose();
       post?.dispose();
+      outline.dispose();
       renderer.dispose();
       mount.removeChild(renderer.domElement);
       mount.removeChild(boxEl);
