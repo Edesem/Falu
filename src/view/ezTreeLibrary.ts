@@ -15,6 +15,8 @@ export type ModelTier = (typeof TREE_TIERS)[number];
 export type TreeLibrary = Record<Species, Record<ModelTier, TreeModel[]>> & {
   /** The one old linden of the village green. */
   linden: TreeModel;
+  /** The birch cut for the May tree. */
+  mayBirch: TreeModel;
 };
 
 type EzModule = typeof import('@dgreenheck/ez-tree');
@@ -151,6 +153,7 @@ export function buildTreeLibrary(ez: EzModule, gameSeed: number): TreeLibrary {
     }
   }
   lib.linden = buildLinden(ez, gameSeed);
+  lib.mayBirch = buildMayBirch(ez, gameSeed);
   return lib;
 }
 
@@ -261,6 +264,31 @@ function buildLinden(ez: EzModule, gameSeed: number): TreeModel {
   }
   fitToUnit(branches, leaves, 1, true);
   liftLeafCards(leaves, 0.27, 1);
+  shadeCrown(leaves, 'oak');
+  return shareModel({ branches, leaves, bark: tree.branchesMesh.material as THREE.Material, leaf });
+}
+
+/** The May tree's birch: a long white trunk with its lower branches cut off and a light crown left at the top. EZ-Tree's aspen has birch bark. */
+function buildMayBirch(ez: EzModule, gameSeed: number): TreeModel {
+  const o = JSON.parse(JSON.stringify(ez.TreePreset['Aspen Medium' as keyof typeof ez.TreePreset])) as TunableOptions;
+  Object.assign(o.branch.length, { 0: 50, 1: 7.5, 2: 5 });
+  Object.assign(o.branch.start, { 1: 0.73, 2: 0.25 });
+  Object.assign(o.branch.angle, { 1: 58, 2: 38 });
+  Object.assign(o.branch.children, { 0: 15, 1: 4 });
+  Object.assign(o.branch.segments, { 0: 8, 1: 4, 2: 3 });
+  Object.assign(o.branch.sections, { 0: 10, 1: 4, 2: 3 });
+  // Its own leaves are an autumn yellow; the ash's are a fresh green.
+  Object.assign(o.leaves, { type: 'ash', count: 12, size: 2.3 });
+  o.branch.radius[0] *= 1.35;
+  const tree = new ez.Tree();
+  tree.options.copy({ ...(o as object), seed: variantSeeds(gameSeed ^ 0x3a7, 'oak', 1)[0] } as never);
+  tree.generate();
+  const source = tree.leavesMesh.material as THREE.MeshPhongMaterial;
+  const leaf = new THREE.MeshPhongMaterial({ map: source.map, color: leafTint('oak', new THREE.Color('#7fae3f')), side: THREE.DoubleSide, alphaTest: source.alphaTest, dithering: true, vertexColors: true });
+  lightFromOutside(leaf);
+  const branches = tree.branchesMesh.geometry;
+  const leaves = tree.leavesMesh.geometry;
+  fitToUnit(branches, leaves, 1, true);
   shadeCrown(leaves, 'oak');
   return shareModel({ branches, leaves, bark: tree.branchesMesh.material as THREE.Material, leaf });
 }

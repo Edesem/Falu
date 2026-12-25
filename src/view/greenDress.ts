@@ -4,6 +4,8 @@ import { GREEN } from '../sim/greenLayout';
 import { flames, glow, glowing, sparks } from './greenFire';
 import { bunch, chip, EGGS, flat, garland, group, hoop, LINEN, lump, PETALS, RED, ribbon, stick, STRAW, swag, tails, turned, WOODS, wreath, type V3 } from './greenParts';
 import { box, cyl, geo, mat, part } from './materials';
+import { mayBirch } from './plantedTrees';
+import { streamers } from './streamers';
 import { mergeStatic } from './mergeStatic';
 import { hash2 } from './noise';
 import { buildParadeCart } from './paradeCart';
@@ -277,36 +279,16 @@ function greenGeorge(g: THREE.Object3D, { choices }: Made): void {
   ringGarlands(g, ['#f2d14a', '#f0ead8', '#cf5c98']);
 }
 
-/** The May tree: a tall peeled trunk that keeps its green top, a crown wreath under it, and ribbons for the dancers. */
+/** The May tree: a tall birch, bare but for its top, with a wreath hung under the crown and ribbons tied all over it for the wind. */
 function may(g: THREE.Object3D): void {
   group(g, 'mayTree', ring.x, ring.z, (p) => {
-    const tall = 2;
-    stick(p, [0, 0, 0], [0, tall, 0], 0.03, mat('#dcc9a0'), 0.017);
-    // Bark left on in a spiral.
-    for (let i = 0; i < 46; i++) part(p, box(0.012, 0.032, 0.004), mat(RED), Math.cos(i * 0.42) * 0.027, 0.12 + i * 0.03, Math.sin(i * 0.42) * 0.027, [0, -i * 0.42 + Math.PI / 2, 0.5]);
-    for (let i = 0; i < 7; i++) part(p, lump(0.05), mat(i % 2 ? '#98928a' : '#857f77', { flat: true }), Math.cos(i * 0.9) * 0.07, 0.02, Math.sin(i * 0.9) * 0.07, [i, i, 0]);
-    // The fir top.
-    for (let t = 0; t < 7; t++) for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2 + t * 0.35;
-      const r = 0.17 * (1 - t / 8);
-      const y = tall - 0.12 + t * 0.06;
-      stick(p, [0, y + 0.03, 0], [Math.cos(a) * r, y - 0.02, Math.sin(a) * r], 0.02, mat(['#2f5a2c', '#3d6c33'][i % 2], { flat: true }), 0.004);
-    }
-    stick(p, [0, tall, 0], [0, tall + 0.42, 0], 0.012, mat('#3d6c33'), 0.002);
-    const y = 1.55;
-    wreath(p, [0, y, 0], 0.24, PETALS, { lying: true, size: 0.03 });
-    for (let i = 0; i < 4; i++) stick(p, [0, y + 0.22, 0], [Math.cos((i * Math.PI) / 2) * 0.24, y + 0.02, Math.sin((i * Math.PI) / 2) * 0.24], 0.004, mat(RED));
-    const colors = [RED, '#f0ead8', '#2c6ea3', '#e0a92a', '#3f7f3a'];
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      const pts = Array.from({ length: 13 }, (_, k): V3 => {
-        const t = k / 12;
-        const r = 0.24 + 0.4 * t ** 1.4;
-        const b = a + 0.35 * t;
-        return [Math.cos(b) * r, y - 0.02 - (y - 0.33) * (1.25 * t - 0.25 * t * t), Math.sin(b) * r];
-      });
-      ribbon(p, pts, colors[i % 5], 0.028);
-    }
+    const tall = 2.6;
+    p.add(mayBirch(tall));
+    p.add(streamers(tall));
+    for (let i = 0; i < 9; i++) part(p, lump(0.05), mat(i % 2 ? '#98928a' : '#857f77', { flat: true }), Math.cos(i * 0.7) * 0.075, 0.02, Math.sin(i * 0.7) * 0.075, [i, i, 0]);
+    const y = tall * 0.56;
+    wreath(p, [0, y, 0], 0.15, PETALS, { lying: true, size: 0.026 });
+    for (let i = 0; i < 4; i++) stick(p, [0, y + 0.22, 0], [Math.cos((i * Math.PI) / 2) * 0.15, y + 0.01, Math.sin((i * Math.PI) / 2) * 0.15], 0.003, mat(RED));
   });
   beamGarland(g, PETALS);
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { disposeScene } from './disposeScene';
 import { greenScale, WATCHERS_REACH, GREEN } from '../sim/greenLayout';
 import { dressGreen } from './greenDress';
+import { treeLibraryLoaded } from './plantedTrees';
 import { drapeFirelight } from './greenFire';
 
 interface Green {
@@ -26,7 +27,7 @@ export class FestivalDecorations {
   ) {}
 
   update(festival: string | undefined, green: Green | undefined, households: number, choices: readonly string[] = []): void {
-    const key = festival && green ? `${festival}:${green.id}:${green.x}:${green.y}:${green.rot}:${green.w}:${green.h}:${households}:${choices.join()}` : '';
+    const key = festival && green ? `${festival}:${green.id}:${green.x}:${green.y}:${green.rot}:${green.w}:${green.h}:${households}:${choices.join()}:${festival === 'may' && treeLibraryLoaded()}` : '';
     if (key === this.key) return;
     this.key = key;
     if (this.group) {

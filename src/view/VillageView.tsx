@@ -405,7 +405,7 @@ export function VillageView() {
     void longHouseLoad
       .catch(() => undefined)
       .then(async () => {
-        for (const tool of [hover, ghost, ribbon, buildCamp(), vineSlopes.group, geese.group, dressGreen('midsummer', {}), dressGreen('stMartin', {})]) await prepare(tool);
+        for (const tool of [hover, ghost, ribbon, buildCamp(), vineSlopes.group, geese.group, dressGreen('midsummer', {}), dressGreen('stMartin', {}), dressGreen('may', {})]) await prepare(tool);
         await warmUpBuildings(store.state, prepare, () => closed);
         if (!closed) warmUpPreviews();
       });
