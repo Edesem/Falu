@@ -118,7 +118,8 @@ export function createPathBrushView() {
     shape(ring, state, circle, 0.05, 0.03, (drag?.erase ?? tool.erase) ? RED : RING, null, 0.9, 0.05);
   }
 
-  function move(at: Pt | null, shift = false) {
+  /** Feeds the drag a pointer position; `shift` sets straight-line mode, and left out it stays as it was. */
+  function move(at: Pt | null, shift?: boolean) {
     pointer = at;
     if (!drag || !at) return;
     if (drag.erase) {
@@ -127,7 +128,7 @@ export function createPathBrushView() {
       // A new array each time: the trail may already be in a draft that was handed out.
       drag.trail = [...drag.trail, at];
     } else {
-      drag.stroke.setShiftStraight(shift);
+      if (shift !== undefined) drag.stroke.setShiftStraight(shift);
       drag.stroke.pointer({ x: at[0], y: at[1] });
     }
     moves++;

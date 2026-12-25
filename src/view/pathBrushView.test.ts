@@ -40,6 +40,18 @@ describe('the path brush on the ground', () => {
     expect(out.draft.strokes[0].points.at(-1)![0]).toBeGreaterThan(x + 3.8);
   });
 
+  it('keeps a Shift stroke straight when the mouse is let go', () => {
+    const s = bareState();
+    const { x, y } = spot(s);
+    const brush = createPathBrushView();
+    brush.down(undefined, { erase: false, width: P.width }, [x, y], true);
+    brush.move([x + 2, y + 2], true);
+    brush.move([x + 4, y], true);
+    const out = brush.finish(s, [x + 4, y])!;
+    expect(out.draft.strokes[0].points).toHaveLength(2);
+    for (const [, py] of out.draft.strokes[0].points) expect(py).toBeCloseTo(y);
+  });
+
   it('rubs out what the eraser is dragged over', () => {
     const s = bareState();
     const { x, y } = spot(s);
