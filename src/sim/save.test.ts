@@ -24,6 +24,15 @@ describe('save and load', () => {
     expect(deserialize(serialize(s)).map.treeLine).toBeUndefined();
   });
 
+  it('keeps a wide path wide, and still narrows the roads of an older save', () => {
+    const s = createFullVillage(5);
+    s.map.paths[0].width = balance.paths.brush.max;
+    expect(deserialize(serialize(s)).map.paths[0].width).toBe(balance.paths.brush.max);
+    const old = JSON.parse(serialize(s));
+    old.version = 15;
+    expect(deserialize(JSON.stringify(old)).map.paths[0].width).toBe(balance.paths.width);
+  });
+
   it('round-trips the whole game state through JSON', () => {
     const s = createFullVillage(5);
     applyCommand(s, { type: 'markPlot', x: 26, y: 12 });
@@ -139,7 +148,7 @@ describe('v5 save fixture', () => {
   it('writes the newest version and does not shift nodes again on a v6 round trip', () => {
     const loaded = deserialize(raw);
     const json = serialize(loaded);
-    expect(JSON.parse(json).version).toBe(15);
+    expect(JSON.parse(json).version).toBe(16);
     expect(deserialize(json).nodes).toEqual(loaded.nodes);
   });
 

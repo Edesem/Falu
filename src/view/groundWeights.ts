@@ -179,12 +179,13 @@ export function updateGroundWeights(
   fillRect(pathAlong, W, box, 0);
   // The found neighbouring villages' lanes and gardens are painted as yours are.
   const around = foundLayouts(s).map(({ layout }) => layout);
-  const paths = [...s.map.paths, ...around.flatMap((l) => l.lanes)];
+  const paths = [...s.map.paths, ...around.flatMap((l) => l.lanes)].filter((p) => laidSamples(p).length > 1);
   if (paths.length)
     splatPaths(
       {
-        polylines: paths.map(laidSamples).filter((line) => line.length > 1).map((line) => line.map(([x, y]): [number, number] => [x - half, y - half])),
+        polylines: paths.map((p) => laidSamples(p).map(([x, y]): [number, number] => [x - half, y - half])),
         halfWidth: balance.paths.width / 2,
+        halfWidths: paths.map((p) => p.width / 2),
         soft: balance.paths.softEdge,
         px: WEIGHT_PX,
         rect: box,

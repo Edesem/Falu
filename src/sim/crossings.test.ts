@@ -26,6 +26,13 @@ describe('pathCrossings', () => {
     expect(bridge.level).toBe(0.5);
   });
 
+  it('makes a bridge as wide as its path', () => {
+    const s = bareWorld();
+    s.map.streams = [straight('river', [40, 0], [40, 40], 2)];
+    expect(drawPath(s, [[35, 20], [45, 20]], { width: 1.3 })).toBeNull();
+    expect(pathCrossings(s.map)[0].pathWidth).toBe(1.3);
+  });
+
   it('finds nothing on a map without streams or streets in the water', () => {
     const s = bareWorld();
     expect(pathCrossings(s.map)).toEqual([]);

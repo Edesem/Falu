@@ -39,7 +39,7 @@ function frontier(path: Path, v: Villager): [number, number] {
   const [ax, ay] = pointAtLength(line, at - P.sectionLength);
   const [bx, by] = pointAtLength(line, at + P.sectionLength);
   const d = Math.hypot(bx - ax, by - ay) || 1;
-  const side = ((v.id % 3) - 1) * (P.width / 3);
+  const side = ((v.id % 3) - 1) * (path.width / 3);
   return [x - ((by - ay) / d) * side, y + ((bx - ax) / d) * side];
 }
 

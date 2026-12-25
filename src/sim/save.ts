@@ -23,7 +23,7 @@ import { vineQuality } from './vintage';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 15;
+const VERSION = 16;
 /** What a version 4 save is given: everything that was ever locked except the quarry and the gatherer's hut, which are earned. */
 const V4_UNLOCKED = ['woodcutterHut', 'street', 'storehouse'];
 /** What a full tree held before version 8. */
@@ -167,7 +167,8 @@ export function deserialize(json: string): GameState {
     state.nodes = generateNodes(state.map, state.rngSeed, home && [home.x, home.y], [...state.plots, ...state.buildings], forest);
   }
   // Roads were drawn wider before the world got one scale; the ground beside them stays free, so narrowing needs nothing else.
-  for (const p of state.map.paths) p.width = Math.min(p.width, balance.paths.width);
+  // From version 16 the player chooses the width with the path brush, so it is kept.
+  if (data.version < 16) for (const p of state.map.paths) p.width = Math.min(p.width, balance.paths.width);
   // Version 4 added direct orders (`Villager.task`), which is optional: older saves need no change.
   // Version 5 added rock outcrops, hand-gathered totals and unlocked buildings. An older village keeps
   // everything it already had; only the new quarry and gatherer's hut are earned.
