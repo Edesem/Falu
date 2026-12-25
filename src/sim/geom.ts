@@ -356,3 +356,10 @@ export function obbPointDistance(o: Obb, p: Pt): number {
   const ly = -dx * s + dy * c;
   return Math.hypot(Math.max(0, Math.abs(lx) - o.w / 2), Math.max(0, Math.abs(ly) - o.h / 2));
 }
+
+/** A point given in a box's own turned frame (x along its width, y along its depth, from its centre) as a world point. */
+export function localToWorld(b: Pick<Obb, 'x' | 'y' | 'rot'>, lx: number, ly: number): [number, number] {
+  const c = Math.cos(b.rot);
+  const s = Math.sin(b.rot);
+  return [b.x + lx * c - ly * s, b.y + lx * s + ly * c];
+}

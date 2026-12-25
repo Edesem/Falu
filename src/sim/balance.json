@@ -2,6 +2,7 @@
   "daysPerSeason": 15,
   "secondsPerDay": 160,
   "nightSeconds": 5,
+  "lookAheadFrom": 0.08,
   "nightStartsAt": 0.85,
   "nightStartsAtFono": 0.96,
   "dayHours": {
@@ -473,8 +474,8 @@
       },
       "buildPoints": 60,
       "size": [
-        2,
-        2
+        3,
+        3
       ],
       "rule": "nearStreet"
     },
@@ -771,8 +772,9 @@
     "joyDays": 5
   },
   "festival": {
+    "mayTreeDays": 3,
     "crownFromAge": 6,
-    "parade": { "until": 0.9, "eveningPace": 0.5, "rowGap": 0.3, "maxTail": 3, "abreast": 2, "abreastGap": 0.24, "leadLegs": 2.8, "cartLead": 0.9, "cartStop": 2.2, "lane": 0.22 },
+    "parade": { "until": 0.9, "eveningPace": 0.5, "rowGap": 0.3, "maxTail": 3, "abreast": 2, "abreastGap": 0.24, "leadLegs": 3.4, "cartLead": 0.9, "cartStop": 2.2, "lane": 0.22 },
     "musicianPoints": 20,
     "romaMusicianPoints": 35,
     "pointsPerHouse": 5,
@@ -1102,15 +1104,6 @@
     "obstacleMargin": 0.5,
     "pathYard": 1.8,
     "treeClearance": 0.8
-  },
-  "wear": {
-    "cell": 0.5,
-    "samplesPerDay": 32,
-    "gainPerUnit": 0.02,
-    "recoverPerDay": 0.002,
-    "dirtMax": 0.75,
-    "visibleFrom": 0.1,
-    "fullAt": 0.8
   },
   "paths": {
     "width": 0.7,

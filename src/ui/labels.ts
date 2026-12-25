@@ -15,7 +15,7 @@ export const JOB_LABELS: Record<Job, string> = {
   reedCutter: 'Reed cutter',
   clayDigger: 'Clay digger',
   builder: 'Builder',
-  spinner: 'Spinner',
+  spinner: 'Flax spinner',
   shepherd: 'Shepherd',
   woolSpinner: 'Wool spinner',
   embroiderer: 'Embroiderer',
@@ -33,6 +33,9 @@ export const JOB_LABELS: Record<Job, string> = {
   baker: 'Baker',
   idle: 'Idle',
 };
+
+/** A family's trade, which may cover more than one job: spinning is flax or wool. */
+export const TRADE_LABELS: Record<Job, string> = { ...JOB_LABELS, spinner: 'Spinner' };
 
 export const JOB_COLORS: Record<Job, string> = {
   farmer: '#4caf50',

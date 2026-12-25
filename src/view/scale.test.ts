@@ -6,7 +6,7 @@ import { deserialize, serialize } from '../sim/save';
 import { createInitialState } from '../sim/state';
 import { buildingModelUnmerged } from './buildings';
 import { CAMERA_FOV, START_CAMERA_DISTANCE } from './cameraLimits';
-import { buildFestivalDecor } from './effects';
+import { dressGreenUnmerged } from './greenDress';
 import { figureScale } from './people';
 import { ADULT_HEIGHT, METRES_PER_UNIT } from './scale';
 
@@ -39,7 +39,7 @@ describe('the scale of the world', () => {
   });
 
   it('sets the feast table at waist height, with benches to sit on', () => {
-    const g = buildFestivalDecor('table', { households: 3 });
+    const g = dressGreenUnmerged('stMartin', { households: 3 });
     g.updateMatrixWorld(true);
     const top = (name: string) => new THREE.Box3().setFromObject(g.getObjectByName(name)!).max.y;
     expect(top('top')).toBeLessThan(ADULT_HEIGHT * 0.6);

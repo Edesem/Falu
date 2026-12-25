@@ -24,6 +24,9 @@ import { addHall, hallModel } from './hallModel';
 import { WASH_COLOURS } from '../sim/houseUpgrades';
 import { HOUSE_SCALE, porchSetback } from '../sim/doors';
 import { hash2 } from './noise';
+import { buildGreen } from './greenModel';
+import { treeLibraryLoaded } from './plantedTrees';
+import { greenScale } from '../sim/greenLayout';
 import { mergeStatic } from './mergeStatic';
 import { freeze } from './staticMatrix';
 import { terrainHeight } from '../sim/terrain';
@@ -1066,49 +1069,12 @@ function clayPit(g: THREE.Group, look: BuildingLook, fill: number): void {
   part(g, box(0.5, 0.02, 0.08), mat(WOOD, { map: 'planks' }), 0.1, 0.03, 0.55, [0, 0.4, 0]);
 }
 
-function green(g: THREE.Group, b: Building, look: BuildingLook, fill: number): void {
-  const winter = look.season === 'winter';
-  const lawn = { spring: '#7fb352', summer: '#84aa4e', autumn: '#94a259', winter: '#f1f5f8' }[look.season];
-  part(g, box(b.w - 0.08, 0.03, b.h - 0.08), mat(lawn), 0, 0.015, 0).castShadow = false;
-  if (fill < 1) return;
-  // An old linden tree with a round bench.
-  part(g, cyl(0.06, 0.09, 0.6, 8), mat('#5a4030'), -0.35, 0.3, -0.3);
-  if (!winter) {
-    const leaf = mat(look.season === 'autumn' ? '#d39a3a' : '#4f8a35', { flat: true });
-    for (const [x, y, z, r] of [[-0.35, 0.8, -0.3, 0.34], [-0.15, 0.7, -0.25, 0.22], [-0.48, 0.68, -0.15, 0.22], [-0.35, 1.02, -0.36, 0.2]])
-      part(g, geo(`blob${r}`, () => new THREE.IcosahedronGeometry(r, 1)), leaf, x, y, z);
-  } else {
-    for (const a of [0, 2, 4]) part(g, cyl(0.015, 0.025, 0.4, 5), mat('#5a4030'), -0.35 + Math.cos(a) * 0.1, 0.7, -0.3 + Math.sin(a) * 0.1, [Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5]);
-  }
-  part(g, geo('ringbench', () => new THREE.TorusGeometry(0.16, 0.025, 4, 14)), mat(WOOD), -0.35, 0.08, -0.3, [Math.PI / 2, 0, 0]);
-  // A maypole.
-  part(g, cyl(0.018, 0.025, 1.2, 6), mat('#e8dcc4'), 0.4, 0.6, 0.35);
-  part(g, geo('wreath', () => new THREE.TorusGeometry(0.08, 0.018, 5, 12)), mat(winter ? '#e8e8e8' : '#4f8a35'), 0.4, 1.12, 0.35, [Math.PI / 2, 0, 0]);
-  const ribbons = ['#c0392b', '#2e5aac', '#e0a526', '#ffffff'];
-  ribbons.forEach((c, i) => {
-    const a = (i / ribbons.length) * Math.PI * 2;
-    part(g, box(0.012, 0.45, 0.004), mat(c), 0.4 + Math.cos(a) * 0.07, 0.88, 0.35 + Math.sin(a) * 0.07, [Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25]);
-  });
-  if (look.festive) {
-    // Bunting strung around the green on poles, and a feast table.
-    const corners: [number, number][] = [[-0.9, -0.9], [0.9, -0.9], [0.9, 0.9], [-0.9, 0.9]];
-    for (const [x, z] of corners) part(g, cyl(0.012, 0.015, 0.7, 5), mat('#7a5232'), x, 0.35, z);
-    const flags = ['#c0392b', '#f4f1e6', '#2c8c6c', '#e0a526', '#2e5aac'];
-    let f = 0;
-    for (let i = 0; i < 4; i++) {
-      const [ax, az] = corners[i];
-      const [bx, bz] = corners[(i + 1) % 4];
-      for (let t = 0.08; t < 1; t += 0.12) {
-        const sag = Math.sin(t * Math.PI) * 0.12;
-        const flag = part(g, geo('flag', () => new THREE.ConeGeometry(0.03, 0.07, 3)), mat(flags[f++ % flags.length]), ax + (bx - ax) * t, 0.64 - sag, az + (bz - az) * t, [Math.PI, 0, 0]);
-        flag.castShadow = false;
-      }
-    }
-    part(g, box(0.7, 0.03, 0.2), mat(WOOD, { map: 'planks' }), 0.2, 0.18, -0.55);
-    for (const x of [-0.1, 0.5]) part(g, box(0.03, 0.17, 0.16), mat(DARK_WOOD), x, 0.085, -0.55);
-    part(g, box(0.66, 0.005, 0.18), mat('#f4ecdc'), 0.2, 0.198, -0.55);
-    for (let i = 0; i < 5; i++) part(g, geo('loaf', () => new THREE.SphereGeometry(0.03, 8, 5)), mat(i % 2 ? '#c98a3e' : '#b34a32'), -0.05 + i * 0.12, 0.215, -0.55);
-  }
+/** The green: its tree, stage and benches, sized to the footprint. Its worn ring and short grass are the ground's own (`greenGround.ts`). */
+function green(g: THREE.Group, b: Building, look: BuildingLook): void {
+  if (!b.done) return;
+  const model = buildGreen(look.season);
+  model.scale.setScalar(greenScale(b));
+  g.add(model);
 }
 
 /** Builders' work in progress: foundations, frame, rafters, then whitewash. */
@@ -1187,7 +1153,7 @@ export function towerKey(tower: Building['tower']): string {
 
 export function buildingKey(b: Building, look: BuildingLook): string {
   const f = b.done ? 1 : Math.floor((b.progress / b.required) * 20) / 20;
-  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, b.takeDown !== undefined, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house, houseStyleFor(look.home)) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : '', b.kind === 'embroideryWorkshop' ? (look.stitchers ?? '') : ''].join('|');
+  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, b.takeDown !== undefined, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house, houseStyleFor(look.home)) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : '', b.kind === 'embroideryWorkshop' ? (look.stitchers ?? '') : '', b.kind === 'green' && treeLibraryLoaded() ? 'linden' : ''].join('|');
 }
 
 /** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */
@@ -1274,7 +1240,7 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
     else if (b.kind === 'vineyard') vineyard(g, b, look, fill);
     else if (b.kind === 'orchard') orchard(g, b, look, fill);
     else if (b.kind === 'fishPond') fishPond(g, b, look, fill);
-    else green(g, b, look, fill);
+    else green(g, b, look);
     return g;
   }
   // A building from an older save keeps the footprint it was built with: draw it no bigger than that box.

@@ -8,3 +8,5 @@ It needs Playwright with Chromium. They are preinstalled in Claude cloud session
 
 - A new style is one entry in `STYLE_SAMPLES` (`src/view/houseStyles.ts`); a test fails if one is missing.
 - Run it again after changing how houses are drawn, and commit the new sheets. Never merge the PNGs by hand: run it again.
+
+`npm run shots:green` draws the village green through the year, with everything each festival can put on it, into `docs/images/village-green/`; add names (`npm run shots:green -- harvest farsang`) for some of them only. `SHOTS_OUT=<folder>` puts the pictures somewhere else. The grass and the worn earth in them are stand-ins: in the game those come from the ground's own maps.

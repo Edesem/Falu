@@ -367,8 +367,6 @@ export interface GameState {
   buildings: Building[];
   /** The fog of war: one 0/1 flag per cell of the map's fog lattice (see `fog.ts`), 1 once a villager has seen it. */
   explored: number[];
-  /** Foot-path wear (see `wear.ts`): the worn cells of a coarse sampling lattice, by `cx,cy` cell, as 0..1. Sparse, so a save holds only the marks. */
-  wear: Record<string, number>;
   /** The hidden places of the land (see `places.ts`), found or not. */
   places: Place[];
   /** Rumours, finds and results the screen has not yet told the player. */
@@ -586,7 +584,6 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     plots: [],
     buildings: [],
     explored: emptyExplored(map0),
-    wear: {},
     places: [],
     news: [],
     nodes: [],
@@ -626,7 +623,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
         name: m.name,
         age: m.age,
         job: m.job as Job,
-        skills: Object.fromEntries(family.trade.map((t) => [t, family.tradeSkill])),
+        skills: Object.fromEntries(tradeJobs(family).map((t) => [t, family.tradeSkill])),
       });
     }
   }
@@ -703,6 +700,11 @@ export function layOutStartingVillage(state: GameState, L: StartLayout): void {
   // The layout names the unit square each building stands in, by its top-left corner.
   for (const [x, y] of L.fields) addBuilding(state, 'field', { x: x + 1.5, y: y + 1.5, rot: 0 }, { done: true });
   if (L.woodcutterHut) addBuilding(state, 'woodcutterHut', { x: L.woodcutterHut[0] + 0.5, y: L.woodcutterHut[1] + 0.5, rot: 0 }, { done: true });
+}
+
+/** The jobs that are a family's trade: a spinner family's covers wool spinning too, which is work all year. */
+export function tradeJobs(family: Family): WorkJob[] {
+  return family.trade.includes('spinner') ? [...family.trade, 'woolSpinner'] : family.trade;
 }
 
 export function familyOf(state: GameState, v: Villager): Family {

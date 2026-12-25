@@ -4,7 +4,6 @@ import { aabbOfObb, type Aabb, type Obb, type Pt } from '../sim/geom';
 import { foundLayouts } from '../sim/neighbourLayout';
 import { laidSamples } from '../sim/paths';
 import type { GameState } from '../sim/state';
-import { wearCells, wearGrid, wearShade } from '../sim/wear';
 import { TREE_SIGMA } from './forestDensity';
 import type { Feature } from './dirtyRect';
 
@@ -30,8 +29,6 @@ const poseKey = (o: Obb) => hashOf([o.x, o.y, o.rot, o.w, o.h]);
 
 /** Side of the blocks the trees are grouped in, so a changed tree dirties a block rather than the whole forest. */
 const BLOCK = 4;
-/** Side, in wear cells, of the blocks worn ground is grouped in. */
-const WEAR_BLOCK = 8;
 
 /**
  * Everything the painted ground depends on, each with the world box it can colour: the paths (by id and control points),
@@ -49,7 +46,7 @@ export function groundFeatures(s: GameState): Feature[] {
   s.map.regions.forEach((r, i) => out.push({ id: `region:${i}:${r.kind}`, hash: pathKey(r.points), box: aabbOfPoints(r.points) }));
   (s.map.streams ?? []).forEach((st, i) => out.push({ id: `stream:${i}`, hash: pathKey(st.points), box: aabbOfPoints(st.points, Math.max(...st.widths) / 2 + 1) }));
   for (const p of s.map.pads) out.push({ id: `pad:${p.ownerId}`, hash: `${poseKey(p)}:${p.level}`, box: aabbOfObb(p) });
-  for (const b of [...s.buildings, ...around.flatMap((l) => l.pieces)]) out.push({ id: `building:${b.id}`, hash: poseKey(b), box: aabbOfObb(b) });
+  for (const b of [...s.buildings, ...around.flatMap((l) => l.pieces)]) out.push({ id: `building:${b.id}`, hash: b.kind === 'green' ? `${poseKey(b)}:${'done' in b && b.done}` : poseKey(b), box: aabbOfObb(b) });
   const blocks = new Map<string, number[]>();
   for (const n of s.nodes) {
     if (n.kind !== 'tree') continue;
@@ -64,18 +61,6 @@ export function groundFeatures(s: GameState): Feature[] {
       hash: hashOf(values),
       box: { minX: bx * BLOCK - reach, minY: by * BLOCK - reach, maxX: (bx + 1) * BLOCK + reach, maxY: (by + 1) * BLOCK + reach },
     });
-  }
-  // Worn ground, in blocks; a mark hashes by its eighths, so a slow drift repaints only when it shows.
-  const { cell } = wearGrid(s.map);
-  const worn = new Map<string, number[]>();
-  for (const c of wearCells(s)) {
-    const key = `${Math.floor(c.cx / WEAR_BLOCK)},${Math.floor(c.cy / WEAR_BLOCK)}`;
-    worn.set(key, [...(worn.get(key) ?? []), c.cx, c.cy, wearShade(c.level)]);
-  }
-  for (const [key, values] of worn) {
-    const [bx, by] = key.split(',').map(Number);
-    const side = WEAR_BLOCK * cell;
-    out.push({ id: `wear:${key}`, hash: hashOf(values), box: { minX: bx * side - cell, minY: by * side - cell, maxX: (bx + 1) * side + cell, maxY: (by + 1) * side + cell } });
   }
   return out;
 }

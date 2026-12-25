@@ -28,7 +28,7 @@ import { cancelHouseUpgrade, repairHouse, upgradeHouse, type UpgradeId } from '.
 import { lockProblem } from './unlocks';
 import { moveSheep, plantTree } from './nodes';
 import balance from './balance.json';
-import { addLog, ageGroupOf, familyOf, type Culture, type GameState, type Job, type Villager, type WorkJob, type Competition } from './state';
+import { addLog, ageGroupOf, familyOf, type Culture, type GameState, type Job, type Villager, type WorkJob, type Competition, tradeJobs } from './state';
 
 export type Command =
   | { type: 'changeJobCount'; job: WorkJob; delta: 1 | -1 }
@@ -96,7 +96,7 @@ const GROUP_ORDER = { adult: 0, elder: 1, child: 2 } as const;
 function pickForJob(state: GameState, job: WorkJob): Villager | undefined {
   const candidates = state.villagers.filter((v) => v.job === 'idle' && !v.task && canWork(v) && !isLent(state, v.id));
   const score = (v: Villager) =>
-    (familyOf(state, v).trade.includes(job) ? 0 : 10) + GROUP_ORDER[ageGroupOf(v)] - (v.skills[job] ?? 0);
+    (tradeJobs(familyOf(state, v)).includes(job) ? 0 : 10) + GROUP_ORDER[ageGroupOf(v)] - (v.skills[job] ?? 0);
   return candidates.sort((a, b) => score(a) - score(b))[0];
 }
 

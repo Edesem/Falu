@@ -6,7 +6,6 @@ import { homeDoor } from './orders';
 import { familyAtFono, fonoAttendees } from './fonoAttendance';
 import { campTonight } from './positions';
 import { revealWalkedDay } from './sight';
-import { wearWalkedDay } from './wear';
 import { DUSK_REFUSAL, GameStore } from './store';
 import { friendsGift, offerHelpAsk, settleHelpers } from './helpers';
 import { storageCap } from './building';
@@ -219,7 +218,7 @@ describe('errands that leave the village', () => {
     expect(familyAtFono(s, family)).toBe(false);
   });
 
-  it('wear no path and open no ground while away', () => {
+  it('open no ground while away', () => {
     const walked = (gone: boolean) => {
       const s = asked();
       const who = s.villagers.find((v) => v.age >= 16 && v.age < 60)!;
@@ -229,11 +228,9 @@ describe('errands that leave the village', () => {
       who.job = 'idle';
       who.lead = { x: x + 30, y, day: s.day, at: 0.1 };
       if (gone) s.events.away.push({ villagerId: who.id, job: 'idle', until: 4, gone: true });
-      s.wear = {};
       s.explored = s.explored.map(() => 0);
-      wearWalkedDay(s, 0, 1);
       revealWalkedDay(s, 0, 1);
-      return Object.keys(s.wear).length + s.explored.filter(Boolean).length;
+      return s.explored.filter(Boolean).length;
     };
     expect(walked(false)).toBeGreaterThan(0);
     expect(walked(true)).toBe(0);

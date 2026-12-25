@@ -6,7 +6,7 @@ import { fullName } from '../sim/names';
 import { ageGroupOf, type Family, type GameState, type Villager } from '../sim/state';
 import { familyMood, type Mood } from '../sim/winter';
 import { Icon } from './icons';
-import { JOB_LABELS, peopleLabel } from './labels';
+import { JOB_LABELS, peopleLabel, TRADE_LABELS } from './labels';
 import { selectedVillagerIds, useUi } from './uiState';
 import { useGame } from './useGame';
 import { canBeDragged, villagerDrag } from './villagerDrag';
@@ -78,7 +78,7 @@ function FamilyItem({ family: f, open, onToggle }: { family: Family; open: boole
         <span className="swatch" style={{ background: f.color }} />
         <b>{f.surname}</b>
         {f.trade.map((t) => (
-          <span key={t} className="trade-icon" title={JOB_LABELS[t]}>
+          <span key={t} className="trade-icon" title={TRADE_LABELS[t]}>
             <Icon name={t} />
           </span>
         ))}
@@ -92,7 +92,7 @@ function FamilyItem({ family: f, open, onToggle }: { family: Family; open: boole
       {open && (
         <div id={details} className="family-body">
           <p>
-            {peopleLabel(f.culture, styleOf(state, f))} · {f.trade.map((t) => JOB_LABELS[t]).join(' & ')} · {lived === 0 ? 'new here' : `${lived} season${lived > 1 ? 's' : ''} here`}
+            {peopleLabel(f.culture, styleOf(state, f))} · {f.trade.map((t) => TRADE_LABELS[t]).join(' & ')} · {lived === 0 ? 'new here' : `${lived} season${lived > 1 ? 's' : ''} here`}
           </p>
           {mood === 'content' ? <p className="mood-content">{MOOD_LABELS.content}</p> : reasons.length > 0 && <p className={`mood-${mood}`}>Why: {reasons.join(', ')}</p>}
           <ul>

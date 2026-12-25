@@ -1,10 +1,12 @@
 import { findSite } from '../sim/sites';
 import { pavingAhead } from '../sim/roadwork';
 import { closestOnObb, closestOnSegment, type Pt } from '../sim/geom';
+import { hoursOn } from '../sim/dayHours';
+import { GREEN, onGreen } from '../sim/greenLayout';
 import { builderSite } from '../sim/houseUpgrades';
 import type { Building, Plot } from '../sim/map';
 import { NODE_JOBS } from '../sim/nodeWork';
-import { workBuildingOf } from '../sim/positions';
+import { festivalGathering, partsAt, workBuildingOf } from '../sim/positions';
 import { solidBox, WORKED_INSIDE } from '../sim/solid';
 import type { GameState, Villager } from '../sim/state';
 import { sheepPose } from './sheep';
@@ -24,6 +26,17 @@ function nearestWater(s: GameState, p: Pt): Pt | null {
   for (const r of ponds) r.points.forEach((a, i) => consider(a, r.points[(i + 1) % r.points.length]));
   for (const st of ponds.length || rivers.length ? rivers : streams) for (let i = 1; i < st.points.length; i++) consider(st.points[i - 1], st.points[i]);
   return best;
+}
+
+/** The middle of a finished green's dance ring. */
+function danceRing(green: Building | undefined | null): Pt | null {
+  return green?.kind === 'green' && green.done ? onGreen(green, GREEN.ring.x, GREEN.ring.z) : null;
+}
+
+/** What someone at the festival turns to: the dancing, from the fires being lit to the end of the evening. */
+export function festivalFocus(s: GameState, v: Villager, dayFraction: number): Pt | null {
+  const on = festivalGathering(s, v) && dayFraction >= hoursOn(s.day).gatherAt && dayFraction < partsAt(s);
+  return on ? danceRing(s.buildings.find((b) => b.kind === 'green' && b.done)) : null;
 }
 
 /**
@@ -48,6 +61,7 @@ export function workFocus(s: GameState, v: Villager, dayFraction: number, from: 
   }
   if (v.job === 'builder' && v.paving) return pavingAhead(s);
   if (v.job === 'builder') return wall(builderSite(s));
+  if (v.job === 'musician') return danceRing(workBuildingOf(s, v));
   if (v.job === 'fisher') return nearestWater(s, from);
   return wall(workBuildingOf(s, v));
 }

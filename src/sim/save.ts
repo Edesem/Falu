@@ -238,8 +238,8 @@ export function deserialize(json: string): GameState {
   }
   // The day the market first opened was not kept before: a village that has seen one keeps the days it had counted.
   if (state.market && !state.goals.ambitions.traded) state.goals.ambitions.marketSince ??= 0;
-  // Foot-path wear arrived without a save-version bump: an older village has no marks yet.
-  state.wear ??= {};
+  // Villagers no longer wear paths by walking: an older village loses its marks.
+  delete (state as { wear?: unknown }).wear;
   // Hidden places arrived without a save-version bump: an older village gets its own, wherever nobody has looked yet.
   state.news ??= [];
   const oldLand = !state.places;

@@ -1,6 +1,5 @@
 import { revealWalkedDay } from './sight';
 import { wanderFlock } from './flock';
-import { recoverWear, wearWalkedDay } from './wear';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { checkGoals, expireGoals, fillGoals } from './goals';
@@ -110,8 +109,6 @@ function capStores(state: GameState): void {
 export function advanceDay(state: GameState, sightFrom = 0): void {
   // The ground villagers walk past for the rest of today, before the night's changes (new day, finished orders) move them.
   revealWalkedDay(state, sightFrom);
-  wearWalkedDay(state, sightFrom);
-  recoverWear(state);
   growSaplings(state);
   growGeese(state);
   const produced = dailyProduction(state, true);
