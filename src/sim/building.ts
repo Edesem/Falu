@@ -1,4 +1,5 @@
 import { isBuilding, openSites, plotUnbuilt } from './sites';
+import { keepWear } from './upkeep';
 import { exploredBounds, isExplored } from './fog';
 import balance from './balance.json';
 import { buildSpeedFor, effectiveBuildingCost } from './cultures';
@@ -536,6 +537,8 @@ export function placeBuilding(
   const pose = resolvePose(state, kind, x, y, rot);
   const problem = placementProblem(state, kind, pose);
   if (problem) return problem;
+  // A Saxon village lays only shingle roofs, so that is what the house costs and is built with.
+  if (kind === 'house' && state.identity === 'saxon') house = { ...(house ?? DEFAULT_HOUSE), roof: 'shingle' };
   const cost = effectiveBuildingCost(state, kind, house);
   if (!canAfford(state, cost)) return 'Not enough materials';
   for (const r of RESOURCES) state.resources[r] -= cost[r] ?? 0;
@@ -544,15 +547,36 @@ export function placeBuilding(
   return null;
 }
 
-/** Why a standing sign (or other movable thing) cannot be set down at the pose, or null. Its own spot never blocks it. */
+/** What moving a building costs: a share of what was paid for it, or of its plain price if it came with the village. */
+export function moveCost(state: GameState, b: Building): Partial<Resources> {
+  const spec = BUILDING_SPECS[b.kind];
+  if (spec.movable) return {};
+  const paid = b.paid ?? effectiveBuildingCost(state, b.kind, b.house);
+  const fee: Partial<Resources> = {};
+  for (const r of RESOURCES) if (paid[r]) fee[r] = Math.ceil(paid[r]! * PL.move.costShare);
+  return fee;
+}
+
+/** Why a standing building cannot be set down at the pose, or null. Its own spot never blocks it. */
 export function moveProblem(state: GameState, buildingId: number, pose: Pose): string | null {
   const b = state.buildings.find((x) => x.id === buildingId);
   if (!b) return 'No such building';
-  if (!b.done || !BUILDING_SPECS[b.kind].movable) return 'That cannot be moved';
-  return placementProblem({ ...state, buildings: state.buildings.filter((x) => x !== b) }, b.kind, pose);
+  if (!b.done || BUILDING_SPECS[b.kind].founding) return 'That cannot be moved';
+  if (!BUILDING_SPECS[b.kind].movable) {
+    if (b.upgrade || (b.tower && b.tower.builtOn === undefined)) return 'Wait until the work on it is done';
+    if (b.x === pose.x && b.y === pose.y && b.rot === pose.rot) return 'It already stands there';
+  }
+  // Not the unlock check: the building already stands.
+  const others = { ...state, buildings: state.buildings.filter((x) => x !== b) };
+  const problem = siteProblem(others, poseObb(b.kind, pose), BUILDING_SPECS[b.kind].rule) ?? ruleProblem(others, b.kind, pose);
+  if (problem) return problem;
+  return canAfford(state, moveCost(state, b)) ? null : 'Not enough materials';
 }
 
-/** Picks a movable building up and sets it down elsewhere, for free. */
+/**
+ * Moves a building. A movable thing (the sign) is simply set down elsewhere. Anything else is taken down by the builders
+ * and then raised again at the new spot, for a share of its price; until it stands again it does nothing.
+ */
 export function moveBuilding(state: GameState, buildingId: number, x: number, y: number, rot: number): string | null {
   const b = state.buildings.find((o) => o.id === buildingId);
   if (!b) return 'No such building';
@@ -560,10 +584,69 @@ export function moveBuilding(state: GameState, buildingId: number, x: number, y:
   const problem = moveProblem(state, buildingId, pose);
   if (problem) return problem;
   // A new id, at the end of the list: the caches of walking routes and free room, and the view, all see a change.
-  const moved = { ...b, ...pose, id: state.nextId++ };
-  state.buildings = [...state.buildings.filter((o) => o !== b), moved];
-  clearBareBushes(state, buildingObb(moved));
+  if (BUILDING_SPECS[b.kind].movable) {
+    const moved = { ...b, ...pose, id: state.nextId++ };
+    state.buildings = [...state.buildings.filter((o) => o !== b), moved];
+    clearBareBushes(state, buildingObb(moved));
+    endOrdersInside(state, moved);
+    return null;
+  }
+  const fee = moveCost(state, b);
+  for (const r of RESOURCES) state.resources[r] -= fee[r] ?? 0;
+  const points = buildPointsFor(b.kind, b.house);
+  // The old one is first in the builders' queue of the two. It keeps no family or tower: those go with the new one.
+  const old: Building = {
+    id: state.nextId++,
+    kind: b.kind,
+    x: b.x,
+    y: b.y,
+    rot: b.rot,
+    w: b.w,
+    h: b.h,
+    house: b.house,
+    progress: 0,
+    required: points * PL.move.takeDownShare,
+    done: false,
+  };
+  const moved: Building = {
+    ...b,
+    ...pose,
+    id: state.nextId++,
+    progress: 0,
+    required: points * PL.move.rebuildShare,
+    done: false,
+    moveFrom: { id: old.id, x: b.x, y: b.y, rot: b.rot, fee },
+  };
+  old.takeDown = moved.id;
+  keepWear(moved, b);
+  delete moved.crew;
+  for (const p of state.map.pads) if (p.ownerId === b.id) p.ownerId = old.id;
+  state.buildings = [...state.buildings.filter((o) => o !== b), old, moved];
+  const cleared = clearBareBushes(state, buildingObb(moved));
+  if (cleared.length) moved.cleared = cleared;
+  if (!BUILDING_SPECS[b.kind].decoration) addPad(state, moved);
   endOrdersInside(state, moved);
+  return null;
+}
+
+/** Puts the old building back as it was, while it is not yet down, and gives back what the move cost. */
+function callOffMove(state: GameState, moved: Building): string | null {
+  const from = moved.moveFrom!;
+  const old = state.buildings.find((o) => o.id === from.id);
+  if (!old) return 'The old one is already down: it has to be built here';
+  for (const r of RESOURCES) state.resources[r] += from.fee[r] ?? 0;
+  for (const v of state.villagers) if (v.task?.type === 'build' && (v.task.buildingId === old.id || v.task.buildingId === moved.id)) endTask(state, v);
+  const points = buildPointsFor(moved.kind, moved.house);
+  const back: Building = { ...moved, id: state.nextId++, x: from.x, y: from.y, rot: from.rot, progress: points, required: points, done: true };
+  keepWear(back, moved);
+  delete back.moveFrom;
+  delete back.cleared;
+  delete back.crew;
+  state.buildings = [...state.buildings.filter((o) => o !== old && o !== moved), back];
+  state.map.pads = state.map.pads.filter((p) => p.ownerId !== moved.id);
+  for (const p of state.map.pads) if (p.ownerId === old.id) p.ownerId = back.id;
+  if (moved.cleared) state.nodes.push(...moved.cleared.filter((n) => !occupied(state, n)));
+  endOrdersInside(state, back);
   return null;
 }
 
@@ -616,6 +699,8 @@ export function cancelSite(state: GameState, buildingId: number): string | null 
   const b = state.buildings.find((x) => x.id === buildingId);
   if (!b) return 'No such building site';
   if (b.done) return 'That building is already finished';
+  const moving = b.takeDown === undefined ? b : state.buildings.find((o) => o.id === b.takeDown);
+  if (moving?.moveFrom) return callOffMove(state, moving);
   const cost = b.paid ?? effectiveBuildingCost(state, b.kind, b.house);
   for (const r of RESOURCES) state.resources[r] += Math.floor((cost[r] ?? 0) * PL.cancelRefund);
   for (const v of state.villagers) if (v.task?.type === 'build' && v.task.buildingId === b.id) endTask(state, v);
@@ -777,8 +862,9 @@ export function jobCapacity(state: GameState, job: string): number {
 }
 
 export function storageCap(state: GameState): number {
+  // A storehouse being moved still holds its goods: they are not thrown away for the days it takes.
   const extra = state.buildings
-    .filter((b) => b.done)
+    .filter((b) => b.done || b.moveFrom)
     .reduce((sum, b) => sum + (BUILDING_SPECS[b.kind].storage ?? 0), 0);
   const hall = state.buildings.some((b) => b.kind === 'villageHall' && b.done) ? hallStage(state).storage : 0;
   return balance.storage.base + extra + hall;

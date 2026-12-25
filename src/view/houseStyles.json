@@ -29,8 +29,10 @@
   "saxon": {
     "facade": "plasterGable",
     "roof": { "hip": 0.45 },
+    "covering": "#b05a3a",
+    "wall": "#fbfaf6",
     "longHouse": false,
-    "source": "https://commons.wikimedia.org/wiki/File:House_in_Viscri_-_panoramio_(3).jpg and https://commons.wikimedia.org/wiki/File:Viscri_L%C3%A2nkgass.JPG (plastered gable fronts to the street, half-hipped roof)",
+    "source": "https://commons.wikimedia.org/wiki/File:House_in_Viscri_-_panoramio_(3).jpg and https://commons.wikimedia.org/wiki/File:Viscri_L%C3%A2nkgass.JPG (plastered gable fronts to the street, half-hipped roof). Red shingle roofs, never thatch, and clear white walls were chosen by the owner",
     "checked": false
   },
   "roma": {

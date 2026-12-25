@@ -219,3 +219,18 @@ describe('a worn house on its card', () => {
     expect(button(/^Repair/).disabled).toBe(false);
   });
 });
+
+describe('the card of a Saxon house', () => {
+  const saxon = () =>
+    setup((s) => {
+      s.identity = 'saxon';
+      houseOf(s).house = { ...houseOf(s).house!, roof: 'thatch' };
+    });
+
+  it('says its roof is shingled and sells no other', () => {
+    saxon();
+    expect(card().textContent).toContain('Small house · Shingle roof');
+    expect(queryButton(/^(Thatched|Shingle) roof/)).toBeNull();
+    expect(button(/^Porch/)).toBeTruthy();
+  });
+});

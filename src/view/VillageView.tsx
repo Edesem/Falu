@@ -115,6 +115,7 @@ import { activityOf, festivalActivity } from './activity';
 import { listenerAt, soundMade } from './workSounds';
 import { workFocus } from './workFocus';
 import { styleOf } from '../sim/regionalStyles';
+import { houseHome } from './houseStyles';
 import { animatePerson, disposePerson, figureScale, inheritMotion, makePerson, needsRebuild, type Person } from './people';
 
 // Coloured shade for every lit material; must run before the first material compiles.
@@ -689,7 +690,7 @@ export function VillageView() {
         present.add(b.id);
         const fam = s.families.find((f) => f.id === b.familyId);
         const kinds = b.kind === 'house' && b.done ? decorationsOf(s, b) : [];
-        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined, young: (b.kind === 'vineyard' || b.kind === 'orchard') && !isMature(s, b), worn: isWorn(s, b), home: fam ? { culture: fam.culture, style: styleOf(s, fam) } : b.prideCulture ? { culture: b.prideCulture, style: b.prideStyle } : undefined, stitchers: b.kind === 'embroideryWorkshop' ? villageStitchers(s) : undefined };
+        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined, young: (b.kind === 'vineyard' || b.kind === 'orchard') && !isMature(s, b), worn: isWorn(s, b), home: houseHome(s, b), stitchers: b.kind === 'embroideryWorkshop' ? villageStitchers(s) : undefined };
         // A sign also follows the village's name and tier, and the barn grows with the tier.
         const written = b.kind === 'villageSign' ? `|${s.villageName}|${s.progression.tier}` : b.kind === 'villageHall' ? `|${hallKey(s.progression.tier)}` : '';
         const key = `${buildingKey(b, look)}|${fam?.cold}|${fam?.hungry}${written}`;
@@ -1014,7 +1015,7 @@ export function VillageView() {
       if (preview.ghost) seatBox(ghost, preview.ghost);
       if (tool.type === 'building') {
         const tower = store.state.buildings.find((b) => b.id === tool.moving)?.tower;
-        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier }, tower, tool.kind === 'embroideryWorkshop' ? villageStitchers(store.state) : undefined);
+        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier }, tower, tool.kind === 'embroideryWorkshop' ? villageStitchers(store.state) : undefined, store.state.identity === 'saxon');
         if (buildingGhost?.key !== key) {
           clearBuildingGhost();
           const made = { key, obj: buildGhost(store.state, tool.kind, tool.house, tower) };

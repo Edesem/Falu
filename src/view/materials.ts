@@ -21,8 +21,8 @@ export function markShared<T extends object>(r: T): T {
 
 export const isShared = (r: object): boolean => shared.has(r);
 
-export function mat(color: string, opts: { rough?: number; flat?: boolean; map?: string; side?: THREE.Side; vertex?: boolean } = {}): THREE.MeshStandardMaterial {
-  const key = `${color}|${opts.rough ?? 0.9}|${opts.flat ? 1 : 0}|${opts.map ?? ''}|${opts.side ?? 0}|${opts.vertex ? 1 : 0}`;
+export function mat(color: string, opts: { rough?: number; flat?: boolean; map?: string; side?: THREE.Side; vertex?: boolean; bright?: number } = {}): THREE.MeshStandardMaterial {
+  const key = `${color}|${opts.rough ?? 0.9}|${opts.flat ? 1 : 0}|${opts.map ?? ''}|${opts.side ?? 0}|${opts.vertex ? 1 : 0}|${opts.bright ?? 1}`;
   let m = mats.get(key) as THREE.MeshStandardMaterial | undefined;
   if (!m) {
     m = markShared(withRim(
@@ -36,6 +36,8 @@ export function mat(color: string, opts: { rough?: number; flat?: boolean; map?:
         vertexColors: opts.vertex ?? false,
       }),
     ));
+    // Over 1 the surface throws back more light than its colour can say, and still goes dark at night.
+    if (opts.bright) m.color.multiplyScalar(opts.bright);
     mats.set(key, m);
     if (!opts.vertex) bakeable.add(m);
   }

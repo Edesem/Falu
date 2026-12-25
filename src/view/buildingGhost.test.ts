@@ -148,3 +148,21 @@ describe('ghostPose', () => {
     expect(ghostPose(s, 'fence', box).y).toBeCloseTo(high);
   });
 });
+
+describe('the ghost of a house in a Saxon village', () => {
+  const hue = (saxon: boolean) => {
+    const s = createInitialState(1, 'x');
+    if (saxon) s.identity = 'saxon';
+    const roof = buildGhost(s, 'house').getObjectByName('roofSlope') as THREE.Mesh;
+    return (roof.material as THREE.MeshStandardMaterial).color.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h * 360;
+  };
+
+  it('is as red as the house that will stand there', () => {
+    expect(hue(true)).toBeLessThan(25);
+    expect(hue(false)).toBeGreaterThan(30);
+  });
+
+  it('is built anew once the village turns Saxon', () => {
+    expect(ghostKey('house', undefined, 'summer', undefined, undefined, undefined, true)).not.toBe(ghostKey('house', undefined, 'summer'));
+  });
+});

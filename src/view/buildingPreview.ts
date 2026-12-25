@@ -40,17 +40,17 @@ function getRenderer(): THREE.WebGLRenderer | null {
   return renderer;
 }
 
-function previewKey(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): string {
+function previewKey(kind: BuildingKind, house?: HouseOptions, sign?: SignLook, saxon?: boolean): string {
   if (kind === 'villageSign' && sign) return `${kind}|${sign.tier}|${sign.name}`;
-  return kind === 'house' ? `house|${JSON.stringify({ ...DEFAULT_HOUSE, ...house })}` : kind;
+  return kind === 'house' ? `house|${JSON.stringify({ ...DEFAULT_HOUSE, ...house })}${saxon ? '|saxon' : ''}` : kind;
 }
 
 /**
  * The picture already drawn for this look: a data URL, null when the browser cannot draw one,
  * or undefined when it has not been drawn yet. Never draws, so it is safe to call in a render.
  */
-export function cachedBuildingPreview(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): string | null | undefined {
-  return cache.get(previewKey(kind, house, sign));
+export function cachedBuildingPreview(kind: BuildingKind, house?: HouseOptions, sign?: SignLook, saxon?: boolean): string | null | undefined {
+  return cache.get(previewKey(kind, house, sign, saxon));
 }
 
 const pending = new Map<string, Promise<string | null>>();
@@ -78,15 +78,15 @@ export function warmUpPreviews(kinds: readonly BuildingKind[] = BUILDABLE_KINDS)
  * drawn later, one at a time, outside the caller's frame; each look is drawn once and kept.
  * Resolves to a small picture as a data URL, or null when the browser cannot draw one.
  */
-export function requestBuildingPreview(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): Promise<string | null> {
-  const key = previewKey(kind, house, sign);
+export function requestBuildingPreview(kind: BuildingKind, house?: HouseOptions, sign?: SignLook, saxon?: boolean): Promise<string | null> {
+  const key = previewKey(kind, house, sign, saxon);
   const known = cache.get(key);
   if (known !== undefined) return Promise.resolve(known);
   let p = pending.get(key);
   if (!p) {
     p = new Promise<string | null>((resolve) => {
       queue.push(async () => {
-        const url = await draw(kind, house, sign);
+        const url = await draw(kind, house, sign, saxon);
         cache.set(key, url);
         pending.delete(key);
         resolve(url);
@@ -98,7 +98,7 @@ export function requestBuildingPreview(kind: BuildingKind, house?: HouseOptions,
   return p;
 }
 
-async function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): Promise<string | null> {
+async function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook, saxon?: boolean): Promise<string | null> {
   const gl = getRenderer();
   if (!gl) return null;
   try {
@@ -108,7 +108,7 @@ async function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): 
     // A finished building made on the spot, never added to the world, so nothing is left behind.
     const [w, h] = BUILDING_SPECS[kind].size;
     const b: Building = { id: -1, kind, x: 0, y: 0, rot: 0, w, h, required: 1, progress: 1, done: true, house: kind === 'house' ? { ...DEFAULT_HOUSE, ...house } : undefined };
-    const model = buildingModelUnmerged(s, b, { season: 'summer', inhabited: false, festive: false, familyColor: '#b3213b' });
+    const model = buildingModelUnmerged(s, b, { season: 'summer', inhabited: false, festive: false, familyColor: '#b3213b', home: saxon && kind === 'house' ? { culture: 'saxon' } : undefined });
     model.position.set(0, 0, 0);
     const church = isChurch(kind);
     model.rotation.y = previewTurn(kind);

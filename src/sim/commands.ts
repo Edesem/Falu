@@ -187,13 +187,13 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'placeBuilding':
       return placeBuilding(state, cmd.kind, cmd.x, cmd.y, cmd.rot, cmd.house);
     case 'moveBuilding':
-      return moveBuilding(state, cmd.buildingId, cmd.x, cmd.y, cmd.rot);
+      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => moveBuilding(state, cmd.buildingId, cmd.x, cmd.y, cmd.rot), 'the moved building');
     case 'rotateBuilding':
       return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => rotateBuilding(state, cmd.buildingId, cmd.steps));
     case 'removeDecoration':
       return removeDecoration(state, cmd.buildingId);
     case 'cancelSite':
-      return cancelSite(state, cmd.buildingId);
+      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => cancelSite(state, cmd.buildingId), 'the building');
     case 'resolveDecision':
       return resolveDecision(state, cmd.decisionId, cmd.accept, cmd.dayFraction);
     case 'dismissSummary':

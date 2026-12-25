@@ -327,6 +327,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     const b = findSite(s, target.id);
     if (!b) return 'Nothing like that to work';
     if (siteDone(b)) return 'That is already finished';
+    if (isBuilding(b) && b.moveFrom && findSite(s, b.moveFrom.id)) return 'Take the old one down first';
     if (ageGroupOf(v) === 'child') return "Children can't build";
     v.task = { type: 'build', buildingId: b.id, previousJob };
   }
@@ -1035,7 +1036,8 @@ function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, d
   }
 }
 
-const finishedText = (site: Building | Plot) => `finished the ${isBuilding(site) ? 'building' : 'plot'}`;
+const finishedText = (site: Building | Plot) =>
+  isBuilding(site) && site.takeDown !== undefined ? 'took the old building down' : `finished the ${isBuilding(site) ? 'building' : 'plot'}`;
 
 /** Turns a construction site into a finished building and counts it. */
 export function markBuilt(s: GameState, b: Building | Plot): void {
@@ -1045,11 +1047,26 @@ export function markBuilt(s: GameState, b: Building | Plot): void {
     delete b.paid;
     return;
   }
+  if (b.takeDown !== undefined) return clearAway(s, b);
   b.progress = b.required;
   b.done = true;
   delete b.cleared;
+  // A moved building is the one that stood before: no new deed, and it keeps who built it.
+  if (b.moveFrom) {
+    const old = s.buildings.find((o) => o.id === b.moveFrom!.id);
+    if (old) clearAway(s, old);
+    delete b.moveFrom;
+    delete b.crew;
+    return;
+  }
   noteBuilt(s, b.kind);
   signOff(s, b);
+}
+
+/** An old building that has been taken down: it and its level ground are gone. */
+function clearAway(s: GameState, b: Building): void {
+  s.buildings = s.buildings.filter((o) => o !== b);
+  s.map.pads = s.map.pads.filter((p) => p.ownerId !== b.id);
 }
 
 /**

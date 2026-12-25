@@ -244,6 +244,20 @@ describe('construction', () => {
     expect(site.progress).toBe(0);
   });
 
+  it('build a house with a shingle roof in a Saxon village, whatever was picked', () => {
+    const s = rich();
+    s.identity = 'saxon';
+    s.nodes = s.nodes.filter((n) => Math.hypot(n.x - 27, n.y - 13.5) > 3);
+    expect(applyCommand(s, { type: 'drawPath', points: [[26.5, 13.5], [27.5, 13.5]] })).toBeNull();
+    expect(markPlot(s, 27, 12.6)).toBeNull();
+    const pose = plotHousePose(s.plots[s.plots.length - 1], 'house');
+    const house = { size: 'small' as const, roof: 'thatch' as const, porch: false, shutters: '#3b6ea5' };
+    expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot, house })).toBeNull();
+    const site = s.buildings[s.buildings.length - 1];
+    expect(site.house!.roof).toBe('shingle');
+    expect(site.paid!.reed).toBeUndefined();
+  });
+
   it('build a house from start to finish', () => {
     const s = rich();
     s.nodes = s.nodes.filter((n) => Math.hypot(n.x - 27, n.y - 13.5) > 3); // the test lays its own path here, whatever the map put there

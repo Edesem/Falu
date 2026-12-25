@@ -21,7 +21,11 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   on plots and storehouses on open land. Nothing snaps to a grid: R/E turn a building clockwise and Q
   anticlockwise (Alt+wheel too), and the Remove tool takes back a path, an empty plot or an
   unfinished site. A finished building can be turned where it stands, for free, with Turn left and Turn
-  right on its card (15 degrees a press); houses keep facing their street. Fields go on open land, reed beds by the pond (or a river or creek), clay
+  right on its card (15 degrees a press); houses keep facing their street. Move on the card sets a building
+  down somewhere else (a house on another empty plot): it costs a tenth of its price, and the builders
+  take the old one down before they raise it again. Until then it does nothing, though a storehouse
+  keeps holding its goods. The move can be called off, with the materials back, while the old one
+  still stands. The village sign moves at once, for free; the barn never moves. Fields go on open land, reed beds by the pond (or a river or creek), clay
   pits on clay, the hut by the forest, the green beside the street. Villagers walk faster on a paved path and keep to the paths when it is not much further. A new path is
   only marked out until a builder paves it, a metre a second, at no cost. Builders
   raise each site through foundation, walls, roof and whitewash. Some maps have a river, a creek or a big lake and some have none; paths may cross a stream (a bridge or a ford) but buildings cannot stand in one. A house also

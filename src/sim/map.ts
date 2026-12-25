@@ -132,7 +132,7 @@ export interface BuildingSpec {
   church?: 'stone' | 'wood';
   /** The village starts with its one: never built, moved or taken down by the player. */
   founding?: boolean;
-  /** The player may pick it up and set it down elsewhere, for free. */
+  /** The player may pick it up and set it down elsewhere at once, for free. Any other building is moved by the builders (see `moveBuilding`). */
   movable?: boolean;
 }
 export const BUILDING_SPECS = balance.buildings as unknown as Record<BuildingKind, BuildingSpec>;
@@ -178,6 +178,10 @@ export interface Building {
   progress: number;
   required: number;
   done: boolean;
+  /** An old building the builders are taking down to move it: the id of the site where it goes up again. */
+  takeDown?: number;
+  /** A moved building waiting to go up: the id and pose of the old one, and what the move cost. */
+  moveFrom?: { id: number; x: number; y: number; rot: number; fee: Partial<Resources> };
   /** While it goes up: the work each family has put in, by family id (see `credit.ts`). */
   crew?: Record<number, number>;
   /** When the builders finished it and the family that did most of the work (none if nobody worked). Absent: the village started with it, or it is older than the credit. */

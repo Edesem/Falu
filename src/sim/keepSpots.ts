@@ -13,27 +13,27 @@ const NOTICEABLE = 0.05;
 const at = ([x, y]: Point) => ({ x, y });
 
 /**
- * Runs a change that moves work spots, doors and ways under people's feet (a building turned where it stands). Whoever it
+ * Runs a change that moves work spots, doors and ways under people's feet (a building turned or moved). Whoever it
  * would move at once walks on from where they are drawn (`spotOf`) instead of jumping there.
  */
-export function keepingSpots<T>(s: GameState, spotOf: (v: Villager) => Point, change: () => T): T {
+export function keepingSpots<T>(s: GameState, spotOf: (v: Villager) => Point, change: () => T, what = 'the turned building'): T {
   const before = s.villagers.map((v) => ({ v, spot: spotOf(v) }));
   const result = change();
   for (const { v, spot } of before) {
     const now = spotOf(v);
-    if (Math.hypot(now[0] - spot[0], now[1] - spot[1]) > NOTICEABLE) walkOn(s, v, spot);
+    if (Math.hypot(now[0] - spot[0], now[1] - spot[1]) > NOTICEABLE) walkOn(s, v, spot, what);
   }
   return result;
 }
 
 /** Sets whatever a villager is doing to start again from `from`, at the present moment. */
-function walkOn(s: GameState, v: Villager, from: Point): void {
+function walkOn(s: GameState, v: Villager, from: Point, what: string): void {
   const now = s.dayClock;
   const lead = { ...at(from), day: s.day, at: now };
   const t = v.task;
   if (t?.type === 'go') {
     if (!replanFrom(s, t, from)) {
-      giveUpWalk(s, v, 'the turned building');
+      giveUpWalk(s, v, what);
       v.lead = lead;
     }
   } else if (t?.type === 'build') {

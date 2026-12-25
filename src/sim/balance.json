@@ -1216,6 +1216,7 @@
     "gap": 0.05,
     "pathClearance": 0.05,
     "cancelRefund": 1,
+    "move": { "costShare": 0.1, "takeDownShare": 0.25, "rebuildShare": 0.5 },
     "nodeRadius": {
       "tree": 0.3,
       "stone": 0.35,

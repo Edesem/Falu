@@ -1,5 +1,7 @@
-import type { Culture } from '../sim/state';
-import type { HungarianStyle } from '../sim/regionalStyles';
+import { isSaxonHouse } from '../sim/houseUpgrades';
+import type { Building } from '../sim/map';
+import { styleOf, type HungarianStyle } from '../sim/regionalStyles';
+import type { Culture, GameState } from '../sim/state';
 import data from './houseStyles.json';
 
 /** Whose house it is, which decides how its parts look (see `houseStyles.json`). */
@@ -19,6 +21,10 @@ export interface HouseStyle {
    * `thatchPitch`, `shinglePitch`: how many times taller a thatched or shingled roof of theirs is than the common one.
    */
   roof?: { hip: number; thatchPitch?: number; shinglePitch?: number };
+  /** The colour of a shingle roof that is theirs whatever the house was built with: no thatch. */
+  covering?: string;
+  /** The colour of their whitewash, the same on every house (a colour the family paid for still goes over it). */
+  wall?: string;
   /** false: a house with a porch under thatch is built in code like the rest, not from the long house model. */
   longHouse?: boolean;
   source?: string;
@@ -34,12 +40,16 @@ const VALUES: Record<string, string[]> = {
   facade: ['band', 'stepped', 'plasterGable'],
 };
 
+const COLOURS = ['covering', 'wall'];
+
 /** What is wrong with an entry of `houseStyles.json`, in words; nothing wrong gives an empty list. */
 export function houseStyleProblems(style: HouseStyle): string[] {
   const problems: string[] = [];
   for (const [key, value] of Object.entries(style)) {
     if (VALUES[key]) {
       if (!VALUES[key].includes(value as string)) problems.push(`${key}: no such value "${String(value)}"`);
+    } else if (COLOURS.includes(key)) {
+      if (!/^#[0-9a-f]{6}$/i.test(String(value))) problems.push(`${key}: must be a colour like #b05a3a`);
     } else if (!['roof', 'longHouse', 'source', 'checked'].includes(key)) problems.push(`${key}: no such part`);
   }
   if (style.roof) {
@@ -54,6 +64,14 @@ export function houseStyleProblems(style: HouseStyle): string[] {
   if (typeof style.source !== 'string' || !style.source.trim()) problems.push('source: say where the look comes from');
   if (typeof style.checked !== 'boolean') problems.push('checked: must be true or false');
   return problems;
+}
+
+/** Whose house `b` is: the family's in it, else the one that last made it theirs. Every house of a Saxon village is Saxon. */
+export function houseHome(state: GameState, b: Building): Home | undefined {
+  if (isSaxonHouse(state, b)) return { culture: 'saxon' };
+  const family = state.families.find((f) => f.id === b.familyId);
+  if (family) return { culture: family.culture, style: styleOf(state, family) };
+  return b.prideCulture ? { culture: b.prideCulture, style: b.prideStyle } : undefined;
 }
 
 /** A house no family has moved into yet is drawn as the common one, so it does not change its shape when one does. */
