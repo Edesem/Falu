@@ -1,83 +1,12 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
-import { animateFestivalDecor, bonfireLevel, buildCarolLantern, buildFestivalDecor, carryCarolLantern, festivalLookFor } from './effects';
+import { buildCarolLantern, carryCarolLantern } from './effects';
 import { wearCarnivalMask } from './masks';
 import { makePerson } from './people';
 import type { Culture, Villager } from '../sim/state';
+import { GREEN, onGreen } from '../sim/greenLayout';
 import { isShared } from './materials';
 import { FestivalDecorations } from './festivalDecor';
-
-describe('festival decorations on the green', () => {
-  it('each festival has its own look', () => {
-    expect(festivalLookFor('harvest')).toBe('sheaves');
-    expect(festivalLookFor('midsummer')).toBe('bonfire');
-    expect(festivalLookFor('stMartin')).toBe('table');
-    expect(festivalLookFor('easter')).toBe('eggs');
-    expect(festivalLookFor('unknown')).toBe('bunting');
-    expect(festivalLookFor('constructor')).toBe('bunting');
-  });
-
-  it('builds a group with parts for every look', () => {
-    for (const look of ['sheaves', 'bonfire', 'table', 'eggs', 'bunting'] as const) {
-      const g = buildFestivalDecor(look);
-      expect(g.children.length).toBeGreaterThan(0);
-    }
-  });
-
-  it('the bonfire has flames and sparks that burn brighter after dark', () => {
-    expect(bonfireLevel(0.4)).toBeLessThan(bonfireLevel(0.85));
-    expect(bonfireLevel(0.85)).toBeGreaterThan(0.9);
-    const g = buildFestivalDecor('bonfire');
-    const flames = g.children.filter((c) => c.name === 'flame');
-    expect(flames.length).toBeGreaterThanOrEqual(3);
-    expect(g.getObjectByName('sparks')).toBeDefined();
-    animateFestivalDecor(g, 1, 0.4);
-    const dayHeight = flames[0].scale.y;
-    animateFestivalDecor(g, 1, 0.85);
-    expect(flames[0].scale.y).toBeGreaterThan(dayHeight);
-  });
-
-  it('sparks rise and start over, so they stay near the fire', () => {
-    const g = buildFestivalDecor('bonfire');
-    const sparks = g.getObjectByName('sparks') as THREE.Points;
-    for (const t of [0, 1.3, 7.9, 40]) {
-      animateFestivalDecor(g, t, 0.85);
-      const pos = sparks.geometry.getAttribute('position');
-      for (let i = 0; i < pos.count; i++) {
-        expect(pos.getY(i)).toBeGreaterThanOrEqual(0);
-        expect(pos.getY(i)).toBeLessThan(3);
-      }
-    }
-  });
-
-  it('other looks animate as a harmless no-op', () => {
-    const g = buildFestivalDecor('sheaves');
-    expect(() => animateFestivalDecor(g, 3, 0.9)).not.toThrow();
-  });
-});
-
-describe("St Martin's long table", () => {
-  const length = (g: ReturnType<typeof buildFestivalDecor>) => {
-    const box = new THREE.Box3().setFromObject(g);
-    return box.max.x - box.min.x;
-  };
-
-  it('grows with the households that sit at it, up to a limit', () => {
-    const small = length(buildFestivalDecor('table', { households: 2 }));
-    const big = length(buildFestivalDecor('table', { households: 6 }));
-    const huge = length(buildFestivalDecor('table', { households: 60 }));
-    expect(big).toBeGreaterThan(small);
-    expect(huge).toBeLessThan(10);
-  });
-
-  it('has benches on both sides, and goose on the table only when it was bought', () => {
-    const g = buildFestivalDecor('table', { households: 4 });
-    expect(g.children.length).toBeGreaterThan(12);
-    expect(g.getObjectByName('geese')).toBeUndefined();
-    expect(buildFestivalDecor('table', { festival: 'stMartin', choices: ['geese'] }).getObjectByName('geese')).toBeDefined();
-    expect(g.children.filter((c) => c.name === 'bench')).toHaveLength(2);
-  });
-});
 
 describe('carol lantern', () => {
   it('is a small glowing lantern on a pole', () => {
@@ -88,10 +17,6 @@ describe('carol lantern', () => {
 });
 
 describe('carollers and their lanterns (#531)', () => {
-  it('dresses no green for a festival that walks from house to house', () => {
-    expect(festivalLookFor('carolling')).toBeUndefined();
-  });
-
   const lanterns = (g: THREE.Object3D) => g.children.filter((c) => c.userData.carolLantern);
 
   it('hands a singer one lantern while they are out, and takes it back after', () => {
@@ -122,21 +47,8 @@ describe('carollers and their lanterns (#531)', () => {
   });
 });
 
-const green = { id: 1, x: 3, y: 4 };
+const green = { id: 1, x: 3, y: 4, rot: 0, w: 3, h: 3 };
 const flat = () => 0;
-
-function watch(root: THREE.Object3D): { disposed: number; total: number } {
-  const seen = { disposed: 0, total: 0 };
-  root.traverse((o) => {
-    const m = o as THREE.Mesh;
-    for (const r of [m.geometry, m.material as THREE.Material | undefined]) {
-      if (!r) continue;
-      seen.total++;
-      r.addEventListener('dispose', () => seen.disposed++);
-    }
-  });
-  return seen;
-}
 
 describe('FestivalDecorations', () => {
   it('frees the old decorations when the festival ends', () => {
@@ -144,17 +56,14 @@ describe('FestivalDecorations', () => {
     const decor = new FestivalDecorations(scene, flat);
     decor.update('harvest', green, 3);
     expect(scene.children).toHaveLength(1);
-    const seen = watch(scene.children[0]);
+    const own: THREE.BufferGeometry[] = [];
+    scene.traverse((o) => (o as THREE.Mesh).isMesh && !isShared((o as THREE.Mesh).geometry) && own.push((o as THREE.Mesh).geometry));
+    let freed = 0;
+    for (const g of own) g.addEventListener('dispose', () => freed++);
     decor.update(undefined, undefined, 3);
     expect(scene.children).toHaveLength(0);
-    expect(seen.total).toBeGreaterThan(0);
-    expect(seen.disposed).toBe(seen.total);
-  });
-
-  it('puts nothing on the green for carolling', () => {
-    const scene = new THREE.Scene();
-    new FestivalDecorations(scene, flat).update('carolling', green, 3);
-    expect(scene.children).toHaveLength(0);
+    expect(own.length).toBeGreaterThan(0);
+    expect(freed).toBe(own.length);
   });
 
   it('keeps the same decorations while nothing changes', () => {
@@ -173,6 +82,103 @@ describe('FestivalDecorations', () => {
     decor.update('harvest', { ...green, x: 20 }, 3);
     expect(scene.children).toHaveLength(1);
     expect(scene.children[0].position.x).toBe(20);
+  });
+});
+
+describe('FestivalDecorations with choices', () => {
+  it('rebuilds when a choice changes', () => {
+    const scene = new THREE.Scene();
+    const decor = new FestivalDecorations(scene, flat);
+    decor.update('szuret', green, 3, ['wine']);
+    const first = scene.children[0];
+    decor.update('szuret', green, 3, ['wine']);
+    expect(scene.children).toEqual([first]);
+    decor.update('szuret', green, 3, ['wine', 'parade']);
+    expect(scene.children).toHaveLength(1);
+    expect(scene.children[0]).not.toBe(first);
+  });
+
+  it('fits what it brings to an older, smaller green, but not the cart beside it', () => {
+    const [big, small] = [3, 2].map((w) => {
+      const scene = new THREE.Scene();
+      new FestivalDecorations(scene, flat).update('szuret', { ...green, w, h: w }, 3, ['parade']);
+      scene.updateMatrixWorld(true);
+      return scene;
+    });
+    const size = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+    const [cart, less] = [big, small].map((s) => s.getObjectByName('paradeCart')!);
+    expect(size(less).x).toBeCloseTo(size(cart).x);
+    const reach = (s: THREE.Scene) => {
+      const parked = s.getObjectByName('paradeCart')!;
+      parked.removeFromParent();
+      return size(s).x;
+    };
+    expect(reach(small)).toBeCloseTo((reach(big) * 2) / 3, 1);
+  });
+});
+
+describe('the parade’s cart, parked outside the green', () => {
+  const at = (blocked: (x: number, y: number) => boolean, height: (x: number, y: number) => number = () => 0, rot = 0, w = 3) => {
+    const scene = new THREE.Scene();
+    new FestivalDecorations(scene, height, blocked).update('szuret', { id: 1, x: 10, y: 10, rot, w, h: w }, 3, ['parade']);
+    scene.updateMatrixWorld(true);
+    return scene.getObjectByName('paradeCart');
+  };
+  const box = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o);
+  const centre = (o: THREE.Object3D) => box(o).getCenter(new THREE.Vector3());
+
+  it.each([2, 3])('stands beside a green %i across when the way is clear', (w) => {
+    expect(box(at(() => false, undefined, 0, w)!).min.z).toBeGreaterThan(10 + w / 2);
+  });
+
+  it('goes to another side when a house or water is in the way', () => {
+    const c = centre(at((_, y) => y > 11.5)!);
+    expect(c.z).toBeLessThan(11.5);
+    expect(Math.hypot(c.x - 10, c.z - 10)).toBeGreaterThan(1.8);
+  });
+
+  it('is left out when there is no room on any side', () => {
+    expect(at(() => true)).toBeUndefined();
+  });
+
+  it('stands on the ground where it is', () => {
+    expect(at(() => false, (_, y) => (y > 11.5 ? 0.5 : 0))!.position.y).toBeCloseTo(0.5);
+  });
+
+  it.each([Math.PI / 3, Math.PI])('finds room by a green turned by %f', (rot) => {
+    expect(centre(at((_, y) => y > 11.5, undefined, rot)!).z).toBeLessThan(11.5);
+  });
+});
+
+describe('firelight on the ground', () => {
+  it('lies on the slope round the green, not under it', () => {
+    const scene = new THREE.Scene();
+    const height = (x: number, y: number) => 2 + Math.max(0, x - 11) * 0.5 + Math.max(0, 8 - y) * 0.3;
+    new FestivalDecorations(scene, height).update('farsang', { ...green, x: 10, y: 10, rot: 0.5 }, 3);
+    scene.updateMatrixWorld(true);
+    let seen = 0;
+    scene.traverse((o) => {
+      if (!o.userData.glow || !(o as THREE.Mesh).isMesh) return;
+      const at = (o as THREE.Mesh).geometry.getAttribute('position');
+      const p = new THREE.Vector3();
+      for (let i = 0; i < at.count; i++, seen++) {
+        p.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld);
+        expect(p.y - height(p.x, p.z)).toBeCloseTo(0.05, 3);
+      }
+    });
+    expect(seen).toBeGreaterThan(100);
+  });
+});
+
+describe('a turned green', () => {
+  it('turns what stands on it too, so nothing runs into the linden', () => {
+    const scene = new THREE.Scene();
+    new FestivalDecorations(scene, flat).update('midsummer', { ...green, x: 10, y: 10, rot: Math.PI / 2 }, 3);
+    scene.updateMatrixWorld(true);
+    const fire = scene.getObjectByName('sparks')!.parent!.getWorldPosition(new THREE.Vector3());
+    const [x, y] = onGreen({ x: 10, y: 10, rot: Math.PI / 2, w: 3, h: 3 }, GREEN.ring.x, GREEN.ring.z);
+    expect(fire.x).toBeCloseTo(x);
+    expect(fire.z).toBeCloseTo(y);
   });
 });
 

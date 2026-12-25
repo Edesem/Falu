@@ -4,7 +4,9 @@ import { obbPointDistance } from '../sim/geom';
 import { villagerPosition, workplaceOf } from '../sim/positions';
 import { createFullVillage, type Villager } from '../sim/state';
 import { sheepPose } from './sheep';
-import { workFocus as focusFrom } from './workFocus';
+import { addBuilding } from '../sim/building';
+import { GREEN, onGreen } from '../sim/greenLayout';
+import { festivalFocus, workFocus as focusFrom } from './workFocus';
 
 const NOON = 0.4;
 
@@ -83,5 +85,16 @@ describe('workFocus', () => {
     const s = village();
     expect(workFocus(s, villager(s, { job: 'farmer' }), NOON)).toBeNull();
     expect(workFocus(s, villager(s, { job: 'idle' }), NOON)).toBeNull();
+  });
+
+  it('is the dance ring for a musician on the green’s stage and for all who come to a festival', () => {
+    const s = village();
+    const green = addBuilding(s, 'green', { x: 21, y: 16, rot: 0.5 }, { done: true });
+    const middle = onGreen(green, GREEN.ring.x, GREEN.ring.z);
+    expect(workFocus(s, villager(s, { job: 'musician' }), NOON)).toEqual(middle);
+    expect(festivalFocus(s, villager(s, { job: 'farmer' }), 0.85)).toBeNull();
+    s.festival.history = [{ id: 'harvest', day: s.day, held: true, score: 1 }];
+    expect(festivalFocus(s, villager(s, { job: 'farmer' }), 0.85)).toEqual(middle);
+    expect(festivalFocus(s, villager(s, { job: 'farmer' }), NOON)).toBeNull();
   });
 });

@@ -54,7 +54,10 @@ import { compileInBackground, warmUpBuildings } from './warmUp';
 import { warmUpPreviews } from './buildingPreview';
 import { removeAt, removeTarget } from './removeTarget';
 import { wind } from './crops';
-import { animateFestivalDecor, Birds, carryCarolLantern, Smoke, Weather } from './effects';
+import { Birds, carryCarolLantern, Smoke, Weather } from './effects';
+import { animateFestivalDecor } from './greenFire';
+import { dressGreen } from './greenDress';
+import { mayTreeUp, stageLift } from '../sim/greenLayout';
 import { workBars } from './workBars';
 import { WorkBarSprites } from './workBarSprites';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
@@ -114,7 +117,7 @@ import { heardFrom, type Heard } from '../audio/hearing';
 import { useAudio, type GameAudio } from '../ui/audio';
 import { activityOf, festivalActivity } from './activity';
 import { listenerAt, soundMade } from './workSounds';
-import { workFocus } from './workFocus';
+import { festivalFocus, workFocus } from './workFocus';
 import { styleOf } from '../sim/regionalStyles';
 import { houseHome } from './houseStyles';
 import { animatePerson, disposePerson, figureScale, inheritMotion, makePerson, needsRebuild, type Person } from './people';
@@ -402,7 +405,7 @@ export function VillageView() {
     void longHouseLoad
       .catch(() => undefined)
       .then(async () => {
-        for (const tool of [hover, ghost, ribbon, buildCamp(), vineSlopes.group, geese.group]) await prepare(tool);
+        for (const tool of [hover, ghost, ribbon, buildCamp(), vineSlopes.group, geese.group, dressGreen('midsummer', {}), dressGreen('stMartin', {})]) await prepare(tool);
         await warmUpBuildings(store.state, prepare, () => closed);
         if (!closed) warmUpPreviews();
       });
@@ -1018,11 +1021,12 @@ export function VillageView() {
       ghost.visible = !!preview.ghost;
       if (preview.ghost) seatBox(ghost, preview.ghost);
       if (tool.type === 'building') {
-        const tower = store.state.buildings.find((b) => b.id === tool.moving)?.tower;
-        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier }, tower, tool.kind === 'embroideryWorkshop' ? villageStitchers(store.state) : undefined, store.state.identity === 'saxon');
+        const moving = store.state.buildings.find((b) => b.id === tool.moving);
+        const tower = moving?.tower;
+        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier }, tower, tool.kind === 'embroideryWorkshop' ? villageStitchers(store.state) : undefined, store.state.identity === 'saxon') + (moving ? `|${moving.w}` : '');
         if (buildingGhost?.key !== key) {
           clearBuildingGhost();
-          const made = { key, obj: buildGhost(store.state, tool.kind, tool.house, tower) };
+          const made = { key, obj: buildGhost(store.state, tool.kind, tool.house, tower, moving && [moving.w, moving.h]) };
           buildingGhost = made;
           // Drawing it before its shaders are ready would freeze the page: until then the footprint box stands alone.
           void prepare(made.obj).then(() => {
@@ -1446,7 +1450,7 @@ export function VillageView() {
       if (previewStale(uiRef.current.tool, shownTool, store.version, shownVersion)) showTool(uiRef.current.tool, lastAt);
       const frac = store.dayFraction;
       const t = performance.now() / 1000;
-      const decorFor = festivalIdToday(s);
+      const decorFor = festivalIdToday(s) ?? (mayTreeUp(s.day) ? 'may' : undefined);
       const decorGreen = decorFor ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
       festivalDecor.update(decorFor, decorGreen, activeFamilies(s).length, choicesToday(s));
       if (festivalDecor.group) animateFestivalDecor(festivalDecor.group, t, frac);
@@ -1475,10 +1479,11 @@ export function VillageView() {
         g.visible = (!inside || walkers.isWalking(v.id)) && !isGone(s, v.id);
         const jitter = festivalEvening(s, v, frac) ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
         [g.position.x, g.position.z] = aside(s.buildings, [x, z], [jitter, -jitter]);
-        seat(s.map, g, dancing && festivalActivity(v) === 'dance' ? Math.abs(Math.sin(t * 5 + v.id * 0.4)) * 0.02 : 0);
+        const hop = dancing && festivalActivity(v) === 'dance' ? Math.abs(Math.sin(t * 5 + v.id * 0.4)) * 0.02 : 0;
+        seat(s.map, g, stageLift(s.buildings, g.position.x, g.position.z) + hop);
         const activity = dancing ? festivalActivity(v) : activityOf(s, v, frac);
-        // Campers turn to their fire.
-        const focus = dancing ? null : activity === 'rest' ? camps.fireOf(v.id) : workFocus(s, v, frac, [g.position.x, g.position.z]);
+        // Those at a festival turn to the dancing, and campers to their fire.
+        const focus = festivalFocus(s, v, frac) ?? (dancing ? null : activity === 'rest' ? camps.fireOf(v.id) : workFocus(s, v, frac, [g.position.x, g.position.z]));
         animatePerson(g, g.position.x, g.position.z, t, activity, focus);
         // Heard as the tool comes down or the hand reaches out, if they are at it (not still walking there), in sight and near the camera.
         const atWork = speedFactor && g.visible && g.userData.doing === activity;
