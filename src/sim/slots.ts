@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { inShape, shapeDistance, shapeSamples, type Shape } from './fieldShape';
-import { obbCorners, type Obb } from './geom';
+import { localToWorld, obbCorners, type Obb } from './geom';
 import type { Building, Plot } from './map';
 import { wayOutCheck, type PathWorld } from './pathfinding';
 import { covers, inSolid, solidBox } from './solid';
@@ -61,13 +61,6 @@ export function edgeSpot(world: PathWorld, b: Parameters<typeof covers>[0], slot
     shutIn ??= [x, y];
   }
   return shutIn ?? spots[start];
-}
-
-/** A point given in a building's own turned frame (x along its width, y along its depth, from its centre) as a world point. */
-function localToWorld(b: Pick<Building, 'x' | 'y' | 'rot'>, lx: number, ly: number): Point {
-  const c = Math.cos(b.rot);
-  const s = Math.sin(b.rot);
-  return [b.x + lx * c - ly * s, b.y + lx * s + ly * c];
 }
 
 /** The `slot`th standing place inside the footprint of open ground (a field, a reed bed), in its own turned frame, as a world point. */

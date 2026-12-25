@@ -89,6 +89,11 @@ export function buildingObb(b: Pick<Building, 'x' | 'y' | 'rot' | 'w' | 'h'>): O
   return { x: b.x, y: b.y, rot: b.rot, w: b.w, h: b.h };
 }
 
+/** The box a standing building would fill at another pose: it keeps its size, which can be smaller than what is built today. */
+function standingObb(b: Building, pose: Pose): Obb {
+  return { x: pose.x, y: pose.y, rot: pose.rot, w: b.w, h: b.h };
+}
+
 /** The unit vector pointing away from the path, into the plot. */
 function depthAxis(rot: number): Pt {
   return [-Math.sin(rot), Math.cos(rot)];
@@ -262,9 +267,8 @@ export function placementProblem(state: GameState, kind: BuildingKind, pose: Pos
 }
 
 /** Why the pose breaks the kind's own siting rule (beside the forest, on clay, at the front of a plot), or null. */
-function ruleProblem(state: GameState, kind: BuildingKind, pose: Pose): string | null {
+function ruleProblem(state: GameState, kind: BuildingKind, pose: Pose, o: Obb = poseObb(kind, pose)): string | null {
   const spec = BUILDING_SPECS[kind];
-  const o = poseObb(kind, pose);
   switch (spec.rule) {
     case 'open':
       return null;
@@ -617,7 +621,8 @@ export function moveProblem(state: GameState, buildingId: number, pose: Pose): s
   }
   // Not the unlock check: the building already stands.
   const others = { ...state, buildings: state.buildings.filter((x) => x !== b) };
-  const problem = siteProblem(others, poseObb(b.kind, pose), BUILDING_SPECS[b.kind].rule) ?? ruleProblem(others, b.kind, pose);
+  const box = standingObb(b, pose);
+  const problem = siteProblem(others, box, BUILDING_SPECS[b.kind].rule) ?? ruleProblem(others, b.kind, pose, box);
   if (problem) return problem;
   return canAfford(state, moveCost(state, b)) ? null : 'Not enough materials';
 }
@@ -735,7 +740,7 @@ export function rotateBuilding(state: GameState, buildingId: number, steps: numb
     const after = check(pose);
     return after === check(b) ? null : after;
   };
-  const problem = newly((at) => siteProblem(clear, poseObb(b.kind, at), BUILDING_SPECS[b.kind].rule)) ?? newly((at) => ruleProblem(others, b.kind, at));
+  const problem = newly((at) => siteProblem(clear, standingObb(b, at), BUILDING_SPECS[b.kind].rule)) ?? newly((at) => ruleProblem(others, b.kind, at, standingObb(b, at)));
   if (problem) return problem;
   b.rot = rot;
   turnPad(state, b);

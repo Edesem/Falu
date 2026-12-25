@@ -5,6 +5,7 @@ import { createInitialState, type GameState } from '../sim/state';
 import { buildingModelUnmerged } from './buildings';
 import { whenIdle } from './idle';
 import type { SignLook } from './villageSign';
+import { disposeInstances } from './disposeInstances';
 import { compileInBackground } from './warmUp';
 
 /** Thumbnail size in CSS pixels; drawn at twice that so it stays sharp. */
@@ -139,6 +140,7 @@ async function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook, s
     gl.render(scene, camera);
     const url = gl.domElement.toDataURL('image/png');
     scene.remove(model);
+    disposeInstances(model);
     ground.geometry.dispose();
     (ground.material as THREE.Material).dispose();
     return url;

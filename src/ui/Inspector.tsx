@@ -7,7 +7,7 @@ import { findSite, isBuilding } from '../sim/sites';
 import { creditLine } from '../sim/credit';
 import { HUT_TAKES } from '../sim/orders';
 import { BUILDING_SPECS } from '../sim/map';
-import { jobsOpenTo, skillBonuses } from '../sim/jobs';
+import { canWork, jobsOpenTo, skillBonuses } from '../sim/jobs';
 import { Icon } from './icons';
 import { siteStatus, type SiteStatus } from '../sim/siteStatus';
 import { craftToday, craftWord } from '../sim/craft';
@@ -62,7 +62,7 @@ export function Inspector() {
   if (selection.type === 'villagers') {
     const group = selection.ids.map((id) => state.villagers.find((x) => x.id === id)).filter((v): v is NonNullable<typeof v> => !!v);
     if (group.length === 0) return null;
-    // Children get no job menu, so a job chosen for the group goes to the grown-ups only.
+    // A job chosen for a group goes to the grown-ups only; a child is given one from their own card.
     const away = group.filter((v) => isLent(state, v.id)).length;
     const grownUps = group.filter((v) => ageGroupOf(v) !== 'child' && !isLent(state, v.id));
     const open = new Set(grownUps.flatMap((v) => jobsOpenTo(state, v)));
@@ -121,7 +121,7 @@ export function Inspector() {
         <button className="small follow" aria-pressed={following} title={following ? 'Stop following' : 'Keep the camera on them'} onClick={() => followVillager(following ? null : v.id)}>
           <Icon name="follow" /> Follow
         </button>
-        {ageGroupOf(v) !== 'child' && !away && (
+        {canWork(v) && !away && (
           <div className="select-row">
             <span aria-hidden="true">Job</span>
             <PixelSelect

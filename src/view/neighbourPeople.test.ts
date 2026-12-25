@@ -88,29 +88,9 @@ describe('telling them from your own villagers', () => {
     expect(new Set(CLOAKS).size).toBeGreaterThanOrEqual(balance.neighbours.count.max);
   });
 
-  it('they are named with their village, while they are to be seen', () => {
-    const s = world(0);
-    const view = shown(s);
-    const labels = view.names();
-    expect(labels).toHaveLength(view.group.children.filter((g) => g.visible).length);
-    for (const l of labels) expect(l.text.endsWith(` of ${s.neighbours[0].name}`)).toBe(true);
-    view.animate(s, 0.95, 2, everywhere);
-    expect(view.names()).toHaveLength(0);
-  });
-
-  it('an old save’s unnamed villages read as a sentence does', () => {
-    const s = world(0);
-    s.neighbours[0].name = 'The Saxon market town';
-    expect(shown(s).names()[0].text).toMatch(/ of the Saxon market town$/);
-  });
-
-  it('the one under the pointer is named', () => {
-    const s = world(0);
-    const view = shown(s);
-    const g = view.group.children.find((c) => c.visible)!;
-    view.group.updateMatrixWorld(true);
-    const above = new THREE.Raycaster(g.position.clone().add(new THREE.Vector3(0, 5, 0)), new THREE.Vector3(0, -1, 0));
-    expect(view.names().map((l) => l.text)).toContain(view.nameUnder(above));
-    expect(view.nameUnder(new THREE.Raycaster(new THREE.Vector3(-50, 5, -50), new THREE.Vector3(0, -1, 0)))).toBeNull();
+  it('carry no name, over their head or under the pointer', () => {
+    const view = shown(world(0));
+    expect(view).not.toHaveProperty('names');
+    expect(view).not.toHaveProperty('nameUnder');
   });
 });

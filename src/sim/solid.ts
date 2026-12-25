@@ -2,6 +2,7 @@ import balance from './balance.json';
 import { porchSetback } from './doors';
 import { inShape, shapeDistance } from './fieldShape';
 import { pointInObb, type Obb } from './geom';
+import { stageBox } from './greenLayout';
 import type { Building, BuildingKind } from './map';
 
 /**
@@ -48,16 +49,17 @@ export function inSolid(buildings: readonly Building[], x: number, y: number, ma
   });
 }
 
-/** How far a point is from the nearest wall (0 inside one). */
+/** How far a point is from the nearest wall, or the edge of the green's stage (0 inside one). */
 function toWalls(buildings: readonly Building[], x: number, y: number): number {
   let best = Infinity;
   for (const b of buildings) {
-    if (STAND_OVER.includes(b.kind)) continue;
+    const stage = b.kind === 'green' && b.done;
+    if (STAND_OVER.includes(b.kind) && !stage) continue;
     if (b.shape) {
       best = Math.min(best, Math.max(0, shapeDistance([x, y], b.shape)));
       continue;
     }
-    const box = solidBox(b);
+    const box = stage ? stageBox(b) : solidBox(b);
     const [c, s] = [Math.cos(box.rot), Math.sin(box.rot)];
     const [dx, dy] = [x - box.x, y - box.y];
     best = Math.min(best, Math.hypot(Math.max(0, Math.abs(dx * c + dy * s) - box.w / 2), Math.max(0, Math.abs(dy * c - dx * s) - box.h / 2)));

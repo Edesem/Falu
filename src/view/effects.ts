@@ -1,8 +1,6 @@
 import * as THREE from 'three';
-import { festivalOrHarvest } from '../sim/festival';
 import type { Season } from '../sim/calendar';
 import { texture } from './materials';
-import { addLongTable, FESTIVAL_PROPS, longerTable, TABLE_SCALE, tableLength } from './festivalProps';
 import { markOverlay } from './aoLayer';
 import { stream } from './noise';
 
@@ -138,105 +136,6 @@ export class Birds {
       b.wings[1].rotation.z = flap;
     }
   }
-}
-
-export type FestivalLook = 'sheaves' | 'bonfire' | 'table' | 'eggs' | 'bunting';
-
-const LOOKS: Record<string, FestivalLook> = { harvest: 'sheaves', midsummer: 'bonfire', stMartin: 'table', easter: 'eggs', orthodoxEaster: 'eggs' };
-
-/**
- * How the green is dressed for a festival; a festival added with data only gets bunting. One that walks from house to
- * house leaves the green bare: nobody gathers there.
- */
-export function festivalLookFor(id: string): FestivalLook | undefined {
-  if (festivalOrHarvest(id).walk === 'houses') return undefined;
-  return Object.hasOwn(LOOKS, id) ? LOOKS[id] : 'bunting';
-}
-
-const SPARKS = 24;
-
-/** How strongly the bonfire burns: low in the day, full after dark (`dayFraction` from the store). */
-export function bonfireLevel(dayFraction: number): number {
-  return 0.35 + 0.65 * Math.min(1, Math.max(0, (dayFraction - 0.6) / 0.2));
-}
-
-/** Flickers a bonfire's flames and lifts its sparks; the other looks stand still. Call once a frame. */
-export function animateFestivalDecor(group: THREE.Group, time: number, dayFraction: number): void {
-  const sparks = group.getObjectByName('sparks') as THREE.Points | undefined;
-  if (!sparks) return;
-  const level = bonfireLevel(dayFraction);
-  let flames = group.userData.flames as THREE.Object3D[] | undefined;
-  if (!flames) {
-    flames = group.userData.flames = [] as THREE.Object3D[];
-    group.traverse((o) => o.name === 'flame' && flames!.push(o)); // a bigger fire holds them one group down
-  }
-  for (let i = 0; i < flames.length; i++) {
-    const flame = flames[i];
-    const flicker = 1 + 0.18 * Math.sin(time * 9 + i * 2.3) + 0.1 * Math.sin(time * 17 + i);
-    flame.scale.set(1, level * flicker, 1);
-    flame.position.y = 0.5 + ((flame.userData.height as number) * level * flicker) / 2;
-  }
-  const pos = sparks.geometry.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const age = (time * (0.35 + (i % 5) * 0.08) + i / pos.count) % 1; // each spark rises, then starts over at the fire
-    pos.setXYZ(i, Math.sin(i * 12.9 + time * 0.7) * 0.25 * age, 0.7 + age * 1.8, Math.cos(i * 7.3 + time * 0.6) * 0.25 * age);
-  }
-  pos.needsUpdate = true;
-  (sparks.material as THREE.PointsMaterial).opacity = 0.15 + 0.85 * ((level - 0.35) / 0.65); // fades in with the dusk
-}
-
-/**
- * The decorations for a festival, centred on the origin (put the group on the green), with a prop for each preparation
- * choice that can be seen. Procedural, from a few shared parts.
- */
-export function buildFestivalDecor(look: FestivalLook, opts: { festival?: string; households?: number; choices?: readonly string[] } = {}): THREE.Group {
-  const { festival = '', households = 3, choices = [] } = opts;
-  const length = look === 'table' && choices.includes('table') ? longerTable(households) : tableLength(households);
-  const g = new THREE.Group();
-  const add = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number, emissive = false): THREE.Mesh => {
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...(emissive ? { emissive: color, emissiveIntensity: 1.2 } : {}) }));
-    m.position.set(x, y, z);
-    g.add(m);
-    return m;
-  };
-  const ring = (n: number, r: number, f: (x: number, z: number, i: number) => void) => {
-    for (let i = 0; i < n; i++) f(Math.cos((i / n) * Math.PI * 2) * r, Math.sin((i / n) * Math.PI * 2) * r, i);
-  };
-  switch (look) {
-    case 'sheaves':
-      ring(6, 1.7, (x, z) => add(new THREE.ConeGeometry(0.14, 0.45, 6), '#d8b45a', x, 0.22, z));
-      break;
-    case 'bonfire': {
-      add(new THREE.ConeGeometry(0.4, 0.5, 7), '#5a3a20', 0, 0.25, 0); // the stacked wood
-      // Three flames of different height and colour; `animateFestivalDecor` flickers them.
-      for (const [i, [r, h, color]] of ([[0.26, 0.8, '#ff8a2a'], [0.2, 0.65, '#ffb43a'], [0.14, 0.9, '#ff5a1a']] as const).entries()) {
-        const flame = add(new THREE.ConeGeometry(r, h, 7), color, Math.cos(i * 2.1) * 0.1, 0.5 + h / 2, Math.sin(i * 2.1) * 0.1, true);
-        flame.name = 'flame';
-        flame.userData.height = h;
-      }
-      const positions = new Float32Array(SPARKS * 3);
-      const sparks = new THREE.Points(
-        new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)),
-        new THREE.PointsMaterial({ color: '#ffc060', size: 0.05, transparent: true, depthWrite: false }),
-      );
-      sparks.name = 'sparks';
-      sparks.frustumCulled = false;
-      g.add(sparks);
-      break;
-    }
-    case 'table':
-      // The parts are modelled bigger; the scale brings the top to waist height.
-      g.scale.setScalar(TABLE_SCALE);
-      addLongTable(g, length);
-      break;
-    case 'eggs':
-      ring(7, 1.6, (x, z, i) => add(new THREE.SphereGeometry(0.07, 6, 5), ['#c0392b', '#2e86c1', '#f1c40f'][i % 3], x, 0.07, z));
-      break;
-    default:
-      ring(8, 1.7, (x, z, i) => add(new THREE.BoxGeometry(0.2, 0.2, 0.01), ['#c0392b', '#f1c40f', '#2e86c1'][i % 3], x, 0.5, z));
-  }
-  for (const choice of choices) FESTIVAL_PROPS[`${festival}:${choice}`]?.(g, { festival, households, tableLength: length, choices });
-  return g;
 }
 
 /** The lanterns' parts, shared by every caroller's, so none is ever disposed of (a material's shader would go with it). */

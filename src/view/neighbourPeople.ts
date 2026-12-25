@@ -1,15 +1,13 @@
 /**
  * Draws the people of the found neighbouring villages (`sim/neighbourFolk.ts`). They are kept apart from your villagers:
- * out of the group that clicks, orders and the selection box look in, cloaked in their village's colour, and named with it.
+ * out of the group that clicks, orders and the selection box look in, cloaked in their village's colour. They have no names on screen.
  */
 import * as THREE from 'three';
 import { folkPlace, neighbourFolk, type NeighbourPerson } from '../sim/neighbourFolk';
 import { foundLayouts, type VillageLayout } from '../sim/neighbourLayout';
 import { neighbourStyle } from '../sim/regionalStyles';
 import type { GameState, Neighbour } from '../sim/state';
-import type { NameSpot } from './nameSprites';
 import { animatePerson, disposePerson, figureScale, makePerson, type Person } from './people';
-import { ADULT_HEIGHT } from './scale';
 import { seat } from './terrain';
 
 /** One for each village on the map, by its place in the list. None of them is a colour your villagers dress in. */
@@ -17,7 +15,7 @@ export const CLOAKS = ['#2f7f86', '#b5702a', '#73508c', '#5d7a34', '#a5404a', '#
 
 interface Drawn {
   layout: VillageLayout;
-  people: { who: NeighbourPerson; name: string; figure: Person }[];
+  people: { who: NeighbourPerson; figure: Person }[];
 }
 
 export class NeighbourPeople {
@@ -39,7 +37,7 @@ export class NeighbourPeople {
       }
     for (const { index, neighbour: n, layout } of found) {
       if (this.drawn.has(index)) continue;
-      const people = neighbourFolk(s, index).map((who) => ({ who, name: `${who.name} of ${n.name.replace(/^The /, 'the ')}`, figure: draw(s, n, who) }));
+      const people = neighbourFolk(s, index).map((who) => ({ who, figure: draw(s, n, who) }));
       this.drawn.set(index, { layout, people });
       for (const { figure } of people) this.group.add(figure);
     }
@@ -55,22 +53,6 @@ export class NeighbourPeople {
       seat(s.map, figure);
       animatePerson(figure, ...place.at, t, 'rest', place.facing);
     }
-  }
-
-  /** A label for everyone who can be seen, standing over their head. */
-  names(): NameSpot[] {
-    return this.everyone().flatMap(({ who, name, figure }) =>
-      figure.visible ? [{ id: who.id, text: name, x: figure.position.x, y: figure.position.y + ADULT_HEIGHT * 1.4, z: figure.position.z }] : [],
-    );
-  }
-
-  /** The name of whoever the ray meets first, or null. */
-  nameUnder(ray: THREE.Raycaster): string | null {
-    const [hit] = ray.intersectObjects(this.group.children.filter((c) => c.visible), true);
-    if (!hit) return null;
-    let o = hit.object;
-    while (o.parent && o.parent !== this.group) o = o.parent;
-    return this.everyone().find((p) => p.figure === o)?.name ?? null;
   }
 
   private everyone() {

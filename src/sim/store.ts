@@ -1,11 +1,11 @@
 import { NODES, TIERS } from './progression';
 import { revealWalkedDay } from './sight';
-import { wearWalkedDay } from './wear';
 import { settleCamps, villagerPosition } from './positions';
 import { stepRounds } from './rounds';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { bedtimeOf } from './bedtime';
+import { lookToEvening, lookToMorning } from './lookAhead';
 import { festivalIdToday, updateNextFestival } from './festival';
 import { paradeRoute } from './parade';
 import { hoursOn, leaveWorkOn } from './dayHours';
@@ -102,6 +102,8 @@ export class GameStore {
   private evening: Evening;
   /** When the last villager goes in tonight; unknown until the working day is over. */
   private bedtime?: number;
+  /** Whose ways are to be looked up next, before dusk (`lookAheadFrom` of a day before it) and, once dusk is settled, for the morning. */
+  private lookAt = 0;
   /** How far through today the villagers' sight has been followed (0..1). */
   private sightTo = 0;
   private listeners = new Set<() => void>();
@@ -177,6 +179,7 @@ export class GameStore {
     // A clock saved before evenings were hurried counted its milliseconds at the daylight's pace.
     this.evening = { ...eveningOf(this.state), ...(clock && { pace: clock.eveningPace ?? 1 }) };
     this.bedtime = clock?.bedtime;
+    this.lookAt = 0;
     this.sightTo = clock?.sightTo ?? 0;
     this.restored = view ?? {};
     this.claimed.clear();
@@ -408,7 +411,21 @@ export class GameStore {
   private findBedtime(): boolean {
     const worked = this.playWork(leaveWorkOn(this.state.day));
     this.bedtime ??= bedtimeOf(this.state);
+    this.lookAt = 0;
     return worked;
+  }
+
+  /**
+   * Looks up one villager's next ways, so that a frame at dusk or at dawn need not search for everyone's. Before dusk it
+   * goes round and round, as people move about their work; for the morning once is enough.
+   */
+  private lookAhead(): void {
+    const { villagers, day } = this.state;
+    if (this.bedtime !== undefined) {
+      if (this.lookAt < villagers.length) lookToMorning(this.state, villagers[this.lookAt++]);
+    } else if (villagers.length && this.dayFraction >= leaveWorkOn(day) - balance.lookAheadFrom) {
+      lookToEvening(this.state, villagers[this.lookAt++ % villagers.length]);
+    }
   }
 
   /** Feed real elapsed milliseconds; advances whole days as they accumulate. */
@@ -418,12 +435,17 @@ export class GameStore {
     }
     this.carryMs += this.speed === 'paused' ? 0 : ms;
     let advanced = false;
+    let busy = false; // dusk or dawn is enough for one frame
     while (this.speed !== 'paused' && this.carryMs >= msAtDayFraction(leaveWorkOn(this.state.day), this.nightStart)) {
-      if (this.bedtime === undefined && this.findBedtime()) advanced = true;
+      if (this.bedtime === undefined) {
+        busy = true;
+        if (this.findBedtime()) advanced = true;
+      }
       const dayMs = msAtDayFraction(1, this.nightStart, this.bedtime, this.evening);
       if (this.carryMs < dayMs) break;
       this.carryMs -= dayMs;
       this.bedtime = undefined;
+      busy = true;
       advanceDay(this.state, this.sightTo);
       this.sightTo = 0;
       this.nightStart = nightStartFor(this.state);
@@ -438,12 +460,12 @@ export class GameStore {
     let worked = false;
     if (this.speed !== 'paused') {
       worked = this.playWork(this.dayFraction);
+      if (!busy) this.lookAhead();
       // Villagers see the ground as they walk it today, not only when the day ends: looked at every `sightStep` of the
       // day, not every frame, each time from where the last look stopped.
       const frac = this.dayFraction;
       if (frac - this.sightTo >= balance.fog.sightStep) {
         if (revealWalkedDay(this.state, this.sightTo, frac)) advanced = true;
-        if (wearWalkedDay(this.state, this.sightTo, frac)) advanced = true;
         this.sightTo = frac;
       }
       if (noticePlaces(this.state)) advanced = true;
