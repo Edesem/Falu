@@ -1,4 +1,5 @@
 import { ruleModifier } from './progression';
+import { dayYield, tradeJobs } from './jobs';
 import balance from './balance.json';
 import { jobCapacity } from './building';
 import { activePerks } from './cultures';
@@ -150,8 +151,9 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
   const members = state.villagers.filter((v) => v.familyId === f.id);
   if (houseOf(state, f) && members.length > houseRoom(state, f.id)) reasons.push('crowded house');
   const workers = members.filter((v) => v.age >= balance.work.minWorkingAge);
-  const hasWorkplace = f.trade.some((t) => jobCapacity(state, t) > 0);
-  if (hasWorkplace && workers.length > 0 && !workers.some((v) => (f.trade as string[]).includes(v.job))) {
+  // Only trade work the season and the village offer is expected; any of the family's trade jobs will do.
+  const expected = f.trade.some((t) => dayYield(state, t) > 0 && jobCapacity(state, t) > 0);
+  if (expected && workers.length > 0 && !workers.some((v) => (tradeJobs(f) as string[]).includes(v.job))) {
     reasons.push('no work in their trade');
   }
   const saxonTown = activePerks(state).saxonShare === 1;

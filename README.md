@@ -9,7 +9,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 Play on a computer, or on a tablet. The game is not made for phones: on a phone (a touch screen under 600 CSS pixels on its short side) it asks you to use a computer instead. On a touch screen, tapping the map with a building in hand shows it there first: turn it, then press Place.
 
 - **Jobs**: open Jobs from the bottom toolbar and use + and −, or click a villager and pick a job.
-  Fields, the woodcutter's hut, reed beds and clay pits each take a few workers. Spinners and wool spinners work in the spinning house (fonó) beside the street, which burns 1 wood a day to stay warm in winter. A warm, well attended fonó cheers its families and eases cold worry (never the real heating need).
+  Fields, the woodcutter's hut, reed beds and clay pits each take a few workers. Flax spinners and wool spinners work in the spinning house (fonó) beside the street, which burns 1 wood a day to stay warm in winter. A warm, well attended fonó cheers its families and eases cold worry (never the real heating need).
 - **The barn**: villagers bring what they gather to the village's barn, or to a storehouse if one is
   nearer, so a storehouse by the forest saves them the walk. A woodcutter's hut takes wood, a quarry
   stone and a gatherers' hut food, so a load goes there too when it is the shorter walk. The barn grows with the village, into a
