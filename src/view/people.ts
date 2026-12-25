@@ -241,6 +241,17 @@ function onVest(rings: Ring[], x: number, y: number): number {
   return Math.sqrt(r * r - x * x) * 0.7 + 0.0006;
 }
 
+/** A short cloak round the shoulders with a pale hem, open at the front: what tells people of other villages from yours. */
+function buildCloak(colour: string, woman: boolean): THREE.Group {
+  const g = new THREE.Group();
+  const k = woman ? 0.92 : 1;
+  const cut = { gap: 0.5, seg: 24, depth: 0.74 };
+  const rings: Ring[] = [[0.024, 0.073 * k], [0.05, 0.071 * k], [0.074, 0.0685 * k], [0.09, 0.0615 * k], [0.1, 0.046 * k], [0.107, 0.0205]];
+  part(g, revolve(rings, cut), mat(colour, { side: THREE.DoubleSide }));
+  part(g, revolve([[0.0235, 0.0738 * k], [0.0305, 0.0733 * k]], cut), mat('#efe6cf', { side: THREE.DoubleSide }));
+  return g;
+}
+
 /** Everything between hips and neck, measured from the hips. */
 function buildTorso(o: Outfit, woman: boolean, skin: THREE.Material, kerchief: THREE.Material): THREE.Group {
   const g = new THREE.Group();
@@ -549,8 +560,8 @@ export function needsRebuild(p: Person, v: Pick<Villager, 'job' | 'task' | 'fami
   return d.job !== v.job || d.work !== workOf(v) || d.familyId !== v.familyId || d.stage !== stageOf(v.age) || d.married !== marriedOf(v) || d.widowed !== !!v.widowed;
 }
 
-/** The figure as many small parts, with each moving piece marked as a merge unit. `bornCulture` is the people they were born into, when they married into another. See `makePerson` for the drawable one. */
-export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = culture, style?: HungarianStyle): Person {
+/** The figure as many small parts, with each moving piece marked as a merge unit. `bornCulture` is the people they were born into, when they married into another; `cloak` is the colour someone of another village wears. See `makePerson` for the drawable one. */
+export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = culture, style?: HungarianStyle, cloak?: string): Person {
   const g = new THREE.Group() as Person;
   const woman = sexOf(v) === 'f';
   const stage = stageOf(v.age);
@@ -566,6 +577,7 @@ export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = 
   };
 
   const torso = unit(buildTorso(o, woman, skin, mat(JOB_COLORS[v.job])));
+  if (cloak) torso.add(buildCloak(cloak, woman));
   torso.position.y = HIP;
   g.add(torso);
   // The head turns on the neck; its parts are built about its middle.
@@ -619,8 +631,8 @@ export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = 
 }
 
 /** A villager in the folk costume of their culture: trousers and hats for men, skirts and scarves for women. Merged to one mesh per moving piece. */
-export function makePerson(v: Villager, culture: Culture, bornCulture = culture, style?: HungarianStyle): Person {
-  const g = makePersonUnmerged(v, culture, bornCulture, style);
+export function makePerson(v: Villager, culture: Culture, bornCulture = culture, style?: HungarianStyle, cloak?: string): Person {
+  const g = makePersonUnmerged(v, culture, bornCulture, style, cloak);
   const d = g.userData;
   for (const piece of [...d.legs, ...d.knees, ...d.hands, ...d.elbows, ...d.arms, d.head, d.torso, d.skirt]) if (piece) mergeStatic(piece);
   return g;

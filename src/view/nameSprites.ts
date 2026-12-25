@@ -22,6 +22,8 @@ export interface NameStyle {
 }
 
 export const VILLAGER_STYLE: NameStyle = { font: 13, padX: 6, padY: 2, ink: '#f0e3b8', paper: '#4a1210', order: 12 };
+/** People of other villages: the villagers' label turned pale. */
+export const STRANGER_STYLE: NameStyle = { ...VILLAGER_STYLE, ink: '#4a1210', paper: '#d8d2e0', order: 11 };
 export const HOUSE_STYLE: NameStyle = { font: 16, padX: 8, padY: 3, ink: '#4a1210', paper: '#f0e3b8', order: 11 };
 
 /** The stepped corner of the game's pixel frames. */
