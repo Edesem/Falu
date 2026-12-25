@@ -1,5 +1,6 @@
 import { isBuilding, openSites, plotUnbuilt } from './sites';
 import { keepWear } from './upkeep';
+import { farmerPlaces } from './fields';
 import { exploredBounds, isExplored } from './fog';
 import balance from './balance.json';
 import { buildSpeedFor, effectiveBuildingCost } from './cultures';
@@ -850,6 +851,7 @@ export function applyBuilderWork(state: GameState, points: number, hands: readon
 /** How many workers a job can take, from finished buildings (Infinity if unlimited). */
 export function jobCapacity(state: GameState, job: string): number {
   if (job === 'fisher') return balance.fishersPerPond;
+  if (job === 'farmer') return farmerPlaces(state); // by the fields' size, not their number
   let limited = false;
   let cap = 0;
   for (const kind of Object.keys(BUILDING_SPECS) as BuildingKind[]) {

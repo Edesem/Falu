@@ -4,6 +4,7 @@ import { staysPut } from './orders';
 import balance from './balance.json';
 import { folkRegionYield } from './folkRegions';
 import { jobCapacity, storageCap } from './building';
+import { landShare } from './fields';
 import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
 import { fonoCanHeat } from './needs';
@@ -70,6 +71,7 @@ export function workerOutputMultiplier(state: GameState, v: Villager): number {
   let m = group === 'child' ? W.childSpeed : group === 'elder' ? W.elderSpeed : 1;
   m *= 1 + Math.min(W.maxSkill, v.skills[v.job] ?? 0);
   if (isInFamilyTrade(state, v)) m *= 1 + W.familyTradeBonus;
+  m *= landShare(state, v);
   m *= 1 + smithSpeedBonus(state, v);
   m *= 1 + purchaseBonus(state, 'tools') + (v.job === 'farmer' ? purchaseBonus(state, 'seed') : 0);
   const fam = familyOf(state, v);

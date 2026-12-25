@@ -27,6 +27,17 @@ export function ringsOf(b: Boxed): Shape {
   return b.shape ?? [obbCorners(b)];
 }
 
+const SPEC = balance.buildings.field;
+/** The plain square field's ground, in square units. */
+export const STANDARD_AREA = SPEC.size[0] * SPEC.size[1];
+/** The ground one farmer needs for a full day's harvest. */
+export const AREA_PER_FARMER = STANDARD_AREA / SPEC.jobs.farmer;
+
+export const fieldArea = (b: Boxed): number => shapeArea(ringsOf(b));
+
+/** How many farmers a field takes: one for every 112.5 m2, to the nearest, and at least one. */
+export const fieldPlaces = (b: Boxed): number => Math.max(1, Math.round(fieldArea(b) / AREA_PER_FARMER + 1e-6));
+
 const areas = new WeakMap<Shape, number>();
 
 /** The ground inside the outer ring, less the holes. Shapes are never edited in place, so each is measured once. */
