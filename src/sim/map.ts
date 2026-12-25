@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { generateTerrain, type TerrainStyle } from './terrain';
 import type { GameNode } from './nodes';
+import type { Pt } from './geom';
 import type { Rect } from './villagePlan';
 import type { HungarianStyle } from './regionalStyles';
 import type { Culture, Resources, WorkJob } from './state';
@@ -171,6 +172,8 @@ export interface Building {
   rot: number;
   w: number;
   h: number;
+  /** A field's outline in world units: the outer ring first, then any holes. Absent: the plain box (older saves, `placeBuilding`). Replaced, never edited in place. */
+  shape?: Pt[][];
   /** What the player paid for the site, refunded if it is cancelled. */
   paid?: Partial<Resources>;
   /** Stumps and picked-clean bushes cleared for this site, put back if it is cancelled. Absent in older saves (none). */

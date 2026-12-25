@@ -378,6 +378,7 @@
     "regionVertices": 48,
     "plotDepth": 3
   },
+  "fields": { "minArea": 4.5, "minPiece": 0.5, "weld": 0.06, "snap": 0.6, "joinReach": 0.06, "maxCorners": 40 },
   "buildings": {
     "house": {
       "cost": {
