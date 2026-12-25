@@ -224,3 +224,39 @@ export function loadBushLibrary(gameSeed: number): Promise<BushLibrary> {
   }
   return lib;
 }
+
+/**
+ * The village green's old linden: a stout trunk under one tall, round, dense crown. There is one in a village, so it has
+ * far more leaves than a forest tree. EZ-Tree has no linden, so it is an oak reshaped.
+ */
+export function buildLinden(ez: EzModule, gameSeed: number): TreeModel {
+  const o = JSON.parse(JSON.stringify(ez.TreePreset['Oak Large' as keyof typeof ez.TreePreset])) as TunableOptions;
+  Object.assign(o.branch.length, { 0: 23, 1: 25, 2: 13, 3: 6 });
+  Object.assign(o.branch.angle, { 1: 52, 2: 44, 3: 45 });
+  Object.assign(o.branch.start, { 1: 0.36, 2: 0.15, 3: 0.1 });
+  Object.assign(o.branch.children, { 0: 13, 1: 6, 2: 3 });
+  Object.assign(o.branch.segments, { 0: 9, 1: 5, 2: 3, 3: 3 });
+  Object.assign(o.branch.sections, { 0: 8, 1: 5, 2: 3, 3: 2 });
+  o.branch.radius[0] *= 1.25;
+  o.branch.force.strength = 0.004;
+  Object.assign(o.leaves, { count: 9, start: 0, size: 5.2 });
+  const tree = new ez.Tree();
+  tree.options.copy({ ...(o as object), seed: variantSeeds(gameSeed ^ 0x71116, 'oak', 1)[0] } as never);
+  tree.generate();
+  const source = tree.leavesMesh.material as THREE.MeshPhongMaterial;
+  const leaf = new THREE.MeshPhongMaterial({ map: source.map, side: THREE.DoubleSide, alphaTest: source.alphaTest, dithering: true, vertexColors: true });
+  lightFromOutside(leaf);
+  const branches = tree.branchesMesh.geometry;
+  const leaves = tree.leavesMesh.geometry;
+  fitToUnit(branches, leaves, 0.92, true);
+  // The leader stands out of the crown like a spire: an old linden's top is round, so what is above the dome is pressed down.
+  for (const { attributes } of [branches, leaves]) {
+    const p = attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.7) p.setY(i, 0.7 + (p.getY(i) - 0.7) * 0.4);
+    p.needsUpdate = true;
+  }
+  fitToUnit(branches, leaves, 1, true);
+  liftLeafCards(leaves, 0.27, 1);
+  shadeCrown(leaves, 'oak');
+  return shareModel({ branches, leaves, bark: tree.branchesMesh.material as THREE.Material, leaf });
+}
