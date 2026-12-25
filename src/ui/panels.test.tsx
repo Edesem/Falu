@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import balance from '../sim/balance.json';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { createFullVillage } from '../sim/state';
 import { GameStore } from '../sim/store';
@@ -120,6 +121,49 @@ describe('JobBoard', () => {
     expect(job).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: `Add ${JOB_LABELS[job!].toLowerCase()}` }));
     expect(screen.getByTestId('notice').textContent).not.toBe('');
+  });
+});
+
+describe('JobBoard out of season', () => {
+  /** A full village on the first day of a season (0 is spring), with a clay digger in it. */
+  function inSeason(season: number) {
+    const state = createFullVillage();
+    state.day = season * balance.daysPerSeason;
+    Object.assign(state.villagers[0], { job: 'clayDigger', age: 30 });
+    state.buildings.push({ ...state.buildings[0], id: 9999, kind: 'clayPit', done: true });
+    return state;
+  }
+
+  it('says which jobs cannot be done in winter, and leaves the workers in them', () => {
+    const state = inSeason(3);
+    renderWith(<JobBoard />, new GameStore(state));
+    expect(screen.getByTestId('job-clayDigger-offseason').textContent).toMatch(/cannot work in winter/i);
+    expect(screen.queryByTestId('job-woodcutter-offseason')).toBeNull();
+    expect(state.villagers[0].job).toBe('clayDigger');
+  });
+
+  it('says nothing of it in a season when the job works', () => {
+    renderWith(<JobBoard />, new GameStore(inSeason(1)));
+    expect(screen.queryByTestId('job-clayDigger-offseason')).toBeNull();
+  });
+
+  it('marks the row as stalled only while someone is in the job', () => {
+    const state = inSeason(3);
+    renderWith(<JobBoard />, new GameStore(state));
+    const row = () => screen.getByTestId('job-clayDigger-count').closest('tr')!;
+    expect(row().classList.contains('job-stalled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove clay digger' }));
+    while (screen.getByTestId('job-clayDigger-count').textContent !== '0') fireEvent.click(screen.getByRole('button', { name: 'Remove clay digger' }));
+    expect(row().classList.contains('job-stalled')).toBe(false);
+    expect(screen.getByTestId('job-clayDigger-offseason')).toBeTruthy();
+  });
+
+  it('gives the season, not the nodes, as why gatherers bring nothing in winter', () => {
+    const state = inSeason(3);
+    state.villagers[0].job = 'gatherer';
+    renderWith(<JobBoard />, new GameStore(state));
+    expect(screen.getByTestId('job-gatherer-offseason')).toBeTruthy();
+    expect(screen.queryByTestId('job-gatherer-empty')).toBeNull();
   });
 });
 
