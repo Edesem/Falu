@@ -119,4 +119,16 @@ describe('the path brush on the ground', () => {
     expect(after).toContain(painted[0]);
     expect(after.length).toBeGreaterThan(1);
   });
+
+  it('does not bring back strokes confirmed while the next one is being dragged', () => {
+    const s = bareState();
+    const { x, y } = spot(s);
+    const brush = createPathBrushView();
+    const draft: PathDraft = { strokes: [{ points: [[x, y], [x + 4, y]], width: P.width }], erasures: [] };
+    brush.down(draft, { erase: false, width: P.width }, [x, y + 2], false);
+    brush.move([x + 3, y + 2]);
+    // Enter: the draft is built and the tool no longer holds it.
+    brush.show(s, { type: 'path' }, P.width);
+    expect(brush.finish(s, [x + 3, y + 2])!.draft.strokes).toHaveLength(1);
+  });
 });

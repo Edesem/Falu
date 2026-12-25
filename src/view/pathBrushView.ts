@@ -28,9 +28,8 @@ export interface Brush {
 
 type ShownTool = { type: string; erase?: boolean; draft?: PathDraft } | null;
 
-type Drag =
-  | { erase: false; width: number; draft: PathDraft; stroke: PathStroke }
-  | { erase: true; width: number; draft: PathDraft; trail: Pt[] };
+/** `held` is the tool's draft the drag builds on, as the tool had it, to notice when it changes under the drag. */
+type Drag = { width: number; held: PathDraft | undefined; draft: PathDraft } & ({ erase: false; stroke: PathStroke } | { erase: true; trail: Pt[] });
 
 export function createPathBrushView() {
   const group = new THREE.Group();
@@ -115,6 +114,12 @@ export function createPathBrushView() {
       drawnFrom = [];
       return;
     }
+    // Confirmed (Enter) in the middle of a drag: what was built must not come back with it.
+    if (drag && tool.draft !== drag.held) {
+      drag.held = tool.draft;
+      drag.draft = tool.draft ?? emptyDraft();
+      moves++;
+    }
     showDraft(state, tool.draft ?? emptyDraft());
     showLive(state);
     if (!pointer) {
@@ -158,7 +163,7 @@ export function createPathBrushView() {
     },
     down(draft: PathDraft | undefined, brush: Brush, at: Pt, shift: boolean) {
       pointer = at;
-      const base = { width: brush.width, draft: draft ?? emptyDraft() };
+      const base = { width: brush.width, held: draft, draft: draft ?? emptyDraft() };
       if (brush.erase) drag = { ...base, erase: true, trail: [at] };
       else {
         const stroke = new PathStroke({ leash: P.leash, minSpacing: P.minSpacing, simplifyEpsilon: P.simplifyEpsilon, snapRadius: P.snapRadius });
