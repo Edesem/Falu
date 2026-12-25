@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { Pt } from '../sim/geom';
+import { aabbOfObb, type Obb, type Pt } from '../sim/geom';
+import type { GameMap } from '../sim/map';
 
 /** The longest piece of a band before it is bent to the ground again. */
 const STEP = 0.25;
@@ -30,4 +31,16 @@ export function outlineGeometry(rings: readonly (readonly Pt[])[], width: number
   g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
   g.setIndex(index);
   return g;
+}
+
+/** Changes when the ground under a box does: the building pads that reach it. For what follows the ground's height and must be rebuilt. */
+export function groundKey(map: Pick<GameMap, 'pads'>, box: Obb): string {
+  const at = aabbOfObb(box);
+  return map.pads
+    .filter((p) => {
+      const b = aabbOfObb(p);
+      return b.minX - p.blend <= at.maxX && b.maxX + p.blend >= at.minX && b.minY - p.blend <= at.maxY && b.maxY + p.blend >= at.minY;
+    })
+    .map((p) => `${p.x},${p.y},${p.rot},${p.w},${p.h},${p.level}`)
+    .join(';');
 }

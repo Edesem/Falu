@@ -4,6 +4,7 @@ import { cutShape, ringsOf, type Shape } from '../sim/fieldShape';
 import { planCut, planField } from '../sim/fieldWork';
 import type { GameState } from '../sim/state';
 import { markOverlay } from './aoLayer';
+import { field } from './crops';
 import { draftOutline, draftReadout, type FieldTool } from './fieldDraft';
 import { outlineGeometry } from './fieldOutline';
 import { geo, markShared } from './materials';
@@ -45,6 +46,21 @@ function changed(s: GameState, tool: FieldTool): Shape[] {
   const plan = planCut(s, points);
   if ('problem' in plan) return [];
   return plan.cuts.flatMap(({ field, kept }) => (kept.length ? (cutShape(ringsOf(field), ...kept) ?? []) : [ringsOf(field)]));
+}
+
+/**
+ * One of everything a drawing is shown with, and a harvested field for its stooks, to have their shaders built before the
+ * first drawing or autumn needs them.
+ */
+export function fieldShaders(): THREE.Group {
+  const g = new THREE.Group();
+  for (const material of [EDGE.ok, EDGE.bad, FILL.add, FILL.cut, FILL.bad, DOT]) {
+    const mesh = new THREE.Mesh(geo('draftDot', () => new THREE.SphereGeometry(0.09, 8, 6)), material);
+    markOverlay(mesh);
+    g.add(mesh);
+  }
+  field(g, { id: -1, kind: 'field', x: 0, y: 0, rot: 0, w: 3, h: 3, required: 1, progress: 1, done: true }, 'autumn', 1);
+  return g;
 }
 
 export function fieldPreview(s: GameState, tool: FieldTool, heightAt: (x: number, y: number) => number): THREE.Group {

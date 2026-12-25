@@ -55,6 +55,24 @@ export function hoverDraft(tool: FieldTool, p: Pt | null): FieldTool {
   return { ...tool, hover: p && tool.points.length ? [...tool.points, p] : undefined };
 }
 
+/** Whether the outline being pointed at has changed enough to draw again: any corner, as a rectangle's last need not move. */
+export function hoverMoved(before: Pt[] | undefined, after: Pt[] | undefined): boolean {
+  if (before?.length !== after?.length) return true;
+  return !!before && before.some((p, i) => !near(p, after![i], 0.04));
+}
+
+/** The drawing once the pointer is off it, keeping only its set corners; null when there is nothing to drop. */
+export function dropHover(tool: FieldTool): FieldTool | null {
+  return tool.hover ? { ...tool, hover: undefined } : null;
+}
+
+/** What a key does while drawing: `leave` it to whatever else has it (a dialog, a button of the bar), or null if it is none of ours. */
+export function fieldKey(key: string, { dialog, inBar }: { dialog: boolean; inBar: boolean }): 'back' | 'undo' | 'finish' | 'leave' | null {
+  const act = key === 'Escape' ? 'back' : key === 'Backspace' ? 'undo' : key === 'Enter' ? 'finish' : null;
+  // Esc presses no button, so it still drops the drawing from the bar.
+  return act && (dialog || (inBar && act !== 'back')) ? 'leave' : act;
+}
+
 const fieldsOf = (s: GameState) => s.buildings.filter((b) => b.kind === 'field');
 
 /** The nearest point to `p` on a segment. */

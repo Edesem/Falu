@@ -4,7 +4,7 @@ import { shapeArea } from '../sim/fieldShape';
 import { finishSite } from '../sim/orders';
 import type { GameState } from '../sim/state';
 import { bareWorld } from '../sim/testing/testPose';
-import { addCorner, dragRectangle, draftReadout, fieldTool, hoverDraft, snapPoint, stepBack, undoCorner } from './fieldDraft';
+import { addCorner, dragRectangle, draftReadout, dropHover, fieldKey, fieldTool, hoverDraft, hoverMoved, snapPoint, stepBack, undoCorner } from './fieldDraft';
 
 const SNAP = balance.fields.snap;
 
@@ -42,6 +42,45 @@ describe('drawing corner by corner', () => {
     expect(hoverDraft(tool, [3, 3]).hover).toEqual([[1, 1], [3, 1], [3, 3]]);
     expect(hoverDraft(tool, [3, 3]).points).toEqual(tool.points);
     expect(hoverDraft(tool, null).hover).toBeUndefined();
+  });
+});
+
+describe('the outline following the pointer', () => {
+  it('is redrawn when any corner moves, such as a rectangle pulled along its first side', () => {
+    const s = bareWorld();
+    const narrow = dragRectangle(s, [10, 10], [11, 13]);
+    const wide = dragRectangle(s, [10, 10], [16, 13]);
+    // The last corner of the two stands in the same place.
+    expect(wide.at(-1)).toEqual(narrow.at(-1));
+    expect(hoverMoved(narrow, wide)).toBe(true);
+    expect(hoverMoved(narrow, narrow.map(([x, y]): [number, number] => [x + 0.01, y]))).toBe(false);
+    expect(hoverMoved(undefined, narrow)).toBe(true);
+    expect(hoverMoved(narrow, undefined)).toBe(true);
+    expect(hoverMoved(undefined, undefined)).toBe(false);
+  });
+
+  it('is dropped when the pointer goes, leaving the corners set', () => {
+    const tool = { ...fieldTool(), points: [[1, 1]] as [number, number][], hover: [[1, 1], [3, 1]] as [number, number][] };
+    expect(dropHover(tool)).toEqual({ ...tool, hover: undefined });
+    expect(dropHover(fieldTool())).toBeNull();
+  });
+});
+
+describe('keys while drawing', () => {
+  const free = { dialog: false, inBar: false };
+
+  it('steps back, takes a corner back and finishes', () => {
+    expect(['Escape', 'Backspace', 'Enter', 'a'].map((k) => fieldKey(k, free))).toEqual(['back', 'undo', 'finish', null]);
+  });
+
+  it('leaves Enter and Backspace to a button of the bar that has the focus', () => {
+    const inBar = { dialog: false, inBar: true };
+    expect(['Escape', 'Backspace', 'Enter'].map((k) => fieldKey(k, inBar))).toEqual(['back', 'leave', 'leave']);
+  });
+
+  it('does nothing behind a dialog', () => {
+    expect(['Escape', 'Backspace', 'Enter'].map((k) => fieldKey(k, { dialog: true, inBar: false }))).toEqual(['leave', 'leave', 'leave']);
+    expect(fieldKey('Alt', { dialog: true, inBar: false })).toBeNull();
   });
 });
 

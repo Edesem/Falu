@@ -1,5 +1,7 @@
 import type { Pt } from '../sim/geom';
-import { outlineGeometry } from './fieldOutline';
+import { addBuilding } from '../sim/building';
+import { bareWorld } from '../sim/testing/testPose';
+import { groundKey, outlineGeometry } from './fieldOutline';
 
 describe('outlineGeometry', () => {
   const square: Pt[][] = [[[0, 0], [2, 0], [2, 2], [0, 2]]];
@@ -21,5 +23,17 @@ describe('outlineGeometry', () => {
     const plain = outlineGeometry(square, 0.1, () => 0).getAttribute('position').count;
     const holed = outlineGeometry([...square, [[0.5, 0.5], [0.5, 1.5], [1.5, 1.5], [1.5, 0.5]]], 0.1, () => 0);
     expect(holed.getAttribute('position').count).toBeGreaterThan(plain);
+  });
+});
+
+describe('groundKey', () => {
+  it('changes when ground is levelled beside what lies on it, and not for levelling far off', () => {
+    const s = bareWorld();
+    const field = { x: 20, y: 12, rot: 0, w: 4, h: 4 };
+    const before = groundKey(s.map, field);
+    addBuilding(s, 'well', { x: 40, y: 12, rot: 0 }, { done: true });
+    expect(groundKey(s.map, field)).toBe(before);
+    addBuilding(s, 'well', { x: 23, y: 12, rot: 0 }, { done: true });
+    expect(groundKey(s.map, field)).not.toBe(before);
   });
 });

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import * as THREE from 'three';
 import { applyCommand } from '../sim/commands';
 import { shapeDistance } from '../sim/fieldShape';
@@ -5,7 +6,7 @@ import type { Pt } from '../sim/geom';
 import { finishSite } from '../sim/orders';
 import { bareWorld } from '../sim/testing/testPose';
 import { fieldTool } from './fieldDraft';
-import { fieldPreview } from './fieldPreview';
+import { fieldPreview, fieldShaders } from './fieldPreview';
 
 const slope = (x: number) => x / 10;
 const fillOf = (g: THREE.Group) => g.getObjectByName('fill') as THREE.Mesh | undefined;
@@ -41,5 +42,26 @@ describe('the drawing on the ground', () => {
     const g = fieldPreview(sown(), { ...fieldTool(), points: [[16, 10], [18, 10]] }, slope);
     expect(fillOf(g)).toBeUndefined();
     expect(g.children.length).toBeGreaterThan(2);
+  });
+});
+
+describe('the field shaders made ready ahead', () => {
+  const materials = (o: THREE.Object3D) => {
+    const out = new Set<THREE.Material>();
+    o.traverse((c) => c instanceof THREE.Mesh && out.add(c.material as THREE.Material));
+    return out;
+  };
+
+  it('hold every material a drawing is shown with, and the stooks of a harvested field', () => {
+    const ready = fieldShaders();
+    const s = sown();
+    const L: Pt[] = [[13, 10], [16, 10], [16, 13], [13, 13]];
+    const shown = [
+      { ...fieldTool(), points: L },
+      { ...fieldTool(), points: [[10, 10], [12, 10], [12, 12]] as Pt[] },
+      { ...fieldTool('cut'), points: L.map(([x, y]): Pt => [x - 2, y]) },
+    ];
+    for (const tool of shown) for (const m of materials(fieldPreview(s, tool, slope))) expect(materials(ready)).toContain(m);
+    expect(ready.getObjectByName('stooks')).toBeInstanceOf(THREE.InstancedMesh);
   });
 });

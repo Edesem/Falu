@@ -8,6 +8,8 @@ export function FieldBar() {
   const store = useGame();
   if (tool?.type !== 'field') return null;
   const { ok, text } = draftReadout(store.state, tool);
+  // Finish builds the corners set, so it goes by them and not by what the pointer last showed.
+  const ready = tool.points.length >= 3 && draftReadout(store.state, { ...tool, hover: undefined }).ok;
   return (
     <div className="move-bar" role="status">
       <span className={ok || draftOutline(tool).length < 3 ? undefined : 'no-room'}>{text}</span>
@@ -18,7 +20,7 @@ export function FieldBar() {
       ))}
       <button
         className="small"
-        disabled={!ok || tool.points.length < 3}
+        disabled={!ready}
         onClick={() => {
           const err = finishDraft(store, tool.mode, tool.points);
           notify(err);

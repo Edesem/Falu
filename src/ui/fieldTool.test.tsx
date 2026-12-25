@@ -85,6 +85,16 @@ describe('the bar while drawing a field', () => {
     expect(tool).toBeNull();
   });
 
+  it('can finish its corners whatever the pointer last pointed at', () => {
+    // The next corner under the pointer would make the edges cross.
+    const hover: Pt[] = [...square, [14, 11]];
+    const store = show(village(), <FieldBar />, { start: { ...fieldTool(), points: square, hover } });
+    const finish = screen.getByRole('button', { name: 'Finish' }) as HTMLButtonElement;
+    expect(finish.disabled).toBe(false);
+    fireEvent.click(finish);
+    expect(store.state.buildings.filter((b) => b.kind === 'field')).toHaveLength(1);
+  });
+
   it('cannot finish what cannot be done', () => {
     show(village(), <FieldBar />, { start: fieldTool() });
     expect((screen.getByRole('button', { name: 'Finish' }) as HTMLButtonElement).disabled).toBe(true);
