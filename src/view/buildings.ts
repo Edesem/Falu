@@ -1179,6 +1179,31 @@ function patchSite(g: THREE.Group, b: Building): void {
   part(g, box(0.008, 0.008, hd * 2), rope, hw, 0.1, 0);
 }
 
+/** `patchSite` for a drawn field: a peg at every corner and the string round its outline. */
+function drawnSite(g: THREE.Group, b: Building, ground: (x: number, z: number) => number): void {
+  const [c, s] = [Math.cos(b.rot), Math.sin(b.rot)];
+  const rope = mat('#efe4c8');
+  for (const ring of b.shape!) {
+    const local = ring.map(([x, y]): [number, number] => [(x - b.x) * c + (y - b.y) * s, (y - b.y) * c - (x - b.x) * s]);
+    local.forEach((a, i) => {
+      const e = local[(i + 1) % local.length];
+      part(g, box(0.025, 0.12, 0.025), mat('#c8b28a'), a[0], ground(...a) + 0.06, a[1]);
+      // In short lengths, so the string lies with the ground.
+      const n = Math.max(1, Math.ceil(Math.hypot(e[0] - a[0], e[1] - a[1]) / 0.5));
+      for (let k = 0; k < n; k++) {
+        const from = [a[0] + ((e[0] - a[0]) * k) / n, a[1] + ((e[1] - a[1]) * k) / n] as const;
+        const to = [a[0] + ((e[0] - a[0]) * (k + 1)) / n, a[1] + ((e[1] - a[1]) * (k + 1)) / n] as const;
+        const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+        const flat = Math.hypot(dx, dz);
+        const rise = ground(...to) - ground(...from);
+        const length = part(g, box(1, 0.008, 0.008), rope, (from[0] + to[0]) / 2, (ground(...from) + ground(...to)) / 2 + 0.1, (from[1] + to[1]) / 2);
+        length.rotation.set(0, -Math.atan2(dz, dx), Math.atan2(rise, flat), 'YZX');
+        length.scale.x = Math.hypot(flat, rise);
+      }
+    });
+  }
+}
+
 /** What tells one tower apart from another: none, standing, or how far up (in tenths). */
 export function towerKey(tower: Building['tower']): string {
   if (!tower) return '';
@@ -1267,8 +1292,17 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   const fill = b.done ? 1 : Math.min(1, b.progress / b.required);
   const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green' || b.kind === 'vineyard' || b.kind === 'fishPond' || b.kind === 'orchard';
   if (patch) {
-    if (!b.done) patchSite(g, b);
-    if (b.kind === 'field') field(g, b, look.season, fill);
+    // Fields lie on the ground as it is: the drawn ones have none levelled under them.
+    const ground = (x: number, z: number) => {
+      const [c, sin] = [Math.cos(b.rot), Math.sin(b.rot)];
+      return terrainHeight(s.map, b.x + x * c - z * sin, b.y + x * sin + z * c) - g.position.y;
+    };
+    if (!b.done) {
+      if (b.shape) drawnSite(g, b, ground);
+      else patchSite(g, b);
+    }
+    // A picture of a field (the ghost, the build menu) stands on no ground of its own.
+    if (b.kind === 'field') field(g, b, look.season, fill, b.id < 0 ? undefined : ground);
     else if (b.kind === 'reedBed') reedBed(g, b, look, fill);
     else if (b.kind === 'clayPit') clayPit(g, look, fill);
     else if (b.kind === 'vineyard') vineyard(g, b, look, fill);
