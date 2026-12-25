@@ -2,6 +2,9 @@
 import * as THREE from 'three';
 import { BUILDABLE_KINDS } from '../sim/map';
 import { createInitialState } from '../sim/state';
+import { buildGhost, disposeGhost } from './buildingGhost';
+import { buildTreeLibrary } from './ezTreeLibrary';
+import { leafMaterialsMade, lindenTree, setPlantedTreeLibrary } from './plantedTrees';
 import { compileInBackground, warmUpBuildings } from './warmUp';
 
 const target = new THREE.WebGLRenderTarget(1, 1);
@@ -85,4 +88,20 @@ describe('warmUpBuildings', () => {
     await warmUpBuildings(s, async () => {}, () => false, now);
     expect(JSON.stringify(s)).toBe(before);
   });
+});
+
+describe('warming up with a village green standing', () => {
+  afterEach(() => setPlantedTreeLibrary(null));
+
+  it('frees none of the linden’s leaves, which the green in the scene still wears', async () => {
+    setPlantedTreeLibrary(buildTreeLibrary(await import('@dgreenheck/ez-tree'), 1));
+    const s = createInitialState(1, 'x');
+    lindenTree('spring');
+    const freed = vi.fn();
+    for (const m of leafMaterialsMade()) m.addEventListener('dispose', freed);
+    await warmUpBuildings(s, async () => undefined, () => false);
+    disposeGhost(buildGhost(s, 'green'));
+    expect(leafMaterialsMade()).toHaveLength(1);
+    expect(freed).not.toHaveBeenCalled();
+  }, 60_000);
 });

@@ -155,9 +155,9 @@ async function draw({ shots, W, H }) {
       scene.add(p);
     }
 
-    const camera = new THREE.PerspectiveCamera(look === 'may' ? 29 : 25, W / H, 0.1, 60);
+    const camera = new THREE.PerspectiveCamera(look === 'may' ? 33 : 25, W / H, 0.1, 60);
     camera.position.set(2.5, 3.15, 5.7);
-    camera.lookAt(0.05, look === 'may' ? 0.72 : 0.6, 0.05);
+    camera.lookAt(0.05, look === 'may' ? 1.05 : 0.6, 0.05);
     renderer.render(scene, camera);
     pictures[shot.name] = renderer.domElement.toDataURL('image/jpeg', 0.9);
   }
