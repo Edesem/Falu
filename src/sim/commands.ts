@@ -27,7 +27,7 @@ import { dismissPromotion, learnNode } from './progression';
 import { cancelTower, raiseTower } from './tower';
 import { cancelHouseUpgrade, repairHouse, upgradeHouse, type UpgradeId } from './houseUpgrades';
 import { lockProblem } from './unlocks';
-import { moveSheep, plantTree } from './nodes';
+import { clearBush, moveSheep, plantTree } from './nodes';
 import balance from './balance.json';
 import { addLog, ageGroupOf, familyOf, type Culture, type GameState, type Job, type Villager, type WorkJob, type Competition, tradeJobs } from './state';
 
@@ -43,6 +43,7 @@ export type Command =
   | { type: 'markPlot'; x: number; y: number }
   | { type: 'removePlot'; plotId: number }
   | { type: 'plantTree'; x: number; y: number }
+  | { type: 'clearBush'; id: number }
   | { type: 'moveSheep'; id: number; x: number; y: number }
   | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; rot: number; house?: HouseOptions }
   | { type: 'cancelSite'; buildingId: number }
@@ -192,6 +193,8 @@ function runCommand(state: GameState, cmd: Command): string | null {
       if (refusal === null) clearWalks(state, { x: cmd.x, y: cmd.y, rot: 0, w: trunk, h: trunk }, 'the new sapling');
       return refusal;
     }
+    case 'clearBush':
+      return clearBush(state, cmd.id);
     case 'moveSheep':
       return moveSheep(state, cmd.id, cmd.x, cmd.y);
     case 'placeBuilding':

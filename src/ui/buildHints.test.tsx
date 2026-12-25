@@ -46,4 +46,8 @@ describe('build hints', () => {
   it.each(TOOLS)('keep the keyboard wording with a mouse ($type)', (tool) => {
     expect(hint(tool, false)).toContain('Esc to stop.');
   });
+
+  it('says what clearing a bush with the Remove tool costs', () => {
+    expect(hint({ type: 'remove' }, false)).toMatch(/bush \(5 wood\)/);
+  });
 });

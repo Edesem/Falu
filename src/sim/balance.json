@@ -1075,7 +1075,8 @@
       "forestReach": 2.5,
       "homeBonus": 3.4,
       "homeReach": 6,
-      "amount": 5.5
+      "amount": 5.5,
+      "clearCost": { "wood": 5 }
     },
     "outcrop": {
       "count": 8,

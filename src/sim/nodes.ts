@@ -348,6 +348,19 @@ export function isBareBush(n: GameNode): boolean {
   return n.kind === 'bush' && n.amount <= 0;
 }
 
+/** Clears a berry bush off the map for good, for wood. Whoever was picking it moves on to the next. Returns why not, or null. */
+export function clearBush(state: GameState, id: number): string | null {
+  const bush = state.nodes.find((n) => n.id === id);
+  if (!bush || bush.kind !== 'bush') return 'Only bushes can be cleared away';
+  if (!isExplored(state, bush.x, bush.y)) return 'That is unexplored land';
+  const { wood } = N.bush.clearCost;
+  if (state.resources.wood < wood) return `Clearing a bush costs ${wood} wood`;
+  state.resources.wood -= wood;
+  // A new array, so the node index is rebuilt.
+  state.nodes = state.nodes.filter((n) => n !== bush);
+  return null;
+}
+
 /**
  * What one trip or day's work takes from a node: up to `want`, but a tree whose leftover would be under one load
  * (`minHarvest`) is taken whole, so no unreachable sliver is stranded on it.

@@ -207,6 +207,20 @@ export function Inspector() {
         </p>
         {n.kind === 'stone' && <p>Once used up, this stone is gone for good.</p>}
         {n.kind === 'sheep' && <p>Send a villager to slaughter it for meat. You can also drag it to a better spot.</p>}
+        {n.kind === 'bush' && (
+          <p>
+            <button
+              className="small"
+              onClick={() => {
+                const refusal = game.dispatch({ type: 'clearBush', id: n.id });
+                notify(refusal);
+                if (!refusal) select(null);
+              }}
+            >
+              Clear away ({fmtCost(balance.nodes.bush.clearCost)})
+            </button>
+          </p>
+        )}
         {n.kind === 'outcrop' && <p>A quarry beside it can work this rock for a long time, but not for ever.</p>}
       </section>
     );
