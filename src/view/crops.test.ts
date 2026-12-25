@@ -144,15 +144,48 @@ describe('a drawn field', () => {
     const flowers = instances(drawn(), false);
     expect(flowers.length).toBeGreaterThan(50);
     for (const p of flowers) expect(shapeDistance([p.x, p.z], L)).toBeLessThan(0.01);
-    const stooks = drawn(L, 0.3, 'autumn').children.filter((c) => c.type === 'Group');
-    expect(stooks.length).toBeGreaterThan(20);
-    for (const stook of stooks) {
-      const p = stook.getWorldPosition(new THREE.Vector3());
+    const stooks = drawn(L, 0.3, 'autumn').children.find((c) => c.name === 'stooks') as THREE.InstancedMesh;
+    expect(stooks.count).toBeGreaterThan(20);
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < stooks.count; i++) {
+      stooks.getMatrixAt(i, m);
+      const p = new THREE.Vector3().setFromMatrixPosition(m).applyMatrix4(stooks.matrixWorld);
       expect(shapeDistance([p.x, p.z], L)).toBeLessThan(-0.15);
     }
     expect(drawn(L, 0.3, 'winter').children).toHaveLength(1);
     expect(drawn(L, 0.3, 'summer', 0).children).toHaveLength(1);
     expect(instances(drawn(L, 0.3, 'summer', 0.5)).length).toBeLessThan(instances(drawn()).length * 0.7);
+  });
+});
+
+describe('a drawn field built again', () => {
+  const field3 = (shape = L) => ({ id: 3, kind: 'field', ...boxRound(shape, 0.3), shape, done: true, progress: 1, required: 1 }) as Building;
+  const build = (b: Building, season: Season, fill: number, ground = slope) => {
+    const g = new THREE.Group();
+    field(g, b, season, fill, (x, z) => ground(x, z) - 0);
+    return g;
+  };
+  /** Every number the field is drawn from: the soil's corners and colours, and where each thing stands. */
+  const picture = (g: THREE.Group) =>
+    g.children.map((c) => {
+      if (c instanceof THREE.InstancedMesh) return [c.instanceMatrix.array, c.instanceColor?.array];
+      if (c instanceof THREE.Mesh) return [c.geometry.getAttribute('position').array, c.geometry.getAttribute('color').array, c.geometry.index!.array];
+      return [c.position.toArray(), c.rotation.y];
+    });
+
+  it('looks just as one built for the first time, whatever was built before', () => {
+    const b = field3();
+    for (const [season, fill] of [['summer', 1], ['autumn', 0.4], ['spring', 0.6], ['winter', 1], ['summer', 0.2], ['autumn', 1]] as const) {
+      expect(picture(build(b, season, fill))).toEqual(picture(build(field3(L.map((r) => [...r])), season, fill)));
+    }
+  });
+
+  it('follows the ground it stands on now', () => {
+    const b = field3();
+    const flat = soilPoints(build(b, 'summer', 1, () => 0));
+    const raised = soilPoints(build(b, 'summer', 1, () => 2));
+    raised.forEach((p, i) => expect(p.y - flat[i].y).toBeCloseTo(2, 5));
+    for (const p of instances(build(b, 'summer', 1, () => 2))) expect(p.y).toBeCloseTo(2.05, 5);
   });
 });
 

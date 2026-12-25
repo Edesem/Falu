@@ -4,7 +4,7 @@ import type { Season } from '../sim/calendar';
 import { edgesOf, inShape, shapeArea, shapeDistance, type Shape } from '../sim/fieldShape';
 import type { Pt } from '../sim/geom';
 import type { Building } from '../sim/map';
-import { geo, markShared, mat, part } from './materials';
+import { geo, markShared, mat } from './materials';
 import { fbm, hash2, noise2 } from './noise';
 import { withRim } from './rimLight';
 
@@ -195,9 +195,52 @@ function onEdge(p: Pt, rings: Shape): Pt {
   return best;
 }
 
+/** An outline's edges as plain numbers (ax, ay, bx, by for each), for the many thousands of looks a field's mesh takes. */
+function edgeList(rings: Shape): Float64Array {
+  return Float64Array.from([...edgesOf(rings)].flatMap(([a, b]) => [...a, ...b]));
+}
+
+/** `shapeDistance` held to `band` either side of the edge, which is all the soil and the plants ask about. */
+function edgeSigned(edges: Float64Array, x: number, y: number, band: number): number {
+  let inside = false;
+  let near = band * band;
+  for (let i = 0; i < edges.length; i += 4) {
+    const ax = edges[i];
+    const ay = edges[i + 1];
+    const bx = edges[i + 2];
+    const by = edges[i + 3];
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    if ((ax < x - band && bx < x - band) || (ax > x + band && bx > x + band) || (ay < y - band && by < y - band) || (ay > y + band && by > y + band)) continue;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const length = dx * dx + dy * dy;
+    const t = length ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length)) : 0;
+    const ex = x - ax - dx * t;
+    const ey = y - ay - dy * t;
+    near = Math.min(near, ex * ex + ey * ey);
+  }
+  const d = Math.sqrt(near);
+  // On the edge counts as in the field.
+  return inside || d < 1e-9 ? -d : d;
+}
+
+/** Past this far from the edge the soil's rim is at its full height. */
+const RIM_BAND = 0.2;
+
+/** A drawn field's soil but for what the season and the ground add: where its corners are, how high and how shaded. */
+interface SoilLayout {
+  x: Float64Array;
+  z: Float64Array;
+  lift: Float64Array;
+  /** Per corner: how much of the dry brown, how far down the furrow, and its own brightness. */
+  shade: Float64Array;
+  index: number[];
+}
+
 /** `soilGeometry` for a drawn field: a lattice along its furrows cut to the outline, with the soft rim at its edges and holes only. */
-function drawnSoil(frame: Frame, season: Season, ground: Ground): THREE.BufferGeometry {
+function soilLayout(frame: Frame): SoilLayout {
   const { rings } = frame;
+  const edges = edgeList(rings);
   const xs = rings[0].map((p) => p[0]);
   const zs = rings[0].map((p) => p[1]);
   const coarse = shapeArea(rings) > SOIL_STEP.fine ? 2 : 1;
@@ -210,12 +253,12 @@ function drawnSoil(frame: Frame, season: Season, ground: Ground): THREE.BufferGe
   const cols = i1 - i0 + 1;
   const outside = new Float32Array(cols * (j1 - j0 + 1));
   for (let j = j0; j <= j1; j++)
-    for (let i = i0; i <= i1; i++) outside[(j - j0) * cols + i - i0] = shapeDistance([i * du - frame.u, j * dv - frame.v], rings);
+    for (let i = i0; i <= i1; i++) outside[(j - j0) * cols + i - i0] = edgeSigned(edges, i * du - frame.u, j * dv - frame.v, RIM_BAND);
 
-  const { wet, dry, furrow } = soilColours(season);
-  const c = new THREE.Color();
-  const at: number[] = [];
-  const colour: number[] = [];
+  const xAt: number[] = [];
+  const zAt: number[] = [];
+  const lifts: number[] = [];
+  const shade: number[] = [];
   const index: number[] = [];
   const made = new Int32Array(outside.length).fill(-1);
   const vertex = (i: number, j: number): number => {
@@ -234,13 +277,12 @@ function drawnSoil(frame: Frame, season: Season, ground: Ground): THREE.BufferGe
     const ridge = 0.5 + 0.5 * Math.cos(along * Math.PI * 2);
     const rim = Math.min(1, Math.max(0, -d / 0.12 + (noise2(wx * 6, wz * 6, 7) - 0.5) * 0.8));
     const lump = (fbm(wx * 3, wz * 3, 2, 44) - 0.5) * 0.02;
-    at.push(x, ground(x, z) + (0.02 + ridge * 0.035 + lump) * rim + 0.005, z);
+    xAt.push(x);
+    zAt.push(z);
+    lifts.push((0.02 + ridge * 0.035 + lump) * rim + 0.005);
     const n = fbm(wx * 1.5, wz * 1.5, 3, 17);
-    c.copy(wet).lerp(dry, Math.min(1, Math.max(0, (n - 0.3) * 1.8)));
-    c.lerp(furrow, (1 - ridge) * 0.5);
-    c.multiplyScalar(0.92 + hash2(i + i0, j + j0, 3) * 0.16);
-    colour.push(c.r, c.g, c.b);
-    return (made[k] = at.length / 3 - 1);
+    shade.push(Math.min(1, Math.max(0, (n - 0.3) * 1.8)), (1 - ridge) * 0.5, 0.92 + hash2(i + i0, j + j0, 3) * 0.16);
+    return (made[k] = xAt.length - 1);
   };
   const triangle = (...corners: [number, number][]) => {
     if (corners.every(([i, j]) => outside[j * cols + i] >= 0)) return;
@@ -251,9 +293,27 @@ function drawnSoil(frame: Frame, season: Season, ground: Ground): THREE.BufferGe
       triangle([i, j], [i, j + 1], [i + 1, j]);
       triangle([i, j + 1], [i + 1, j + 1], [i + 1, j]);
     }
+  return { x: Float64Array.from(xAt), z: Float64Array.from(zAt), lift: Float64Array.from(lifts), shade: Float64Array.from(shade), index };
+}
+
+/** The soil laid on the ground as it is now, in the season's colours. */
+function drawnSoil({ x, z, lift, shade, index }: SoilLayout, season: Season, ground: Ground): THREE.BufferGeometry {
+  const { wet, dry, furrow } = soilColours(season);
+  const c = new THREE.Color();
+  const at = new Float32Array(x.length * 3);
+  const colour = new Float32Array(x.length * 3);
+  for (let i = 0; i < x.length; i++) {
+    at[i * 3] = x[i];
+    at[i * 3 + 1] = ground(x[i], z[i]) + lift[i];
+    at[i * 3 + 2] = z[i];
+    c.copy(wet).lerp(dry, shade[i * 3]);
+    c.lerp(furrow, shade[i * 3 + 1]);
+    c.multiplyScalar(shade[i * 3 + 2]);
+    c.toArray(colour, i * 3);
+  }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
+  g.setAttribute('position', new THREE.BufferAttribute(at, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(colour, 3));
   g.setIndex(index);
   g.computeVertexNormals();
   return g;
@@ -286,17 +346,18 @@ function squarePlants(b: Building, w: number, d: number, per: number, fill: numb
   return out;
 }
 
-/** The plants of a drawn field, in the same rows, as far across it as has been sown. */
-function drawnPlants(frame: Frame, spacing: number, fill: number): Plant[] {
+/** Every plant a drawn field can grow, row by row, and the row each is in. */
+function drawnPlants(frame: Frame, spacing: number): { plants: Plant[]; rows: number[]; first: number; last: number } {
   const { rings } = frame;
+  const edges = edgeList(rings);
   const xs = rings[0].map((p) => p[0]);
   const zs = rings[0].map((p) => p[1]);
   const first = Math.floor((Math.min(...zs) + frame.v) * 6);
   const last = Math.ceil((Math.max(...zs) + frame.v) * 6);
-  const rows = Math.ceil((last - first) * fill);
   const keep = Math.min(1, (MAX_PLANTS * 0.97 * spacing) / (shapeArea(rings) * 12));
-  const out: Plant[] = [];
-  for (let r = first; r < first + rows; r++)
+  const plants: Plant[] = [];
+  const rows: number[] = [];
+  for (let r = first; r < last; r++)
     for (let i = Math.floor((Math.min(...xs) + frame.u) / spacing); i * spacing <= Math.max(...xs) + frame.u; i++)
       for (let a = 0; a < 2; a++) {
         const j = i * 2 + a;
@@ -305,9 +366,45 @@ function drawnPlants(frame: Frame, spacing: number, fill: number): Plant[] {
         const wz = (r + 0.5) / 6 + (a - 0.5) * 0.045 + (hash2(j, r, 2) - 0.5) * 0.03;
         const x = wx - frame.u;
         const z = wz - frame.v;
-        if (out.length < MAX_PLANTS && shapeDistance([x, z], rings) < -0.04) out.push({ x, z, wx, wz, rand: (n) => hash2(j, r, n) });
+        if (plants.length < MAX_PLANTS && edgeSigned(edges, x, z, 0.05) < -0.04) {
+          plants.push({ x, z, wx, wz, rand: (n) => hash2(j, r, n) });
+          rows.push(r);
+        }
       }
-  return out;
+  return { plants, rows, first, last };
+}
+
+/**
+ * What of a drawn field's look depends on its outline alone, worked out once however often it is drawn again: as it is
+ * sown and as the seasons turn. Shapes are never edited in place, so a changed field has a new one.
+ */
+interface Layout {
+  /** The pose the frame was made from: the same outline turned another way is laid out afresh. */
+  pose: string;
+  frame: Frame;
+  soil?: SoilLayout;
+  plants: Map<number, ReturnType<typeof drawnPlants>>;
+  flowers?: Bloom[];
+  stooks?: Stook[];
+}
+
+const layouts = new WeakMap<Shape, Layout>();
+
+function layoutOf(b: Building): Layout {
+  const pose = `${b.x},${b.y},${b.rot}`;
+  let known = layouts.get(b.shape!);
+  if (known?.pose !== pose) layouts.set(b.shape!, (known = { pose, frame: frameOf(b), plants: new Map() }));
+  return known;
+}
+
+/** The plants as far across the field as has been sown. */
+function sownPlants(layout: Layout, spacing: number, fill: number): Plant[] {
+  let all = layout.plants.get(spacing);
+  if (!all) layout.plants.set(spacing, (all = drawnPlants(layout.frame, spacing)));
+  if (fill >= 1) return all.plants;
+  const end = all.first + Math.ceil((all.last - all.first) * fill);
+  const sown = all.rows.findIndex((r) => r >= end);
+  return sown < 0 ? all.plants : all.plants.slice(0, sown);
 }
 
 /**
@@ -318,8 +415,8 @@ function drawnPlants(frame: Frame, spacing: number, fill: number): Plant[] {
 export function field(g: THREE.Group, b: Building, season: Season, fill: number, ground: Ground = level): void {
   const w = b.w - 0.1;
   const d = b.h - 0.1;
-  const frame = b.shape ? frameOf(b) : undefined;
-  const soil = new THREE.Mesh(frame ? drawnSoil(frame, season, ground) : soilGeometry(b, w, d, season, ground), mat('#ffffff', { vertex: true }));
+  const layout = b.shape ? layoutOf(b) : undefined;
+  const soil = new THREE.Mesh(layout ? drawnSoil((layout.soil ??= soilLayout(layout.frame)), season, ground) : soilGeometry(b, w, d, season, ground), mat('#ffffff', { vertex: true }));
   soil.receiveShadow = true;
   soil.userData.ownGeometry = true;
   g.add(soil);
@@ -330,7 +427,7 @@ export function field(g: THREE.Group, b: Building, season: Season, fill: number,
   const strength = summer ? 0.09 : 0.05;
   const material = summer ? swayMaterial('wheat', '#ffffff', strength) : swayMaterial(spring ? 'shoot' : 'stubble', spring ? '#ffffff' : '#e8d9a0', strength);
   const density = summer ? 40 : 20;
-  const plants = frame ? drawnPlants(frame, 1 / density, fill) : squarePlants(b, w, d, Math.round(w * density), fill);
+  const plants = layout ? sownPlants(layout, 1 / density, fill) : squarePlants(b, w, d, Math.round(w * density), fill);
   const inst = new THREE.InstancedMesh(geometry, material, plants.length);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -359,8 +456,8 @@ export function field(g: THREE.Group, b: Building, season: Season, fill: number,
   g.add(inst);
 
   if (fill < 1) return;
-  if (summer) flowers(g, frame ? drawnFlowers(frame) : squareFlowers(b, w, d), ground);
-  if (season === 'autumn') stooks(g, frame ? drawnStooks(frame) : squareStooks(b, w, d), ground);
+  if (summer) flowers(g, layout ? (layout.flowers ??= drawnFlowers(layout.frame)) : squareFlowers(b, w, d), ground);
+  if (season === 'autumn') stooks(g, layout ? (layout.stooks ??= drawnStooks(layout.frame)) : squareStooks(b, w, d), ground);
 }
 
 interface Bloom {
@@ -444,22 +541,34 @@ function drawnStooks(frame: Frame): Stook[] {
   return out;
 }
 
+/** One stook: five sheaves leaning together under a cap, as one shape, so a field of them is one draw and no merging. */
+function stookStraw(): THREE.BufferGeometry {
+  return geo('stookStraw', () => {
+    const sheaf = new THREE.CylinderGeometry(0.018, 0.028, 0.17, 6).translate(0, 0.085, 0);
+    const lean = new THREE.Euler();
+    const parts = Array.from({ length: 5 }, (_, i) => {
+      const a = (i / 5) * Math.PI * 2;
+      lean.set(Math.sin(a) * 0.28, 0, -Math.cos(a) * 0.28);
+      return sheaf.clone().applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(lean).setPosition(Math.cos(a) * 0.025, 0, Math.sin(a) * 0.025));
+    });
+    parts.push(new THREE.ConeGeometry(0.05, 0.07, 6).translate(0, 0.19, 0));
+    return mergeGeometries(parts)!;
+  });
+}
+
 /** After the harvest: sheaves stood together in stooks, in loose rows. */
 function stooks(g: THREE.Group, at: Stook[], ground: Ground): void {
-  const sheaf = geo('sheaf', () => new THREE.CylinderGeometry(0.018, 0.028, 0.17, 6).translate(0, 0.085, 0));
-  const straw = mat('#d6b867', { map: 'thatch' });
-  const tie = mat('#9a7a3a');
-  for (const { x, z, turn } of at) {
-    const stook = new THREE.Group();
-    stook.position.set(x, ground(x, z) + 0.04, z);
-    stook.rotation.y = turn;
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      const m = part(stook, sheaf, straw, Math.cos(a) * 0.025, 0, Math.sin(a) * 0.025);
-      m.rotation.set(Math.sin(a) * 0.28, 0, -Math.cos(a) * 0.28);
-    }
-    part(stook, geo('stookCap', () => new THREE.ConeGeometry(0.05, 0.07, 6)), straw, 0, 0.19, 0);
-    part(stook, geo('stookTie', () => new THREE.TorusGeometry(0.026, 0.006, 4, 8)), tie, 0, 0.13, 0, [Math.PI / 2, 0, 0]);
-    g.add(stook);
+  const tie = geo('stookTie', () => new THREE.TorusGeometry(0.026, 0.006, 4, 8).rotateX(Math.PI / 2).translate(0, 0.13, 0));
+  const meshes = [new THREE.InstancedMesh(stookStraw(), mat('#d6b867', { map: 'thatch' }), at.length), new THREE.InstancedMesh(tie, mat('#9a7a3a'), at.length)];
+  const m = new THREE.Matrix4();
+  at.forEach(({ x, z, turn }, i) => {
+    m.makeRotationY(turn).setPosition(x, ground(x, z) + 0.04, z);
+    for (const inst of meshes) inst.setMatrixAt(i, m);
+  });
+  for (const inst of meshes) {
+    inst.name = 'stooks';
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+    g.add(inst);
   }
 }
