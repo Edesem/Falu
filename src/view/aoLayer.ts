@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * The layer for game overlays (selection ring, placement fill, path ribbon, badges, idle markers), and the smoke,
+ * The layer for game overlays (move marker, placement fill, path ribbon, badges, idle markers), and the smoke,
  * snow and birds drawn with them. The screen effects draw it after the ambient occlusion, so the occlusion never
  * dims the signals the player reads, and the scene depth the occlusion reads never holds it.
  */
