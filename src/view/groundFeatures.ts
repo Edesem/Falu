@@ -27,6 +27,9 @@ const aabbOfPoints = (points: readonly Pt[], pad = 0): Aabb => ({
 });
 const poseKey = (o: Obb) => hashOf([o.x, o.y, o.rot, o.w, o.h]);
 
+/** How many of a path's segments make one stretch. */
+const STRETCH = 12;
+
 /** Side of the blocks the trees are grouped in, so a changed tree dirties a block rather than the whole forest. */
 const BLOCK = 4;
 
@@ -38,9 +41,13 @@ export function groundFeatures(s: GameState): Feature[] {
   const out: Feature[] = [];
   // The found neighbouring villages have lanes, plots and buildings of their own.
   const around = foundLayouts(s).map(({ layout }) => layout);
+  // A path is taken a stretch at a time, so that laying more of a long one repaints only its new end.
   for (const p of [...s.map.paths, ...around.flatMap((l) => l.lanes)]) {
     const line = laidSamples(p);
-    if (line.length > 1) out.push({ id: `path:${p.id}`, hash: `${p.width}:${Math.floor(p.built ?? -1)}:${pathKey(p.points)}`, box: aabbOfPoints(line, p.width / 2) });
+    for (let i = 0; i + 1 < line.length; i += STRETCH) {
+      const part = line.slice(i, i + STRETCH + 1);
+      out.push({ id: `path:${p.id}:${i / STRETCH}`, hash: `${p.width}:${pathKey(part)}`, box: aabbOfPoints(part, p.width / 2) });
+    }
   }
   for (const p of [...s.plots, ...around.flatMap((l) => l.plots)]) out.push({ id: `plot:${p.id}`, hash: `${poseKey(p)}:${plotUnbuilt(p)}`, box: aabbOfObb(p) });
   s.map.regions.forEach((r, i) => out.push({ id: `region:${i}:${r.kind}`, hash: pathKey(r.points), box: aabbOfPoints(r.points) }));

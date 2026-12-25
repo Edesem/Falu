@@ -14,6 +14,8 @@ export interface SplatInput {
   polylines: Point[][];
   /** Half the path width, in world units. */
   halfWidth: number;
+  /** Each polyline's own half width, where it is not `halfWidth`. */
+  halfWidths?: number[];
   /** Half the width of the soft edge band, in world units. */
   soft: number;
   /** Pixels per world unit (groundWeights.ts WEIGHT_PX). */
@@ -50,18 +52,20 @@ export function coverage(d: number, halfWidth: number, soft: number, noise = 0.5
  * Splats every polyline segment into `out`, visiting only pixels inside the segment's
  * bounding box grown by halfWidth + soft (clipped to rect and buffers). Pixel (ix, iy)
  * samples world point (ix / px, iy / px), matching groundWeights.ts. Keeps the per-pixel minimum
- * distance and the arc-length parameter at the nearest point.
+ * distance and the arc-length parameter at the nearest point. A wider or narrower line has the difference taken off its distances,
+ * so `coverage` at `halfWidth` gives every line its own width.
  */
 export function splatPaths(input: SplatInput, out: SplatBuffers): void {
-  const { polylines, halfWidth, soft, px, rect, width, height } = input;
-  const reach = halfWidth + soft;
+  const { polylines, halfWidth, halfWidths, soft, px, rect, width, height } = input;
   const cx0 = Math.max(0, rect.x0);
   const cy0 = Math.max(0, rect.y0);
   const cx1 = Math.min(width, rect.x1);
   const cy1 = Math.min(height, rect.y1);
   const { dist, along } = out;
 
-  for (const line of polylines) {
+  for (const [n, line] of polylines.entries()) {
+    const extra = (halfWidths?.[n] ?? halfWidth) - halfWidth;
+    const reach = halfWidth + extra + soft;
     let base = 0;
     for (let s = 0; s < Math.max(1, line.length - 1); s++) {
       if (line.length === 0) break;
@@ -82,7 +86,7 @@ export function splatPaths(input: SplatInput, out: SplatBuffers): void {
           const t = len2 > 0 ? Math.min(1, Math.max(0, ((wx - ax) * dx + (wy - ay) * dy) / len2)) : 0;
           const ex = wx - (ax + dx * t);
           const ey = wy - (ay + dy * t);
-          const d = Math.sqrt(ex * ex + ey * ey);
+          const d = Math.sqrt(ex * ex + ey * ey) - extra;
           const i = iy * width + ix;
           if (d < dist[i]) {
             dist[i] = d;

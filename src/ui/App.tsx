@@ -18,6 +18,7 @@ import { Hints } from './Hints';
 import { useIsPhone } from './device';
 import { MarketDay } from './MarketDay';
 import { Notice } from './Notice';
+import { PathBrushBar } from './PathBrushBar';
 import { RightColumn } from './RightColumn';
 import { UnlockCelebration } from './UnlockCelebration';
 import { TierUp } from './TierUp';
@@ -88,6 +89,7 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
             <GoalsStrip />
             <RightColumn />
             <Notice />
+            <PathBrushBar />
             <DayBanner />
             <SavedMessage />
             <UnlockCelebration />
