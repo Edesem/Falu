@@ -75,7 +75,7 @@ const ALWAYS: readonly Thing[] = [
 ];
 const EASTER: readonly Thing[] = [middle(0.3), SIDE_TABLE, [-1.16, 1.2, 0.1], [1.24, 0.66, 0.1], ...GARLAND_POLES];
 
-/** What each festival can put on the green (`view/greenModel.ts` draws it), whether or not it was paid for. */
+/** What each festival can put on the green (`view/greenDress.ts` draws it), whether or not it was paid for. */
 const THINGS: Record<string, readonly Thing[]> = {
   harvest: [[1.4, 0.28, 0.2], [1.36, 1.36, 0.2], [-1.3, 1.42, 0.2], [-0.03, -1, 0.26, 0.24], SIDE_TABLE, ...GARLAND_POLES],
   easter: EASTER,
