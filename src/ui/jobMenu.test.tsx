@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
+import balance from '../sim/balance.json';
 import { openMarket } from '../sim/market';
 import type { GameState } from '../sim/state';
 import { GameStore } from '../sim/store';
@@ -100,9 +101,19 @@ describe('the job menu offers only jobs the villager can take now', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
-  it('gives a child no job menu', () => {
+  it('gives a child of working age the job menu, and sets the job picked in it', () => {
     const { store, a } = village();
-    a.age = 12;
+    addSheepfold(store.state);
+    a.age = balance.work.minWorkingAge;
+    show(store, { type: 'villager', id: a.id });
+    fireEvent.click(jobMenu());
+    fireEvent.click(screen.getByRole('option', { name: 'Shepherd' }));
+    expect(a.job).toBe('shepherd');
+  });
+
+  it('gives a child too young to work no job menu', () => {
+    const { store, a } = village();
+    a.age = balance.work.minWorkingAge - 1;
     show(store, { type: 'villager', id: a.id });
     expect(screen.queryByLabelText('Job')).toBeNull();
   });
