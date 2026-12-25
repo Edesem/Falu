@@ -13,6 +13,7 @@ import { hoursOn, leaveWorkOn } from './dayHours';
 import { doorPoint, gatherSpot, homePoint, standingSpot, builderSpot, yardOf, yardPoint, houseSpot, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, setOutToday, WORK_DAY, bedOf, wayTo, staysPut } from './orders';
 import type { Spot } from './doors';
 import { buildSpot, edgeSpot, slotPoint } from './slots';
+import { companySpot, STAGE_HOLDS, stageSpot } from './greenLayout';
 import { hasWayOut } from './pathfinding';
 import { builderSite } from './houseUpgrades';
 import { pavingSpot } from './roadwork';
@@ -138,6 +139,8 @@ export function workplaceOf(s: GameState, v: Villager): Point {
   const place = sharedPlace(s, v, v.job, WORK_BUILDING[v.job] ?? null);
   if (!place) return homeOf(s, v);
   const { building: b, slot } = place;
+  // Musicians practise on the green's stage; more of them than it holds, on the grass.
+  if (b.kind === 'green') return stageSpot(b, slot) ?? companySpot(b, slot, true);
   // Walls are worked from outside; only open ground is stood in.
   return WORKED_INSIDE.includes(b.kind) ? slotPoint(b, slot) : edgeSpot(s, b, slot);
 }
@@ -255,15 +258,30 @@ function carolSpot(s: GameState, v: Villager, dayFraction: number, begins = hour
   return spread(s, route[0], v);
 }
 
-/** Where one of the festival's company stands round the green, spread out like the fonó's. */
+/** Whether this villager is one of those who dance: the young singles. */
+const dances = (v: Villager): boolean => v.age >= balance.fono.minAge && isYoung(v);
+
+/** Where one of the festival's company stands: the musicians on the green's stage, the dancers in the ring, the others round it. */
 function greenSpot(s: GameState, v: Villager): Point | null {
   if (!festivalGathering(s, v)) return null;
   const green = s.buildings.find((b) => b.kind === 'green' && b.done);
   if (!green) return null;
-  const angle = v.id * 2.4;
-  const r = 1.1 + 0.15 * (v.id % 3);
-  const [x, y]: Point = [green.x + Math.cos(angle) * r, green.y + Math.sin(angle) * r];
-  return hasWayOut(s, [x, y]) ? [x, y] : edgeSpot(s, green, v.id);
+  // Their place among those who do the same: everyone counts, there or not, so sending one away moves nobody else.
+  const part = (o: Villager) => (o.job === 'musician' ? 'play' : dances(o) ? 'dance' : 'watch');
+  const mine = part(v);
+  let slot = 0;
+  for (const o of s.villagers) {
+    if (o === v) break;
+    if (part(o) === mine) slot++;
+  }
+  // Musicians the stage has no room for join the dancers, after the last of them.
+  const among = mine === 'play' ? slot - STAGE_HOLDS + s.villagers.filter((o) => part(o) === 'dance').length : slot;
+  const at = (mine === 'play' ? stageSpot(green, slot) : undefined) ?? companySpot(green, among, mine !== 'watch', festivalIdToday(s));
+  // The company reaches past the edge of the green, where a house or a plot may stand.
+  const plots = s.plots as unknown as Building[];
+  const room = balance.orders.collision.bodyRadius;
+  const open = !inSolid(s.buildings, ...at, room) && !inSolid(plots, ...at, room) && hasWayOut(s, at);
+  return open ? at : edgeSpot(s, green, v.id, plots);
 }
 
 /** Whether this villager is dancing at the green at this fraction of the day: the young singles and the musicians, while the gathering lasts. */
@@ -271,7 +289,7 @@ export function festivalDancing(s: GameState, v: Villager, dayFraction: number):
   if (!festivalGathering(s, v) || dayFraction < hoursOn(s.day).gatherAt || dayFraction >= partsAt(s)) return false;
   // Nobody dances while the parade is out.
   if (paradeToday(s) && dayFraction < balance.festival.parade.until && paradeRoute(s).length > 0) return false;
-  return v.job === 'musician' || (v.age >= balance.fono.minAge && isYoung(v));
+  return v.job === 'musician' || dances(v);
 }
 
 /** Whether this musician is out with the parade, playing as they walk. */

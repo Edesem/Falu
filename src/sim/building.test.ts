@@ -121,16 +121,16 @@ describe('placing buildings', () => {
 
   it('the village green must be next to the street', () => {
     const s = rich();
-    expect(placementProblem(s, 'green', { x: 21, y: 17, rot: 0 })).toMatch(/street/);
-    // A 2x2 green just south of the path (y = 13.5): its edge 0.15 clear of the path's edge.
-    expect(placementProblem(s, 'green', { x: 22, y: 15.35, rot: 0 })).toBeNull();
+    expect(placementProblem(s, 'green', { x: 21, y: 17.5, rot: 0 })).toMatch(/street/);
+    // A 3x3 green just south of the path (y = 13.5): its edge 0.15 clear of the path's edge.
+    expect(placementProblem(s, 'green', { x: 22, y: 15.85, rot: 0 })).toBeNull();
   });
 
   it('buildings cannot overlap', () => {
     const s = rich();
-    expect(placeBuilding(s, 'green', 22, 15.35, 0)).toBeNull();
-    expect(placementProblem(s, 'green', { x: 22, y: 15.35, rot: 0 })).not.toBeNull();
-    expect(placementProblem(s, 'green', { x: 22.5, y: 15.35, rot: 0.3 })).not.toBeNull();
+    expect(placeBuilding(s, 'green', 22, 15.85, 0)).toBeNull();
+    expect(placementProblem(s, 'green', { x: 22, y: 15.85, rot: 0 })).not.toBeNull();
+    expect(placementProblem(s, 'green', { x: 22.5, y: 15.85, rot: 0.3 })).not.toBeNull();
   });
 });
 
@@ -490,16 +490,16 @@ describe('hasSpot on a diagonal path', () => {
     const tau: [number, number] = [Math.cos(angle), Math.sin(angle)];
     const n: [number, number] = [-Math.sin(angle), Math.cos(angle)];
     const P0 = { x: 18, y: 14 };
-    // The path runs 1.7 beside the lattice point P0; walls of stones 3.2 either side of it leave a corridor so tight
+    // The path runs 2.2 beside the lattice point P0; walls of stones 4.2 either side of it leave a corridor so tight
     // that only a box lined up with the path fits, and only with its centre near P0.
-    const start: [number, number] = [P0.x - 1.7 * n[0] - 25 * tau[0], P0.y - 1.7 * n[1] - 25 * tau[1]];
-    const end: [number, number] = [P0.x - 1.7 * n[0] + 25 * tau[0], P0.y - 1.7 * n[1] + 25 * tau[1]];
+    const start: [number, number] = [P0.x - 2.2 * n[0] - 25 * tau[0], P0.y - 2.2 * n[1] - 25 * tau[1]];
+    const end: [number, number] = [P0.x - 2.2 * n[0] + 25 * tau[0], P0.y - 2.2 * n[1] + 25 * tau[1]];
     s.map.paths.push({ id: 500, points: [start, end], width: 1.1 });
     let id = 600;
-    for (const side of [3.2, -3.2]) {
+    for (const side of [4.2, -4.2]) {
       for (let t = -25; t <= 25; t += 0.4) {
-        const x = P0.x - 1.7 * n[0] + side * n[0] + t * tau[0];
-        const y = P0.y - 1.7 * n[1] + side * n[1] + t * tau[1];
+        const x = P0.x - 2.2 * n[0] + side * n[0] + t * tau[0];
+        const y = P0.y - 2.2 * n[1] + side * n[1] + t * tau[1];
         s.nodes.push({ id: id++, kind: 'stone', x, y, amount: 10 });
       }
     }

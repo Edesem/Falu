@@ -20,6 +20,7 @@ import { laidSamples } from '../sim/paths';
 import balance from '../sim/balance.json';
 import { dirtyRect, type Feature } from './dirtyRect';
 import { densityAt, forestDensity, wildTrees, type DensityGrid } from './forestDensity';
+import { greenWorn } from './greenGround';
 import { groundFeatures } from './groundFeatures';
 import { meadowColor, weightAtDistance } from './groundColor';
 import { createKeyedMemo, createScratch, fillRect, treeSignature } from './paintCache';
@@ -231,6 +232,8 @@ export function updateGroundWeights(
         }
       }
   }
+  // The earth they dance on, on every green.
+  const greens = s.buildings.filter((b) => b.kind === 'green' && b.done);
   const pathHalf = balance.paths.width / 2;
   const pathSoft = balance.paths.softEdge;
 
@@ -240,7 +243,8 @@ export function updateGroundWeights(
       const x = (tx + 0.5) / WEIGHT_PX;
       const i = ty * W + tx;
       const pd = pathDist[i];
-      const path = pd < pathHalf + pathSoft ? coverage(pd, pathHalf, pathSoft) : 0;
+      let path = pd < pathHalf + pathSoft ? coverage(pd, pathHalf, pathSoft) : 0;
+      for (const b of greens) if (Math.abs(x - b.x) < b.w && Math.abs(y - b.y) < b.h) path = Math.max(path, greenWorn(b, x, y));
       const lakeW = Math.max(regionWeight(lakeNear, x, y), banks ? banks[i] : 0);
       const pitW = lakeW > 0.999 ? 0 : regionWeight(pitNear, x, y);
       const gardenW = garden[i];
