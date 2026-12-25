@@ -299,7 +299,7 @@ Dividers inside a panel are 3px dashed lines in Ink at 35%.
 - Prices are a table: picture and name, how much you have, the Buy and Sell keys, how much is left today. Rows stripe in Ink at 7%, and the keys have a 1px drop so ten rows stay calm.
 - What the village is short of (`src/sim/stockWarnings.ts`: runs out within a season, not enough for the winter, or not enough reed, clay or stone for a house) stands in the head as small keys, picture and amount in red; one press opens the cheapest village with the focus on its Buy key. The same amounts are red with a warning triangle in the table. A refusal is said over this strip.
 - Money always wears the coin (`Coin` in `icons.tsx`: Foothill with an Ink rim). What you pay is red with a minus, what you get is green with a plus.
-- Every good has its own icon on its own colour plate (`.good-icon[data-good]`). Food (a roast leg), wood (three trunks seen from a corner), cloth (striped weave over a rail) and wine (a bottle) are coloured pictures on a 12 x 12 grid that fills the plate (`src/ui/goodPictures.tsx`), because one colour on 9 x 9 could not tell them apart.
+- Every good has its own icon on its own colour plate (`.good-icon[data-good]`). All are one-colour Ink icons on the 9 x 9 grid (`GOOD_ICONS` in `src/ui/goodIcons.tsx`); only the plate behind them has a colour. No good gets a many-coloured picture.
 - "Plenty" (Forest) and "Wanted" (Ink) tags name the village's surplus and want. A star marks a price no other village betters. Longer explanation sits behind the "?" key.
 
 ### Panel
