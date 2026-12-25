@@ -46,9 +46,8 @@ function ghostMaterial(m: THREE.Material): THREE.Material {
   return c;
 }
 
-/** A finished, empty building of this kind (with the tower of the one being moved) as a see-through model, made at the origin. Free it with `disposeGhost`. */
-export function buildGhost(s: GameState, kind: BuildingKind, house?: HouseOptions, tower?: Building['tower']): THREE.Group {
-  const [w, h] = BUILDING_SPECS[kind].size;
+/** A finished, empty building of this kind (with the tower and size of the one being moved) as a see-through model, made at the origin. Free it with `disposeGhost`. */
+export function buildGhost(s: GameState, kind: BuildingKind, house?: HouseOptions, tower?: Building['tower'], [w, h]: readonly [number, number] = BUILDING_SPECS[kind].size): THREE.Group {
   const b: Building = { id: -1, kind, x: 0, y: 0, rot: 0, w, h, required: 1, progress: 1, done: true, house: kind === 'house' ? { ...DEFAULT_HOUSE, ...house } : undefined, tower };
   const model = buildingModelUnmerged(s, b, { season: calendarOf(s.day).season, inhabited: false, festive: false, home: houseHome(s, b), stitchers: kind === 'embroideryWorkshop' ? villageStitchers(s) : undefined });
   model.userData = {}; // no building id: the pointer must never pick the ghost

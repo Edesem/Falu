@@ -166,3 +166,15 @@ describe('the ghost of a house in a Saxon village', () => {
     expect(ghostKey('house', undefined, 'summer', undefined, undefined, undefined, true)).not.toBe(ghostKey('house', undefined, 'summer'));
   });
 });
+
+describe('the ghost of a green from an older village', () => {
+  it('is as small as the green', () => {
+    const s = createInitialState(1, 'x');
+    const stage = (size?: readonly [number, number]) => {
+      const ghost = buildGhost(s, 'green', undefined, undefined, size);
+      ghost.updateMatrixWorld(true);
+      return new THREE.Box3().setFromObject(ghost.getObjectByName('stage')!).getSize(new THREE.Vector3()).x;
+    };
+    expect(stage([2, 2]) / stage()).toBeCloseTo(2 / 3);
+  });
+});

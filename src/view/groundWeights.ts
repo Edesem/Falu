@@ -21,6 +21,7 @@ import { wearCells, wearGrid } from '../sim/wear';
 import balance from '../sim/balance.json';
 import { dirtyRect, type Feature } from './dirtyRect';
 import { densityAt, forestDensity, wildTrees, type DensityGrid } from './forestDensity';
+import { greenWorn } from './greenGround';
 import { groundFeatures } from './groundFeatures';
 import { meadowColor, weightAtDistance } from './groundColor';
 import { createKeyedMemo, createScratch, fillRect, treeSignature } from './paintCache';
@@ -261,6 +262,8 @@ export function updateGroundWeights(
       }
     }
   }
+  // The greens near the rect, for the earth they dance on.
+  const greens = s.buildings.filter((b) => b.kind === 'green' && b.done);
   const pathHalf = balance.paths.width / 2;
   const pathSoft = balance.paths.softEdge;
 
@@ -272,7 +275,8 @@ export function updateGroundWeights(
       const pd = pathDist[i];
       const made = pd < pathHalf + pathSoft ? coverage(pd, pathHalf, pathSoft) : 0;
       // Worn ground is a weaker, softer path: it shows once the wear passes `visibleFrom` and never gets past `dirtMax`.
-      const path = Math.max(made, wearDirt(worn[i]));
+      let path = Math.max(made, wearDirt(worn[i]));
+      for (const b of greens) if (Math.abs(x - b.x) < b.w && Math.abs(y - b.y) < b.h) path = Math.max(path, greenWorn(b, x, y));
       const lakeW = Math.max(regionWeight(lakeNear, x, y), banks ? banks[i] : 0);
       const pitW = lakeW > 0.999 ? 0 : regionWeight(pitNear, x, y);
       const gardenW = garden[i];

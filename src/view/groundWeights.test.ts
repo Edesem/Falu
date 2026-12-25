@@ -1,3 +1,5 @@
+import { addBuilding } from '../sim/building';
+import { GREEN, onGreen } from '../sim/greenLayout';
 import { WITH_LAKE } from '../sim/testing/lakeGame';
 import balance from '../sim/balance.json';
 import { pathSamples } from '../sim/paths';
@@ -16,6 +18,25 @@ const full = (s: ReturnType<typeof createFullVillage>, season: 'spring' | 'winte
   updateGroundWeights(w, s, season);
   return w;
 };
+
+describe('the village green underfoot', () => {
+  it('is worn to earth where they dance, and grass in its corners, once it is laid out', () => {
+    for (const w of [2, 3]) {
+      const s = createInitialState(1, 'T');
+      const weights = createGroundWeights(s.map);
+      const b = addBuilding(s, 'green', { x: 30, y: 30, rot: 0.6 }, {});
+      Object.assign(b, { w, h: w });
+      const [ring, corner] = [onGreen(b, GREEN.ring.x + 0.3, GREEN.ring.z), onGreen(b, -1.4, 1.4)];
+      const dirt = ([x, y]: [number, number]) => weightsAt(weights, x, y).dirt;
+      syncGroundWeights(weights, s, 'summer');
+      const before = dirt(ring);
+      b.done = true;
+      expect(syncGroundWeights(weights, s, 'summer')).toBe(true);
+      expect(dirt(ring) - before).toBeGreaterThan(0.4);
+      expect(dirt(corner)).toBeLessThan(0.1);
+    }
+  });
+});
 
 describe('groundWeights', () => {
   it('is a low-resolution map of eight texels per world unit', () => {

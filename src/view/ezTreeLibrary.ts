@@ -12,7 +12,10 @@ export interface TreeModel {
 }
 
 export type ModelTier = (typeof TREE_TIERS)[number];
-export type TreeLibrary = Record<Species, Record<ModelTier, TreeModel[]>>;
+export type TreeLibrary = Record<Species, Record<ModelTier, TreeModel[]>> & {
+  /** The one old linden of the village green. */
+  linden: TreeModel;
+};
 
 type EzModule = typeof import('@dgreenheck/ez-tree');
 
@@ -147,6 +150,7 @@ export function buildTreeLibrary(ez: EzModule, gameSeed: number): TreeLibrary {
       });
     }
   }
+  lib.linden = buildLinden(ez, gameSeed);
   return lib;
 }
 
@@ -229,7 +233,7 @@ export function loadBushLibrary(gameSeed: number): Promise<BushLibrary> {
  * The village green's old linden: a stout trunk under one tall, round, dense crown. There is one in a village, so it has
  * far more leaves than a forest tree. EZ-Tree has no linden, so it is an oak reshaped.
  */
-export function buildLinden(ez: EzModule, gameSeed: number): TreeModel {
+function buildLinden(ez: EzModule, gameSeed: number): TreeModel {
   const o = JSON.parse(JSON.stringify(ez.TreePreset['Oak Large' as keyof typeof ez.TreePreset])) as TunableOptions;
   Object.assign(o.branch.length, { 0: 23, 1: 25, 2: 13, 3: 6 });
   Object.assign(o.branch.angle, { 1: 52, 2: 44, 3: 45 });
