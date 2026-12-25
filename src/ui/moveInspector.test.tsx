@@ -72,6 +72,16 @@ describe('moving a building from its card', () => {
     expect(s.buildings.some((b) => b.takeDown || b.moveFrom)).toBe(false);
   });
 
+  it('does not call a house empty while it is taken down for a move', () => {
+    const { s } = village();
+    const house = s.buildings.find((b) => b.kind === 'house')!;
+    house.takeDown = 999;
+    house.done = false;
+    delete house.familyId;
+    show(s, house.id);
+    expect(screen.queryByText('Empty')).toBeNull();
+  });
+
   it('offers no way back once the old one is down', () => {
     const { s, down, up } = moving();
     applyBuilderWork(s, down.required);
