@@ -124,6 +124,19 @@ describe('looking ahead', () => {
     expect(morning()).toBeGreaterThan(s.nodes.length / 2); // laying a walk out goes through every node
   });
 
+  it('looks for nothing on a festival evening, when the green is cleared overnight and every way is forgotten', () => {
+    const { s, looks } = countedVillage();
+    s.buildings = s.buildings.filter((b) => b.kind !== 'green');
+    s.buildings.push({ ...s.buildings[0], id: 9999, kind: 'green', x: 3, y: 3, rot: 0, done: true, familyId: undefined });
+    s.festival.history = [{ id: 'harvest', day: s.day, held: true } as never];
+    looks();
+    for (const v of s.villagers) lookToMorning(s, v);
+    expect(looks()).toBe(0);
+    s.festival.history = [];
+    for (const v of s.villagers) lookToMorning(s, v);
+    expect(looks()).toBeGreaterThan(0);
+  });
+
   it('leaves no way to work or stroll to be worked out at dawn, and changes none', () => {
     const morning = (ahead: boolean) => {
       const { s, looks } = countedVillage();
