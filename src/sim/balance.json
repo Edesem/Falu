@@ -825,10 +825,13 @@
   },
   "neighbours": {
     "count": { "min": 3, "max": 6 },
-    "minDistance": 25,
-    "spacing": 14,
-    "edge": 4,
-    "radius": 3,
+    "minDistance": 30,
+    "spacing": 6,
+    "edge": 1,
+    "radius": { "small": 6.5, "middling": 7.5, "large": 9 },
+    "minRadius": 3,
+    "rise": [1.2, 2.5, 4],
+    "treeGap": 0.8,
     "tries": 600,
     "pathTries": 12,
     "cultures": {

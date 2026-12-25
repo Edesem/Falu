@@ -54,7 +54,7 @@ export function generateNeighbours(seed: number, location: string): NeighbourPro
 }
 
 /** A neighbour with no spot yet, far off the map so that it is in nobody's way (`placeNeighbours` gives it one). */
-export const unplaced = (n: NeighbourProfile): Neighbour => ({ ...n, x: -999, y: -999 });
+export const unplaced = (n: NeighbourProfile): Neighbour => ({ ...n, x: -999, y: -999, radius: N.radius[n.size] });
 
 /**
  * How many of each good each neighbour trades on one market day. The map's total is the same however many

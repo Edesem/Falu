@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import balance from '../sim/balance.json';
 import { buildingObb, constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
-import { fenceEdges } from './fences';
+import { fenceEdges, type Edge } from './fences';
 import { BUILDING_SPECS, type Building, type GameMap, type HouseOptions } from '../sim/map';
 import { TIERS } from '../sim/progression';
 import { buildNameBoard, buildVillageSign } from './villageSign';
@@ -1319,17 +1319,7 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
 
 /** Wattle fences around the sides and back of each plot, left out where neighbouring plots share a side. */
 export function plotFences(s: GameState): THREE.Group {
-  const g = new THREE.Group();
-  // Each fence piece is about one unit long: its middle, its length and the direction it runs in (the ground plane's x, z).
-  const segs: { x: number; z: number; len: number; angle: number }[] = [];
-  for (const [a, b] of fenceEdges(s.plots.filter((p) => !plotUnbuilt(p)))) {
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const n = Math.max(1, Math.round(len));
-    for (let i = 0; i < n; i++) {
-      const f = (i + 0.5) / n;
-      segs.push({ x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, len: len / n, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) });
-    }
-  }
+  const g = fenceRun(s.map, fenceEdges(s.plots.filter((p) => !plotUnbuilt(p))));
   // A plot not built yet shows only its corner stakes.
   const stake = box(0.06, 0.3, 0.06);
   for (const p of s.plots.filter(plotUnbuilt)) {
@@ -1339,7 +1329,23 @@ export function plotFences(s: GameState): THREE.Group {
       g.add(m);
     }
   }
-  if (!segs.length) return freeze(g);
+  return freeze(g);
+}
+
+/** Fences along the given edges, following the ground. */
+export function fenceRun(map: GameMap, edges: readonly Edge[]): THREE.Group {
+  const g = new THREE.Group();
+  // Each fence piece is about one unit long: its middle, its length and the direction it runs in (the ground plane's x, z).
+  const segs: { x: number; z: number; len: number; angle: number }[] = [];
+  for (const [a, b] of edges) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.max(1, Math.round(len));
+    for (let i = 0; i < n; i++) {
+      const f = (i + 0.5) / n;
+      segs.push({ x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, len: len / n, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) });
+    }
+  }
+  if (!segs.length) return g;
   const posts = new THREE.InstancedMesh(box(0.03, 0.2, 0.03), mat('#6b4a2e'), segs.length * 3);
   const rails = new THREE.InstancedMesh(box(1, 0.05, 0.02), mat('#8a6a42', { map: 'logs' }), segs.length * 2);
   const m = new THREE.Matrix4();
@@ -1355,16 +1361,16 @@ export function plotFences(s: GameState): THREE.Group {
       const o = (-0.5 + k * 0.5) * sg.len;
       const px = sg.x + dx * o;
       const pz = sg.z + dz * o;
-      m.compose(new THREE.Vector3(px, terrainHeight(s.map, px, pz) + 0.1, pz), q, one);
+      m.compose(new THREE.Vector3(px, terrainHeight(map, px, pz) + 0.1, pz), q, one);
       posts.setMatrixAt(i * 3 + k, m);
     }
     for (let k = 0; k < 2; k++) {
-      m.compose(new THREE.Vector3(sg.x, terrainHeight(s.map, sg.x, sg.z) + 0.07 + k * 0.08, sg.z), q, stretch.set(sg.len, 1, 1));
+      m.compose(new THREE.Vector3(sg.x, terrainHeight(map, sg.x, sg.z) + 0.07 + k * 0.08, sg.z), q, stretch.set(sg.len, 1, 1));
       rails.setMatrixAt(i * 2 + k, m);
     }
   });
   posts.castShadow = rails.castShadow = true;
   posts.receiveShadow = rails.receiveShadow = true;
   g.add(posts, rails);
-  return freeze(g);
+  return g;
 }

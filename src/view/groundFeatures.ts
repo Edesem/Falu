@@ -1,6 +1,7 @@
 import { plotUnbuilt } from '../sim/sites';
 import type { Season } from '../sim/calendar';
 import { aabbOfObb, type Aabb, type Obb, type Pt } from '../sim/geom';
+import { foundLayouts } from '../sim/neighbourLayout';
 import { laidSamples } from '../sim/paths';
 import type { GameState } from '../sim/state';
 import { wearCells, wearGrid, wearShade } from '../sim/wear';
@@ -38,15 +39,17 @@ const WEAR_BLOCK = 8;
  */
 export function groundFeatures(s: GameState): Feature[] {
   const out: Feature[] = [];
-  for (const p of s.map.paths) {
+  // The found neighbouring villages have lanes, plots and buildings of their own.
+  const around = foundLayouts(s).map(({ layout }) => layout);
+  for (const p of [...s.map.paths, ...around.flatMap((l) => l.lanes)]) {
     const line = laidSamples(p);
     if (line.length > 1) out.push({ id: `path:${p.id}`, hash: `${p.width}:${Math.floor(p.built ?? -1)}:${pathKey(p.points)}`, box: aabbOfPoints(line, p.width / 2) });
   }
-  for (const p of s.plots) out.push({ id: `plot:${p.id}`, hash: `${poseKey(p)}:${plotUnbuilt(p)}`, box: aabbOfObb(p) });
+  for (const p of [...s.plots, ...around.flatMap((l) => l.plots)]) out.push({ id: `plot:${p.id}`, hash: `${poseKey(p)}:${plotUnbuilt(p)}`, box: aabbOfObb(p) });
   s.map.regions.forEach((r, i) => out.push({ id: `region:${i}:${r.kind}`, hash: pathKey(r.points), box: aabbOfPoints(r.points) }));
   (s.map.streams ?? []).forEach((st, i) => out.push({ id: `stream:${i}`, hash: pathKey(st.points), box: aabbOfPoints(st.points, Math.max(...st.widths) / 2 + 1) }));
   for (const p of s.map.pads) out.push({ id: `pad:${p.ownerId}`, hash: `${poseKey(p)}:${p.level}`, box: aabbOfObb(p) });
-  for (const b of s.buildings) out.push({ id: `building:${b.id}`, hash: poseKey(b), box: aabbOfObb(b) });
+  for (const b of [...s.buildings, ...around.flatMap((l) => l.pieces)]) out.push({ id: `building:${b.id}`, hash: poseKey(b), box: aabbOfObb(b) });
   const blocks = new Map<string, number[]>();
   for (const n of s.nodes) {
     if (n.kind !== 'tree') continue;

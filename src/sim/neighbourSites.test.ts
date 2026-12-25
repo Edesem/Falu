@@ -1,14 +1,16 @@
 import balance from './balance.json';
 import { addBuilding, buildingObb, groundProblem } from './building';
 import { applyCommand } from './commands';
-import { obbCircleOverlap } from './geom';
+import { obbCircleOverlap, obbPointDistance } from './geom';
 import { isExplored, reveal } from './fog';
 import { marketPrice, neighbourToday, openMarket, trade, tradeLeft } from './market';
-import { foundNeighbours, noticeNeighbours, placeNeighbours, villageHint } from './neighbourSites';
+import { villageLayout } from './neighbourLayout';
+import { foundNeighbours, groundRise, noticeNeighbours, placeNeighbours, villageHint } from './neighbourSites';
 import { homeDoor, villageCentre } from './orders';
 import { blockedAt, findPath } from './pathfinding';
-import { blockAt, distanceToPaths } from './paths';
+import { blockAt, distanceToPaths, laidSamples } from './paths';
 import { deserialize, serialize } from './save';
+import { distanceToPolyline } from './spline';
 import { createFullVillage, createInitialState, type GameState } from './state';
 import { GameStore } from './store';
 import { advanceDay } from './tick';
@@ -49,13 +51,20 @@ describe('where the neighbours are', () => {
         expect(isExplored(s, n.x, n.y)).toBe(false);
         expect(Math.hypot(n.x - cx, n.y - cy)).toBeGreaterThanOrEqual(N.minDistance);
         expect(inWater(s.map, n.x, n.y)).toBe(false);
-        for (const m of s.neighbours.slice(i + 1)) expect(Math.hypot(n.x - m.x, n.y - m.y)).toBeGreaterThanOrEqual(N.spacing);
+        for (const m of s.neighbours.slice(i + 1)) expect(Math.hypot(n.x - m.x, n.y - m.y)).toBeGreaterThanOrEqual(n.radius + m.radius);
       });
     }
   });
 
   it('can be walked to from home', () => {
     for (const s of worlds) for (const n of s.neighbours) expect(findPath(s, homeDoor(s, s.villagers[0]), [n.x, n.y]), `${s.map.seed} ${n.name}`).not.toBeNull();
+  });
+
+  it('leaves the rock outcrops alone, which a quarry needs', () => {
+    for (const s of worlds)
+      for (const n of s.neighbours)
+        for (const rock of s.nodes.filter((o) => o.kind === 'outcrop'))
+          expect(Math.hypot(rock.x - n.x, rock.y - n.y), `${s.map.seed} ${n.name}`).toBeGreaterThan(n.radius + balance.placement.nodeRadius.outcrop);
   });
 
   it('is kept clear of buildings', () => {
@@ -179,14 +188,14 @@ describe('neighbour spots', () => {
   it('keep away from the hidden places, passing ones too', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const s = createInitialState(seed);
-      for (const n of s.neighbours) for (const p of s.places) expect(Math.hypot(n.x - p.x, n.y - p.y), `seed ${seed}`).toBeGreaterThanOrEqual(N.radius + balance.places.radius);
+      for (const n of s.neighbours) for (const p of s.places) expect(Math.hypot(n.x - p.x, n.y - p.y), `seed ${seed}`).toBeGreaterThanOrEqual(n.radius + balance.places.radius);
     }
   });
 
   it('are found as soon as any of their ground is seen, so nothing is built over an unknown one', () => {
     const s = bare();
     const n = s.neighbours[0];
-    reveal(s, n.x + N.radius, n.y, 2);
+    reveal(s, n.x + n.radius, n.y, 2);
     expect(isExplored(s, n.x, n.y)).toBe(false);
     noticeNeighbours(s);
     expect(n.foundOn).toBe(s.day);
@@ -195,7 +204,7 @@ describe('neighbour spots', () => {
   it('are found by a single fog cell on a diagonal of their ground', () => {
     const s = bare();
     const n = s.neighbours[0];
-    const at = N.radius * 0.65; // inside the circle, between the four points along the axes
+    const at = n.radius * 0.65; // inside the circle, between the four points along the axes
     reveal(s, (Math.floor((n.x + at) / balance.fog.cell) + 0.5) * balance.fog.cell, (Math.floor((n.y + at) / balance.fog.cell) + 0.5) * balance.fog.cell, 0.1);
     expect(isExplored(s, n.x + at, n.y + at)).toBe(true);
     noticeNeighbours(s);
@@ -249,8 +258,8 @@ describe('neighbour spots in an old village built all over', () => {
       for (let x = 6; x < s.map.width; x += 11) addBuilding(s, 'storehouse', { x, y, rot: 0 }, { done: true });
     placeNeighbours(s);
     for (const n of s.neighbours) {
-      for (const b of s.buildings) expect(obbCircleOverlap(buildingObb(b), [n.x, n.y], N.radius), n.name).toBe(false);
-      expect(distanceToPaths(s, n.x, n.y), n.name).toBeGreaterThanOrEqual(N.radius);
+      for (const b of s.buildings) expect(obbCircleOverlap(buildingObb(b), [n.x, n.y], n.radius), n.name).toBe(false);
+      expect(distanceToPaths(s, n.x, n.y), n.name).toBeGreaterThanOrEqual(n.radius);
     }
   });
 });
@@ -276,25 +285,75 @@ describe('turning a building that already stands in a village', () => {
   });
 });
 
+describe('the ground a village has', () => {
+  it('is bigger the bigger the village is', () => {
+    const { small, middling, large } = N.radius;
+    expect(small).toBeLessThan(middling);
+    expect(middling).toBeLessThan(large);
+    for (let seed = 1; seed <= 8; seed++) for (const n of createInitialState(seed).neighbours) expect(n.radius).toBe(N.radius[n.size]);
+  });
+
+  it('is fairly level where the land allows', () => {
+    let steep = 0;
+    let of = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = createInitialState(seed);
+      for (const n of s.neighbours) {
+        of++;
+        if (groundRise(s.map, n.x, n.y, n.radius) > N.rise[1]) steep++;
+      }
+    }
+    expect(steep / of).toBeLessThan(0.2);
+  });
+
+  it('in a save from before it had a size reaches only as far as what already stands there', () => {
+    const s = createInitialState(3);
+    const n = s.neighbours[0];
+    n.foundOn = 0;
+    n.size = 'large';
+    s.nodes = [];
+    addBuilding(s, 'storehouse', { x: n.x + 5, y: n.y, rot: 0 }, { done: true });
+    const data = JSON.parse(serialize(s));
+    for (const m of data.state.neighbours) delete m.radius;
+    const loaded = deserialize(JSON.stringify(data));
+    expect(loaded.neighbours[0].radius).toBeLessThanOrEqual(4.5);
+    expect(loaded.neighbours[0].radius).toBeGreaterThanOrEqual(N.minRadius);
+    expect(loaded.neighbours[1].radius).toBeGreaterThan(N.minRadius);
+  });
+});
+
 describe('the ground a found village stands on', () => {
-  const on = (s: GameState, i: number) =>
-    s.nodes.filter((n) => n.kind !== 'sheep' && Math.hypot(n.x - s.neighbours[i].x, n.y - s.neighbours[i].y) <= N.radius);
+  const inTheWay = (s: GameState, i: number) => {
+    const l = villageLayout(s, i);
+    const lines = l.lanes.map(laidSamples);
+    return s.nodes.filter((n) => n.kind !== 'sheep' && ([...l.plots, ...l.pieces].some((o) => obbPointDistance(o, [n.x, n.y]) < 0.5) || lines.some((line) => distanceToPolyline(line, [n.x, n.y]) < 0.7)));
+  };
   const planted = () => {
     const s = createInitialState(3);
-    const { x, y } = s.neighbours[0];
-    s.nodes.push({ id: s.nextId++, kind: 'tree', x: x + 1, y, amount: 10 });
+    const [{ x, y }] = villageLayout(s, 0).plots;
+    s.nodes.push({ id: s.nextId++, kind: 'tree', x, y, amount: 10 });
     return s;
   };
 
-  it('is cleared of trees when it is found', () => {
+  it('is cleared of trees where it is built on when it is found', () => {
     const s = planted();
+    expect(inTheWay(s, 0)).not.toEqual([]);
     find(s, 0);
-    expect(on(s, 0)).toEqual([]);
+    expect(inTheWay(s, 0)).toEqual([]);
   });
 
   it('is cleared in a save that already knew the village', () => {
     const s = planted();
     s.neighbours[0].foundOn = 1;
-    expect(on(deserialize(serialize(s)), 0)).toEqual([]);
+    expect(inTheWay(deserialize(serialize(s)), 0)).toEqual([]);
+  });
+
+  it('keeps the trees that are in nobody’s way', () => {
+    const s = createInitialState(3);
+    const { x, y, radius } = s.neighbours[0];
+    s.nodes.push({ id: s.nextId++, kind: 'tree', x: x + radius + 1.5, y, amount: 10 });
+    const id = s.nextId - 1;
+    find(s, 0);
+    expect(s.nodes.some((n) => n.id === id)).toBe(true);
   });
 });
