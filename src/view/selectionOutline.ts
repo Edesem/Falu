@@ -117,8 +117,7 @@ export class SelectionOutline {
   render(renderer: OutlineRenderer, targets: readonly THREE.Object3D[], camera: THREE.Camera): void {
     if (!targets.length) return;
     renderer.getDrawingBufferSize(this.size);
-    if (this.mask.width !== this.size.x || this.mask.height !== this.size.y)
-    {
+    if (this.mask.width !== this.size.x || this.mask.height !== this.size.y) {
       this.mask.setSize(this.size.x, this.size.y);
       // Filling gaps needs no fine detail, and at half size it is an eighth of the work.
       for (const t of this.closing) t.setSize(Math.ceil(this.size.x / 2), Math.ceil(this.size.y / 2));
