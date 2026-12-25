@@ -1,10 +1,11 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { homePoint, walkable, WORK_DAY } from './orders';
+import { homePoint, tooFarForHome, walkable, WORK_DAY, yardOf } from './orders';
+import { distanceToPaths } from './paths';
 import { createFullVillage, createInitialState } from './state';
 import { isExplored } from './fog';
 import { advanceDay } from './tick';
-import { villagerPosition } from './positions';
+import { villagerPosition, walkingBackUntil } from './positions';
 import { revealWalkedDay } from './sight';
 
 const R = balance.fog.sightRadius;
@@ -106,5 +107,38 @@ describe('an order given mid-day (#261)', () => {
     expect(t.type).toBe('go');
     const start = t.type === 'go' ? [t.fromX, t.fromY] : [];
     for (const f of [0, 0.2, 0.4, 0.59]) expect(villagerPosition(s, v, f, true)).toEqual(start);
+  });
+});
+
+describe('an idle villager on the way back from where an order left them', () => {
+  const { leaveWork } = balance.orders.workDay;
+  /** Zsófia, nine and with no job, left out on open ground some way from home. */
+  const leftOut = (at: number) => {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.name === 'Zsófia')!;
+    s.villagers = [v];
+    s.day = 1;
+    const home = yardOf(s, v);
+    const spot = [0, 1, 2, 3, 4, 5, 6, 7]
+      .map((k): [number, number] => [home[0] + Math.cos((k * Math.PI) / 4) * 15, home[1] + Math.sin((k * Math.PI) / 4) * 15])
+      .find((p) => walkable(s, p[0], p[1]) && !tooFarForHome(s, home, p))!;
+    v.lead = { x: spot[0], y: spot[1], day: s.day, at };
+    return { s, v, spot, home };
+  };
+
+  it('is walking back only until they reach the street, not while strolling after it', () => {
+    for (const at of [0.2, 0.3, 0.4, 0.5]) {
+      const { s, v, spot } = leftOut(at);
+      const back = villagerPosition(s, v, walkingBackUntil(s, v)!, true);
+      // The way back ends where it reaches the street: any step along it leads further from where they were left.
+      expect(Math.hypot(back[0] - spot[0], back[1] - spot[1]), `left out at ${at}`).toBeLessThan(distanceToPaths(s, spot[0], spot[1]) + 0.5);
+    }
+  });
+
+  it('lifts the fog when the walk runs on into the evening', () => {
+    const { s, spot, home } = leftOut(leaveWork - 0.001);
+    s.explored.fill(0);
+    revealWalkedDay(s, leaveWork, 1);
+    expect(isExplored(s, (spot[0] + home[0]) / 2, (spot[1] + home[1]) / 2)).toBe(true);
   });
 });

@@ -1103,15 +1103,6 @@
     "pathYard": 1.8,
     "treeClearance": 0.8
   },
-  "wear": {
-    "cell": 0.5,
-    "samplesPerDay": 32,
-    "gainPerUnit": 0.02,
-    "recoverPerDay": 0.002,
-    "dirtMax": 0.75,
-    "visibleFrom": 0.1,
-    "fullAt": 0.8
-  },
   "paths": {
     "width": 0.7,
     "softEdge": 0.18,
