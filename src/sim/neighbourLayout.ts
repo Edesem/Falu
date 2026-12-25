@@ -171,28 +171,35 @@ function layOut(map: GameMap, n: Neighbour, index: number): VillageLayout {
   const plots: Plot[] = [];
   const fenced: Obb[] = [];
 
+  /** Whether a box comes within `gap` of one taken already. Most do, so the near and the far are told by their middles alone. */
+  const crowded = (o: Obb, gap: number): boolean => {
+    const [far, near] = [Math.hypot(o.w, o.h) / 2 + gap, Math.min(o.w, o.h) / 2];
+    return taken.some((t) => {
+      const d = (t.x - o.x) ** 2 + (t.y - o.y) ** 2;
+      if (d < (near + Math.min(t.w, t.h) / 2) ** 2) return true;
+      return d < (far + Math.hypot(t.w, t.h) / 2) ** 2 && obbOverlap(o, t, gap);
+    });
+  };
   /** Whether a box is free: on the village's own dry ground, off the lanes, apart from the rest and level enough. */
-  const free = (o: Obb, gap: number, level: number): boolean => {
+  const free = (o: Obb, gap: number, level: number): boolean => rise(o, gap) <= level;
+  /** How much the land rises under a box, or NaN where the box cannot stand. */
+  const rise = (o: Obb, gap: number): number => {
     const corners = obbCorners(o);
-    if (corners.some(([x, y]) => Math.hypot(x - n.x, y - n.y) > R)) return false;
-    if (taken.some((t) => Math.hypot(t.x - o.x, t.y - o.y) < (Math.hypot(t.w, t.h) + Math.hypot(o.w, o.h)) / 2 + gap && obbOverlap(o, t, gap))) return false;
+    if (corners.some(([x, y]) => (x - n.x) ** 2 + (y - n.y) ** 2 > R * R) || crowded(o, gap)) return NaN;
     // Only the stretch of lane close by is measured.
     const near = Math.hypot(o.w, o.h) / 2 + HALF + VERGE + balance.paths.sampleStep;
     if (lines.some((line) => {
       const close = line.filter(([x, y]) => Math.abs(x - o.x) < near && Math.abs(y - o.y) < near);
       return close.length > 0 && obbPolylineDistance(o, close) < HALF + 0.03;
-    })) return false;
-    if (level < Infinity) {
-      const heights = [...corners, [o.x, o.y] as Pt].map((p) => naturalHeight(map, ...p));
-      if (Math.max(...heights) - Math.min(...heights) > level) return false;
-    }
+    })) return NaN;
     const steps = Math.max(2, Math.ceil(Math.max(o.w, o.h) / 0.5));
     for (let i = 0; i <= steps; i++)
       for (let j = 0; j <= steps; j++) {
         const at = within(o, (i / steps - 0.5) * o.w, (j / steps - 0.5) * o.h, 0, 0);
-        if (!onLand([at.x, at.y])) return false;
+        if (!onLand([at.x, at.y])) return NaN;
       }
-    return true;
+    const heights = [...corners, [o.x, o.y] as Pt].map((p) => naturalHeight(map, ...p));
+    return Math.max(...heights) - Math.min(...heights);
   };
   const add = (kind: VillagePiece['kind'], o: Obb, more: Partial<VillagePiece> = {}): VillagePiece => {
     const p: VillagePiece = { id: nextId(), kind, x: o.x, y: o.y, rot: o.rot, w: o.w, h: o.h, ...more };
@@ -204,8 +211,10 @@ function layOut(map: GameMap, n: Neighbour, index: number): VillageLayout {
   const put = (kind: VillagePiece['kind'], boxes: Obb[], gap = SPACE, levels = LEVEL, others?: () => Obb[]): Obb | undefined => {
     for (const list of others ? [() => boxes, others] : [() => boxes]) {
       const all = list();
+      // Each box is measured once, however many levels it is weighed against.
+      const rises: number[] = [];
       for (const level of levels) {
-        const o = all.find((b) => free(b, gap, level));
+        const o = all.find((b, i) => (rises[i] ??= rise(b, gap)) <= level);
         if (!o) continue;
         add(kind, o);
         return o;
@@ -235,7 +244,12 @@ function layOut(map: GameMap, n: Neighbour, index: number): VillageLayout {
       const a = rng() * Math.PI * 2;
       const r = from + Math.sqrt(rng()) * (to - from);
       const [x, y] = [near[0] + Math.cos(a) * r, near[1] + Math.sin(a) * r];
-      const lane = sparse.reduce((m, q) => (Math.hypot(q.p[0] - x, q.p[1] - y) < Math.hypot(m.p[0] - x, m.p[1] - y) ? q : m), sparse[0]);
+      let lane: Spot | undefined;
+      let least = Infinity;
+      for (const q of sparse) {
+        const d = (q.p[0] - x) ** 2 + (q.p[1] - y) ** 2;
+        if (d < least) [lane, least] = [q, d];
+      }
       const side = lane && (x - lane.p[0]) * lane.normal[0] + (y - lane.p[1]) * lane.normal[1] < 0 ? -1 : 1;
       return { x, y, rot: lane ? Math.atan2(-lane.normal[0] * side, lane.normal[1] * side) : 0, w, h };
     });
