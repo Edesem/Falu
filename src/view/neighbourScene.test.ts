@@ -56,6 +56,17 @@ describe('the scene of a neighbouring village', () => {
     }
   });
 
+  it('never stands its church in water', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = world(seed);
+      s.neighbours.forEach((_, i) => {
+        const o = buildingObb(neighbourScene(s, i)[0].building);
+        for (const fx of [-0.5, -0.25, 0, 0.25, 0.5])
+          for (const fy of [-0.5, -0.25, 0, 0.25, 0.5]) expect(inWater(s.map, o.x + fx * o.w, o.y + fy * o.h), `seed ${seed}, village ${i}`).toBe(false);
+      });
+    }
+  }, 60_000);
+
   it('is the same every time, and no two buildings share an id with each other or the village', () => {
     const s = world();
     expect(neighbourBuildings(s)).toEqual(neighbourBuildings(s));

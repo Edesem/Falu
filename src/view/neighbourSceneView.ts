@@ -20,7 +20,7 @@ export class NeighbourScenes {
   update(s: GameState, season: Season): Aabb[] {
     const pieces = neighbourBuildings(s);
     const looks = pieces.map((p): BuildingLook => ({ ...p.look, season }));
-    const key = pieces.map((p, i) => `${p.building.id}:${p.building.x},${p.building.y}|${buildingKey(p.building, looks[i])}`).join(';');
+    const key = pieces.map((p, i) => `${p.building.id}:${p.building.x},${p.building.y},${decorationGround(s.map, buildingObb(p.building)).high}|${buildingKey(p.building, looks[i])}`).join(';');
     if (key === this.key) return [];
     this.key = key;
     for (const child of this.group.children) disposeInstances(child);

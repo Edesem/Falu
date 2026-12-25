@@ -33,6 +33,35 @@ describe('neighbouring villages in the scene', () => {
     expect(view.group.children[0]).not.toBe(first);
   });
 
+  it('stay within the ground that is kept clear for them', () => {
+    for (const seed of [1, 2, 17]) {
+      const s = createInitialState(seed);
+      for (const n of s.neighbours) Object.assign(n, { foundOn: 1, size: 'large' });
+      const view = new NeighbourScenes();
+      view.update(s, 'summer');
+      view.group.updateMatrixWorld(true);
+      for (const child of view.group.children) {
+        const b = new THREE.Box3().setFromObject(child);
+        const mid = b.getCenter(new THREE.Vector3());
+        const away = (n: { x: number; y: number }, x: number, z: number) => Math.hypot(x - n.x, z - n.y);
+        const own = s.neighbours.reduce((a, n) => (away(n, mid.x, mid.z) < away(a, mid.x, mid.z) ? n : a));
+        for (const x of [b.min.x, b.max.x]) for (const z of [b.min.z, b.max.z]) expect(away(own, x, z)).toBeLessThanOrEqual(balance.neighbours.radius + 0.1);
+      }
+    }
+  });
+
+  it('follow the ground when it is levelled', () => {
+    const s = createInitialState(17);
+    s.neighbours[0].foundOn = 1;
+    const view = new NeighbourScenes();
+    view.update(s, 'summer');
+    const before = view.group.children[0].position.y;
+    const { x, y } = s.neighbours[0];
+    s.map.pads.push({ x, y, rot: 0, w: 8, h: 8, level: before + 1, blend: 1, ownerId: 9999 });
+    view.update(s, 'summer');
+    expect(view.group.children[0].position.y).toBeCloseTo(before + 1);
+  });
+
   it('cannot be picked as buildings of yours', () => {
     const s = createInitialState(17);
     s.neighbours[0].foundOn = 1;
