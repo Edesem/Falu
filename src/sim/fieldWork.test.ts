@@ -7,6 +7,9 @@ import { inShape } from './fieldShape';
 import type { Pt } from './geom';
 import type { Building } from './map';
 import { finishSite } from './orders';
+import { plotBuilt } from './building';
+import { goalProgress, startGoal } from './goals';
+import { plantProblem, sheepSpotProblem } from './nodes';
 import { deedProgress } from './progression';
 import { createRng } from './rng';
 import { deserialize, serialize } from './save';
@@ -303,6 +306,130 @@ describe('cutting a field', () => {
     const [{ id }] = fields(s);
     expect(applyCommand(s, { type: 'moveBuilding', buildingId: id, x: 20, y: 12, rot: 0 })).toBe('Redraw the field instead');
     expect(applyCommand(s, { type: 'rotateBuilding', buildingId: id, steps: 1 })).toBe('Redraw the field instead');
+  });
+});
+
+describe('the goal to sow more land', () => {
+  const have = (s: GameState) => goalProgress(s, s.goals.active.at(-1)!).have;
+
+  it('counts land sown since it began, whatever was cut away before or after', () => {
+    const s = world();
+    sow(s, rect(10, 10, 3, 3), rect(13, 10, 3, 3), rect(16, 10, 3, 3));
+    expect(cut(s, rect(13, 9, 7, 5))).toBeNull();
+    startGoal(s, 'buildField');
+    expect(have(s)).toBe(0);
+    sow(s, rect(13, 10, 3, 3));
+    expect(have(s)).toBe(1);
+  });
+
+  it('wants a whole field’s worth, not a strip that tips the total over', () => {
+    const s = world();
+    sow(s, rect(10, 10, 4, 4.4)); // 17.6 units: just short of two fields' worth
+    startGoal(s, 'buildField');
+    sow(s, rect(14, 10, 0.2, 4));
+    expect(have(s)).toBe(0);
+    sow(s, rect(14.2, 10, 2, 4.4));
+    expect(have(s)).toBe(1);
+  });
+
+  it('keeps the count and the goal in progress of an older save', () => {
+    const s = world();
+    s.built.field = 3;
+    s.goals.active.push({ id: 'buildField', kind: 'build', text: '', target: 2, reward: 1, startDay: 0, baseline: 2 });
+    delete s.sownFields;
+    expect(have(s)).toBe(1);
+    sow(s, rect(10, 10, 3, 3));
+    expect(have(s)).toBe(2);
+    expect(s.built.field).toBe(3);
+  });
+});
+
+describe('the ground beside a field’s shape', () => {
+  /** An L of 3-wide arms: its box's upper right, around (16, 13), is open meadow. */
+  const L: Pt[] = [[10, 10], [20, 10], [20, 12], [12, 12], [12, 18], [10, 18]];
+
+  it('takes a sapling and a sheep in the notch of an L and in a hole', () => {
+    const s = world();
+    sow(s, L, rect(22, 10, 8, 8));
+    expect(cut(s, rect(24, 12, 4, 4))).toBeNull();
+    for (const [x, y] of [[16, 15], [26, 14]]) {
+      expect(plantProblem(s, x, y)).toBeNull();
+      expect(sheepSpotProblem(s, -1, x, y)).toBeNull();
+    }
+    expect(plantProblem(s, 11, 15)).not.toBeNull();
+    expect(sheepSpotProblem(s, -1, 11, 15)).not.toBeNull();
+  });
+
+  it('does not call a plot built because a field’s box is centred on it', () => {
+    const s = world();
+    sow(s, L);
+    const [f] = fields(s);
+    expect(plotBuilt(s, { id: 500, pathId: 1, x: f.x, y: f.y, rot: 0, w: 2, h: 2 })).toBe(false);
+  });
+});
+
+describe('farmers when fields join', () => {
+  it('idles those the one field has no place for, as a cut does', () => {
+    const s = world();
+    sow(s, rect(10, 10, 2.4, 3), rect(12.6, 10, 2.4, 3));
+    s.villagers.push({ ...structuredClone(s.villagers[0]), id: 900 });
+    for (const v of s.villagers) Object.assign(v, { job: 'farmer', age: 30 });
+    expect(jobCapacity(s, 'farmer')).toBe(4);
+    sow(s, rect(12.4, 10, 0.2, 3));
+    whole(s, 15);
+    expect(s.villagers.filter((v) => v.job === 'farmer')).toHaveLength(3);
+    expect(s.log.filter((l) => l.text === 'A farmer has no field left and is idle.')).toHaveLength(1);
+  });
+});
+
+describe('small parts and sites', () => {
+  it('takes a part that meets a field only at a corner as a field of its own', () => {
+    const s = world();
+    sow(s, rect(10, 10, 3, 3));
+    expect(planField(s, rect(13, 13, 3, 3))).toMatchObject({ joins: false, total: { places: 2 } });
+    expect(draw(s, rect(13, 13, 1, 1))).toBe('Too small: a new field needs at least 113 m²');
+  });
+
+  it('takes no strip too small to stand alone against a field still being sown', () => {
+    const s = world();
+    expect(draw(s, rect(10, 10, 3, 3))).toBeNull();
+    expect(draw(s, rect(13, 10, 0.3, 3))).toBe('Too small to stand alone: sow the field beside it first');
+    expect(fields(s)).toHaveLength(1);
+  });
+
+  it.each([
+    ['cut away', (s: GameState) => cut(s, rect(8, 8, 8, 8))],
+    ['removed', (s: GameState) => applyCommand(s, { type: 'removeField', buildingId: fields(s)[0].id })],
+  ])('puts back the bushes a site cleared when it is %s', (_, takeAway) => {
+    const s = world();
+    s.nodes.push({ id: 999, kind: 'bush', x: 11, y: 11, amount: 0, full: 10 });
+    expect(draw(s, rect(10, 10, 3, 3))).toBeNull();
+    expect(s.nodes.map((n) => n.id)).not.toContain(999);
+    expect(takeAway(s)).toBeNull();
+    expect(s.nodes.map((n) => n.id)).toContain(999);
+  });
+});
+
+describe('the level ground under a placed field that is cut', () => {
+  const placed = () => {
+    const s = world();
+    addBuilding(s, 'field', { x: 11.5, y: 11.5, rot: 0 }, { done: true });
+    return s;
+  };
+
+  it('goes where the field no longer is', () => {
+    const s = placed();
+    expect(cut(s, rect(12, 9, 4, 6))).toBeNull();
+    expect(s.map.pads).toEqual([]);
+  });
+
+  it('stays under a part that is still all field, and belongs to it', () => {
+    const s = placed();
+    sow(s, rect(13, 10, 8, 3));
+    expect(cut(s, rect(15, 9, 2, 5))).toBeNull();
+    expect(s.map.pads).toHaveLength(1);
+    const left = fields(s).find((b) => inShape([11.5, 11.5], b.shape!))!;
+    expect(s.map.pads[0].ownerId).toBe(left.id);
   });
 });
 

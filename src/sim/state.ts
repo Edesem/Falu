@@ -377,6 +377,8 @@ export interface GameState {
   gathered: Partial<Record<Resource, number>>;
   /** How many of each building the villagers have finished building (the starting village does not count). */
   built: Partial<Record<BuildingKind, number>>;
+  /** All the field land ever sown, in fields of 225 m² and parts of one, cut away since or not: what the goal to sow more counts. Unset in older saves (`sownFields`). */
+  sownFields?: number;
   nextId: number;
   rngSeed: number;
   log: LogEntry[];

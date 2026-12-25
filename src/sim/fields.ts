@@ -53,12 +53,17 @@ export const fieldBuildPoints = (area: number): number => (SPEC.buildPoints * ar
 /** Whether a field is being moved, as one in an older save may be: it is left as it is until it stands again. */
 export const fieldMoving = (b: Building): boolean => b.takeDown !== undefined || b.moveFrom !== undefined;
 
+/** Field land sown in all, in standard fields; a save from before this was counted starts at its fields built. */
+export const sownFields = (s: Pick<GameState, 'sownFields' | 'built'>): number => s.sownFields ?? s.built.field ?? 0;
+
 /**
  * Makes one field of a newly finished one and every finished field it touches. The largest stays, with its furrows and its
- * history; the others become part of it. The land under crops counts towards the deeds, however many fields it makes.
+ * history; the others become part of it. The land under crops counts towards the deeds, however many fields it makes,
+ * and the newly sown part towards the goal to sow more.
  */
 export function mergeField(s: GameState, b: Building): void {
   let shape = ringsOf(b);
+  s.sownFields = sownFields(s) + fieldArea(b) / STANDARD_AREA;
   const absorbed: Building[] = [];
   for (let more = true; more; ) {
     more = false;

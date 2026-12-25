@@ -108,7 +108,8 @@ export function plotHousePose(plot: Plot, kind: BuildingKind): Pose {
 
 /** Whether something already stands on the plot. */
 export function plotBuilt(state: Pick<GameState, 'buildings'>, plot: Plot): boolean {
-  return state.buildings.some((b) => pointInObb([b.x, b.y], plot));
+  // Never a field: the middle of its box can lie on a plot in the corner of an L.
+  return state.buildings.some((b) => b.kind !== 'field' && pointInObb([b.x, b.y], plot));
 }
 
 /** Whether every corner of `inner` lies in `outer`, give or take a hair. */
@@ -523,6 +524,11 @@ function occupied(state: GameState, n: GameNode): boolean {
   );
 }
 
+/** The bushes a site cleared grow where they stood, once it is called off and nothing else has taken their spot. */
+export function restoreCleared(state: GameState, b: Building): void {
+  if (b.cleared) state.nodes.push(...b.cleared.filter((n) => !occupied(state, n)));
+}
+
 /** Levels the ground under a building: a pad at the mean height of its corners, or at the level of a pad it touches. */
 function addPad(state: GameState, b: Building): void {
   const o = buildingObb(b);
@@ -760,7 +766,7 @@ export function cancelSite(state: GameState, buildingId: number): string | null 
   for (const r of RESOURCES) state.resources[r] += Math.floor((cost[r] ?? 0) * PL.cancelRefund);
   for (const v of state.villagers) if (v.task?.type === 'build' && v.task.buildingId === b.id) endTask(state, v);
   state.buildings = state.buildings.filter((x) => x !== b);
-  if (b.cleared) state.nodes.push(...b.cleared.filter((n) => !occupied(state, n)));
+  restoreCleared(state, b);
   state.map.pads = state.map.pads.filter((p) => p.ownerId !== b.id);
   return null;
 }

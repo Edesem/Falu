@@ -3,6 +3,7 @@ import start from './start.json';
 import { calendarOf, YEAR_DAYS } from './calendar';
 import { storageCap } from './building';
 import type { GameMap } from './map';
+import { buildingHitsCircle } from './fieldShape';
 import { obbCircleOverlap, type Obb } from './geom';
 import { createPerlin, fractalNoise } from './perlin';
 import { createRng } from './rng';
@@ -239,13 +240,16 @@ export function addSheep(map: GameMap, seed: number, nodes: GameNode[], obstacle
   nodes.push(...best);
 }
 
+/** Clear of every plot and of the ground each building takes: a field's own shape, not the box round it. */
+const clearOfBuilt = (state: GameState, x: number, y: number, room: number) => clearOf(state.plots, x, y, room) && !state.buildings.some((b) => buildingHitsCircle(b, [x, y], room));
+
 /** Why a sheep cannot be set down at a point (off the map, in the pond, on a building, among trees or other things), or null if it can. */
 export function sheepSpotProblem(state: GameState, id: number, x: number, y: number): string | null {
   const room = balance.placement.nodeRadius.sheep;
   if (!(x >= 0 && y >= 0 && x <= state.map.width && y <= state.map.height)) return 'Sheep must stay on the map';
   if (!isExplored(state, x, y)) return 'Sheep cannot be moved into unexplored land';
   if (!isOpenGround(state, x, y)) return 'Sheep need open meadow';
-  if (!clearOf([...state.plots, ...state.buildings], x, y, room)) return 'Too close to a building or plot';
+  if (!clearOfBuilt(state, x, y, room)) return 'Too close to a building or plot';
   if (state.nodes.some((n) => n.id !== id && n.kind !== 'tree' && Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind])) return 'Something else is there';
   return null;
 }
@@ -377,7 +381,7 @@ export function plantProblem(state: GameState, x: number, y: number): string | n
   if (!isOpenGround(state, x, y)) return 'Trees need open meadow here';
   const room = balance.placement.nodeRadius.tree;
   if (state.nodes.some((n) => n.kind !== 'tree' && Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind])) return 'Something else is growing there';
-  if (!clearOf([...state.plots, ...state.buildings], x, y, room)) return 'Too close to a building or plot';
+  if (!clearOfBuilt(state, x, y, room)) return 'Too close to a building or plot';
   if (state.places.some((p) => Math.hypot(p.x - x, p.y - y) < room + balance.places.radius)) return 'Something else is there';
   if (state.neighbours.some((n) => n.foundOn !== undefined && Math.hypot(n.x - x, n.y - y) < room + n.radius)) return 'Another village lies there';
   if (nearPavedPath(state, x, y, room)) return 'Too close to a path';

@@ -3,14 +3,13 @@
  * a drawing would do without doing it, so the preview and the command always agree.
  */
 import balance from './balance.json';
-import { canAfford, cancelSite, clearBareBushes, shapeSiteProblem } from './building';
+import { canAfford, cancelSite, clearBareBushes, restoreCleared, shapeSiteProblem } from './building';
 import { farmerPlaces, fieldArea, fieldBuildPoints, fieldMoving, fieldPaid, fieldPlaces, fieldPrice } from './fields';
-import { AREA_PER_FARMER, boxRound, cutShape, edgeGap, furrowDirection, ringsOf, shapeArea, shapeProblem, tidyShape, type Shape } from './fieldShape';
-import type { Obb, Pt } from './geom';
-import { canWork, workerOutputMultiplier } from './jobs';
+import { AREA_PER_FARMER, boxRound, cutShape, edgeGap, furrowDirection, ringsOf, joinShapes, shapeArea, shapeProblem, tidyShape, type Shape } from './fieldShape';
+import { obbCorners, type Obb, type Pt } from './geom';
 import type { Building } from './map';
-import { endOrdersInside, endRound, endTask } from './orders';
-import { addLog, RESOURCES, type GameState, type Resources } from './state';
+import { endOrdersInside, endTask, idleSurplusFarmers } from './orders';
+import { RESOURCES, type GameState, type Resources } from './state';
 import { lockProblem } from './unlocks';
 
 const F = balance.fields;
@@ -65,12 +64,15 @@ export function planField(state: GameState, points: readonly Pt[]): FieldPlan {
   const touched = new Set<Building>();
   const pieces: FieldPiece[] = [];
   let tooSmall = F.minArea;
+  let besideSite = false;
   for (const rings of rest) {
-    const next = fields.filter((b) => edgeGap(rings, ringsOf(b)) <= F.joinReach);
-    const least = next.length ? F.minPiece : F.minArea;
+    const next = fields.filter((b) => touches(rings, b));
+    // A small part can only be added to a field already sown: a site beside it may yet be called off and leave it alone.
+    const least = next.some((b) => b.done) ? F.minPiece : F.minArea;
     const area = shapeArea(rings);
     if (area < least - 1e-6) {
       tooSmall = least;
+      besideSite ||= next.length > 0;
       continue;
     }
     for (const b of next) touched.add(b);
@@ -79,6 +81,7 @@ export function planField(state: GameState, points: readonly Pt[]): FieldPlan {
     pieces.push({ rings, box: boxRound(rings, rot), area, cost: fieldPrice(state, area) });
   }
   if (!pieces.length) {
+    if (besideSite) return { problem: 'Too small to stand alone: sow the field beside it first' };
     return { problem: tooSmall === F.minPiece ? `Too small: an addition needs at least ${metres(F.minPiece)} m²` : `Too small: a new field needs at least ${metres(F.minArea)} m²` };
   }
   for (const p of pieces) {
@@ -91,6 +94,9 @@ export function planField(state: GameState, points: readonly Pt[]): FieldPlan {
   const whole = area + [...touched].reduce((t, b) => t + fieldArea(b), 0);
   return { pieces, cost, area, total: { area: whole, places: Math.max(1, Math.round(whole / AREA_PER_FARMER + 1e-6)) }, joins: touched.size > 0 };
 }
+
+/** Whether the two would make one field: they share a stretch of edge, not just a corner. */
+const touches = (rings: Shape, b: Building) => edgeGap(rings, ringsOf(b)) <= F.joinReach && joinShapes(rings, ringsOf(b))?.length === 1;
 
 /** Whether a field lies wholly inside the drawing, or the drawing wholly inside it (their edges never meeting). */
 function overlaps(shape: Shape, b: Building): boolean {
@@ -184,6 +190,7 @@ export function cutField(state: GameState, points: readonly Pt[]): string | null
       return part;
     });
     state.buildings.push(...parts.slice(1));
+    keepPads(state, field, parts);
   }
   idleSurplusFarmers(state);
   return null;
@@ -202,25 +209,20 @@ export function removeField(state: GameState, buildingId: number): string | null
   return null;
 }
 
+/** The level ground under a placed field stays only where one of its parts still covers all of it. */
+function keepPads(state: GameState, field: Building, parts: Building[]): void {
+  state.map.pads = state.map.pads.filter((pad) => {
+    if (pad.ownerId !== field.id) return true;
+    const under = parts.find((b) => cutShape([obbCorners(pad)], ringsOf(b))?.length === 0);
+    if (under) pad.ownerId = under.id;
+    return !!under;
+  });
+}
+
 /** A field that is gone: whoever was sent to sow it is let go, and its level ground goes with it. */
 function drop(state: GameState, b: Building): void {
   for (const v of state.villagers) if (v.task?.type === 'build' && v.task.buildingId === b.id) endTask(state, v);
   state.buildings = state.buildings.filter((o) => o !== b);
   state.map.pads = state.map.pads.filter((p) => p.ownerId !== b.id);
-}
-
-/** Farmers with no place left on any field stop farming, those who would bring in the least first. */
-function idleSurplusFarmers(state: GameState): void {
-  const farmers = state.villagers.filter((v) => v.job === 'farmer');
-  const extra = farmers.length - farmerPlaces(state);
-  if (extra <= 0) return;
-  // How good each is on their own, however crowded their field.
-  const open = { ...state, buildings: [] };
-  const worth = new Map(farmers.map((v) => [v, canWork(v) ? workerOutputMultiplier(open, v) : 0]));
-  for (const v of [...farmers].sort((a, b) => worth.get(a)! - worth.get(b)! || b.id - a.id).slice(0, extra)) {
-    endRound(state, v);
-    v.job = 'idle';
-    v.stay = undefined;
-  }
-  addLog(state, 'work', extra === 1 ? 'A farmer has no field left and is idle.' : `${extra} farmers have no field left and are idle.`);
+  restoreCleared(state, b);
 }

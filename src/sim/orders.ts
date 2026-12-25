@@ -9,7 +9,7 @@ import { builderSite } from './houseUpgrades';
 import { applyBuilderWork, storageCap } from './building';
 import { buildSpeedFor, recoveryBonus, craftBonus } from './cultures';
 import { folkRegionYield } from './folkRegions';
-import { JOB_SPECS, buildPointsPerSecond, canWork, hasRoomFor as jobHasRoom } from './jobs';
+import { JOB_SPECS, buildPointsPerSecond, canWork, hasRoomFor as jobHasRoom, workerOutputMultiplier } from './jobs';
 import { NODE_YIELD, bearsBerries, gatherable, isSapling, takeFromNode, type GameNode, type NodeKind } from './nodes';
 import { fonoOpen } from './fonoAttendance';
 import { fullName } from './names';
@@ -19,7 +19,7 @@ import { obbPolylineDistance, pointInObb, type Obb } from './geom';
 import { buildSpot } from './slots';
 import { covers, inSolid, solidBox, WORKED_INSIDE } from './solid';
 import { turnKey, type Building, type Plot } from './map';
-import { mergeField } from './fields';
+import { farmerPlaces, mergeField } from './fields';
 import { inRegion, inWater } from './world';
 import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE, hasWayOut, wayOutCheck } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
@@ -1060,8 +1060,28 @@ export function markBuilt(s: GameState, b: Building | Plot): void {
   }
   signOff(s, b);
   // A field joins those it touches, and counts by the land under crops.
-  if (b.kind === 'field') mergeField(s, b);
+  // Two fields that become one can take fewer farmers than both did.
+  if (b.kind === 'field') {
+    mergeField(s, b);
+    idleSurplusFarmers(s);
+  }
   else noteBuilt(s, b.kind);
+}
+
+/** Farmers with no place left on any field stop farming, those who would bring in the least first. */
+export function idleSurplusFarmers(state: GameState): void {
+  const farmers = state.villagers.filter((v) => v.job === 'farmer');
+  const extra = farmers.length - farmerPlaces(state);
+  if (extra <= 0) return;
+  // How good each is on their own, however crowded their field.
+  const open = { ...state, buildings: [] };
+  const worth = new Map(farmers.map((v) => [v, canWork(v) ? workerOutputMultiplier(open, v) : 0]));
+  for (const v of [...farmers].sort((a, b) => worth.get(a)! - worth.get(b)! || b.id - a.id).slice(0, extra)) {
+    endRound(state, v);
+    v.job = 'idle';
+    v.stay = undefined;
+  }
+  addLog(state, 'work', extra === 1 ? 'A farmer has no field left and is idle.' : `${extra} farmers have no field left and are idle.`);
 }
 
 /** An old building that has been taken down: it and its level ground are gone. */
