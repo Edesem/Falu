@@ -42,7 +42,7 @@ export function edgeSpot(world: PathWorld, b: Parameters<typeof solidBox>[0], sl
 }
 
 /** A point given in a building's own turned frame (x along its width, y along its depth, from its centre) as a world point. */
-function localToWorld(b: Pick<Building, 'x' | 'y' | 'rot'>, lx: number, ly: number): Point {
+export function localToWorld(b: Pick<Building, 'x' | 'y' | 'rot'>, lx: number, ly: number): Point {
   const c = Math.cos(b.rot);
   const s = Math.sin(b.rot);
   return [b.x + lx * c - ly * s, b.y + lx * s + ly * c];
