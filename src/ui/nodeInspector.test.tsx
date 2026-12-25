@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, cleanup, act } from '@testing-library/react';
+import { render, screen, cleanup, act, fireEvent } from '@testing-library/react';
 import { useEffect } from 'react';
 import { GameStore } from '../sim/store';
 import { GameProvider } from './useGame';
@@ -49,6 +49,34 @@ describe('inspecting a node', () => {
     show(store, { type: 'node', id: 99999 });
     expect(screen.queryByRole('heading')).toBeNull();
     act(() => {});
+  });
+});
+
+describe('clearing a bush from its card', () => {
+  const withBush = (wood: number) => {
+    const store = new GameStore();
+    const bush = store.state.nodes.find((n) => n.kind === 'bush')!;
+    store.state.explored = store.state.explored.map(() => 1);
+    store.state.resources.wood = wood;
+    show(store, { type: 'node', id: bush.id });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear away (5 wood)' }));
+    return store.state.nodes.some((n) => n.id === bush.id);
+  };
+
+  it('takes the bush away and closes the card', () => {
+    expect(withBush(20)).toBe(false);
+    expect(screen.queryByRole('heading')).toBeNull();
+  });
+
+  it('keeps the bush and its card when there is too little wood', () => {
+    expect(withBush(2)).toBe(true);
+    expect(screen.getByRole('heading', { name: /bush/i })).toBeTruthy();
+  });
+
+  it('is not offered for a tree', () => {
+    const store = new GameStore();
+    show(store, { type: 'node', id: store.state.nodes.find((n) => n.kind === 'tree')!.id });
+    expect(screen.queryByRole('button', { name: /Clear away/ })).toBeNull();
   });
 });
 
