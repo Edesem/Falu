@@ -49,7 +49,8 @@ describe('the path brush on the ground', () => {
     brush.move([x + 4, y], true);
     const out = brush.finish(s, [x + 4, y])!;
     expect(out.draft.strokes[0].points).toHaveLength(2);
-    for (const [, py] of out.draft.strokes[0].points) expect(py).toBeCloseTo(y);
+    // The pen trails the pointer by the leash, so the far end may sit that much off.
+    for (const [, py] of out.draft.strokes[0].points) expect(Math.abs(py - y)).toBeLessThanOrEqual(P.leash);
   });
 
   it('rubs out what the eraser is dragged over', () => {
