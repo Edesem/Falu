@@ -2,6 +2,7 @@ import balance from './balance.json';
 import { addBuilding } from './building';
 import { isInFamilyTrade, joinFamilyTrade } from './jobs';
 import { createFullVillage } from './state';
+import { welcomeFamily } from './festival';
 import { familyMood } from './winter';
 import { JOB_LABELS, TRADE_LABELS } from '../ui/labels';
 import type { Job } from './state';
@@ -60,4 +61,10 @@ it('calls the winter cloth job a flax spinner', () => {
 
 it('still calls a family’s trade spinning, flax or wool', () => {
   expect(TRADE_LABELS.spinner).toBe('Spinner');
+});
+
+it('a spinner family that settles brings its wool spinning know-how', () => {
+  const s = createFullVillage();
+  const f = welcomeFamily(s, { surname: 'Takács', culture: 'hungarian', trade: ['spinner'], color: '#000000', tradeSkill: 0.15, members: [{ name: 'Anna', age: 30, sex: 'f' }] });
+  expect(s.villagers.find((v) => v.familyId === f.id)!.skills.woolSpinner).toBe(0.15);
 });

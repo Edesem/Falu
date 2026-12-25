@@ -1,5 +1,5 @@
 import { ruleModifier } from './progression';
-import { dayYield, tradeJobs } from './jobs';
+import { dayYield } from './jobs';
 import balance from './balance.json';
 import { jobCapacity } from './building';
 import { activePerks } from './cultures';
@@ -11,7 +11,7 @@ import { familyName } from './names';
 import { dailyFoodNeed, dailyHeatingNeed, familyFoodNeed, fonoCanHeat, fonoHeatNeed, heatOf, houseOf, winterHeatPerHouse } from './needs';
 import { wornOn } from './upkeep';
 import { CRUMB, eatProducts, goodName } from './workshops';
-import { activeFamilies, addLog, type Family, type GameState } from './state';
+import { activeFamilies, addLog, type Family, type GameState, tradeJobs } from './state';
 
 const H = balance.hardship;
 

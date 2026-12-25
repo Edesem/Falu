@@ -8,7 +8,7 @@ import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
 import { fonoCanHeat } from './needs';
 import { isWorkshopJob } from './workshops';
-import { addLog, ageGroupOf, familyOf, JOBS, type Family, type GameState, type Job, type Resource, type Resources, type RoundJob, type Villager, type WorkJob } from './state';
+import { addLog, ageGroupOf, familyOf, JOBS, tradeJobs, type GameState, type Job, type Resource, type Resources, type RoundJob, type Villager, type WorkJob } from './state';
 
 const W = balance.work;
 
@@ -29,11 +29,6 @@ function smithSpeedBonus(state: GameState, worker: Villager): number {
 
 export function canWork(v: Villager): boolean {
   return v.age >= W.minWorkingAge;
-}
-
-/** The jobs that are a family's trade: a spinner family's covers wool spinning too, which is work all year. */
-export function tradeJobs(family: Family): WorkJob[] {
-  return family.trade.includes('spinner') ? [...family.trade, 'woolSpinner'] : family.trade;
 }
 
 export function isInFamilyTrade(state: GameState, v: Villager): boolean {

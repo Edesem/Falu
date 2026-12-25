@@ -16,7 +16,7 @@ import { trade, type Good } from './market';
 import { hireOutBand } from './band';
 import { buyUpgrade, hireCraftsperson } from './purchases';
 import { keepingSpots } from './keepSpots';
-import { canWork, giveJob, hasRoomFor, isInFamilyTrade, joinFamilyTrade, tradeJobs } from './jobs';
+import { canWork, giveJob, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
 import { fullName } from './names';
 import { drawPath, removePath } from './paths';
@@ -27,7 +27,7 @@ import { cancelHouseUpgrade, repairHouse, upgradeHouse, type UpgradeId } from '.
 import { lockProblem } from './unlocks';
 import { moveSheep, plantTree } from './nodes';
 import balance from './balance.json';
-import { addLog, ageGroupOf, familyOf, type Culture, type GameState, type Job, type Villager, type WorkJob, type Competition } from './state';
+import { addLog, ageGroupOf, familyOf, type Culture, type GameState, type Job, type Villager, type WorkJob, type Competition, tradeJobs } from './state';
 
 export type Command =
   | { type: 'changeJobCount'; job: WorkJob; delta: 1 | -1 }

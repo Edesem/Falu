@@ -6,13 +6,13 @@ import { calendarOf, capitalise, SEASONS } from './calendar';
 import { startRecovery } from './cultures';
 import { fullName, familyName } from './names';
 import { nextRandom } from './rng';
-import { activeFamilies, addLog, emptyFono, familyOf, type Family, type GameState, type WorkJob } from './state';
+import { activeFamilies, addLog, emptyFono, familyOf, type Family, type GameState, type WorkJob, tradeJobs } from './state';
 import { refillBushes } from './nodes';
 import { forestNote } from './forestOutlook';
 import { fonoSummary } from './fonoStories';
 import { askToSettle, holdDueFestivals } from './festival';
 import { births, courtship, deaths, weddings } from './life';
-import { joinFamilyTrade, tradeJobs } from './jobs';
+import { joinFamilyTrade } from './jobs';
 import { tierSummary } from './progression';
 import { dailyHeatingNeed, winterFoodNeed, winterWoodNeed } from './winter';
 
