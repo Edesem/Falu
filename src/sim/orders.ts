@@ -3,7 +3,6 @@ import { findSite, isBuilding, siteDone, type Site } from './sites';
 import { purchaseBonus } from './upgrades';
 import { barnDoor, houseDoor, type Spot } from './doors';
 import { reveal } from './fog';
-import { wearStep } from './wearStep';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { builderSite } from './houseUpgrades';
@@ -884,11 +883,9 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
         const v = busy[(first + k) % busy.length];
         const t = v.task;
         if (t?.type === 'gather') {
-          const was = gatherSpot(s, v, t);
           stepGather(s, v, t, dt);
           const [gx, gy] = gatherSpot(s, v, t);
           reveal(s, gx, gy, balance.fog.sightRadius);
-          wearStep(s, was, [gx, gy], dt * walkUnitsPerSecond(s) * balance.paths.speedBoost * 1.5);
           // A day's practice comes from a day's work.
           const key = O.skill[t.kind] as keyof typeof JOB_SPECS;
           v.skills[key] = Math.min(W.maxSkill, (v.skills[key] ?? 0) + (W.skillPerSeason / balance.daysPerSeason) * (dt / window));

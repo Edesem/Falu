@@ -1,6 +1,5 @@
 import { NODES, TIERS } from './progression';
 import { revealWalkedDay } from './sight';
-import { wearWalkedDay } from './wear';
 import { settleCamps, villagerPosition } from './positions';
 import { stepRounds } from './rounds';
 import balance from './balance.json';
@@ -443,7 +442,6 @@ export class GameStore {
       const frac = this.dayFraction;
       if (frac - this.sightTo >= balance.fog.sightStep) {
         if (revealWalkedDay(this.state, this.sightTo, frac)) advanced = true;
-        if (wearWalkedDay(this.state, this.sightTo, frac)) advanced = true;
         this.sightTo = frac;
       }
       if (noticePlaces(this.state)) advanced = true;

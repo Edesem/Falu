@@ -6,7 +6,7 @@ import { BreadLine } from './BreadLine';
 import { PressLine } from './PressLine';
 import { EmbroideryLine } from './EmbroideryLine';
 import { FieldFood } from './FieldFood';
-import { JOB_LABELS, peopleLabel } from './labels';
+import { peopleLabel, TRADE_LABELS } from './labels';
 import { useGame } from './useGame';
 
 export function FestivalResult() {
@@ -116,7 +116,7 @@ export function FestivalResult() {
                   <span className="swatch" style={{ background: c.color }} />
                   <b>The {c.surname} family</b>
                   <div>
-                    {peopleLabel(c.culture, styleOf(game.state, c), c.from)} · {c.trade.map((t) => JOB_LABELS[t]).join(' & ')} (skill +{Math.round(c.tradeSkill * 100)}%)
+                    {peopleLabel(c.culture, styleOf(game.state, c), c.from)} · {c.trade.map((t) => TRADE_LABELS[t]).join(' & ')} (skill +{Math.round(c.tradeSkill * 100)}%)
                   </div>
                   <small>
                     {c.members.length} people: {c.members.map((m) => `${m.name} (${m.age})`).join(', ')}

@@ -8,7 +8,6 @@ import { isExplored } from './fog';
 import { distanceToPaths } from './paths';
 import { revealWalkedDay } from './sight';
 import { villagerPosition, yardOf, type Point } from './positions';
-import { wearWalkedDay } from './wear';
 import { createFullVillage, type GameState, type Villager } from './state';
 
 const { atWork, leaveWork } = balance.orders.workDay;
@@ -119,12 +118,6 @@ describe('an idle villager strolls the village', () => {
     expect(share(day(s, v), stoodStill)).toBeGreaterThan(0.99);
   });
 
-  it('wears no tracks of its own', () => {
-    const { s, v } = village();
-    s.villagers = [v];
-    wearWalkedDay(s, 0, 1);
-    expect(s.wear).toEqual({});
-  });
 });
 
 describe('strolling when the village is awkward or changing', () => {
@@ -256,9 +249,7 @@ describe('an idle villager still goes out of an evening', () => {
     v.job = 'idle';
     s.villagers = [v];
     s.explored.fill(0);
-    wearWalkedDay(s, 0, 1);
     revealWalkedDay(s, 0, 1);
-    expect(Object.keys(s.wear).length).toBeGreaterThan(0);
     expect(isExplored(s, 32, 24)).toBe(true);
   });
 });

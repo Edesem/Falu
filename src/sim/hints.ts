@@ -27,7 +27,7 @@ export function hints(state: GameState): string[] {
   // Why work at the fonó has stopped; near the top, so the four-hint limit does not drop it.
   const atWork = (job: string) => state.villagers.some((v) => v.job === job && canWork(v));
   if (has('spinningHouse') && calendarOf(state.day).season === 'winter' && (atWork('spinner') || atWork('woolSpinner')) && !fonoWarmToday(state)) {
-    out.push('The fonó is cold: bring in more wood, or your spinners and wool spinners cannot work.');
+    out.push('The fonó is cold: bring in more wood, or your flax spinners and wool spinners cannot work.');
   }
   if (atWork('woolSpinner')) {
     // The day's stocks, the shearing included, as the workshops will find them.

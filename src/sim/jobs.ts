@@ -8,7 +8,7 @@ import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
 import { fonoCanHeat } from './needs';
 import { isWorkshopJob } from './workshops';
-import { addLog, ageGroupOf, familyOf, JOBS, type GameState, type Job, type Resource, type Resources, type RoundJob, type Villager, type WorkJob } from './state';
+import { addLog, ageGroupOf, familyOf, JOBS, tradeJobs, type GameState, type Job, type Resource, type Resources, type RoundJob, type Villager, type WorkJob } from './state';
 
 const W = balance.work;
 
@@ -32,7 +32,7 @@ export function canWork(v: Villager): boolean {
 }
 
 export function isInFamilyTrade(state: GameState, v: Villager): boolean {
-  return isWorking(v) && familyOf(state, v).trade.includes(v.job);
+  return isWorking(v) && tradeJobs(familyOf(state, v)).includes(v.job as WorkJob);
 }
 
 export interface SkillBonus {
@@ -47,7 +47,7 @@ export interface SkillBonus {
 
 /** A villager's bonus in every job that has one, the biggest first; among equals the job they hold leads. */
 export function skillBonuses(state: GameState, v: Villager): SkillBonus[] {
-  const trade = canWork(v) ? familyOf(state, v).trade : [];
+  const trade = canWork(v) ? tradeJobs(familyOf(state, v)) : [];
   return JOBS.filter((j): j is WorkJob => j !== 'idle')
     .map((job) => {
       const skill = Math.min(W.maxSkill, v.skills[job] ?? 0);
@@ -255,7 +255,7 @@ export function giveJob(state: GameState, v: Villager, job: Job): void {
 /** Puts a villager into their family trade (if there is room), inheriting the family know-how. */
 export function joinFamilyTrade(state: GameState, v: Villager): void {
   const f = familyOf(state, v);
-  for (const t of f.trade) v.skills[t] = Math.max(v.skills[t] ?? 0, f.tradeSkill);
+  for (const t of tradeJobs(f)) v.skills[t] = Math.max(v.skills[t] ?? 0, f.tradeSkill);
   const job = f.trade.find((t) => hasRoomFor(state, t));
   giveJob(state, v, job ?? 'idle');
 }

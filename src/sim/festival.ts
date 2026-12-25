@@ -17,7 +17,7 @@ import { cellarWine, goodEnoughForFame, wineQuality } from './vintage';
 import { nextRandom } from './rng';
 import { surnameOptions, takenSurnames, waitingFamilies } from './surnames';
 import { addStock, goodName, hasLearned, isProduct, productDefs, stockOf } from './workshops';
-import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type FestivalResultCard, type GameState, type WorkJob } from './state';
+import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type FestivalResultCard, type GameState, type WorkJob, tradeJobs } from './state';
 import { calendarOf, capitalise, SEASONS, YEAR_DAYS, type Season } from './calendar';
 import { familyFoodNeed, fonoWarm, leave } from './winter';
 import { fonoWellAttended, isYoung } from './fonoAttendance';
@@ -722,7 +722,7 @@ export function welcomeFamily(state: GameState, c: FamilyCandidate): Family {
       name: m.name,
       age: m.age,
       job: 'idle',
-      skills: Object.fromEntries(c.trade.map((t) => [t, c.tradeSkill])),
+      skills: Object.fromEntries(tradeJobs(fam).map((t) => [t, c.tradeSkill])),
       sex: m.sex,
     });
   }

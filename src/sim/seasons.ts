@@ -6,7 +6,7 @@ import { calendarOf, capitalise, SEASONS } from './calendar';
 import { startRecovery } from './cultures';
 import { fullName, familyName } from './names';
 import { nextRandom } from './rng';
-import { activeFamilies, addLog, emptyFono, familyOf, type Family, type GameState, type WorkJob } from './state';
+import { activeFamilies, addLog, emptyFono, familyOf, type Family, type GameState, type WorkJob, tradeJobs } from './state';
 import { refillBushes } from './nodes';
 import { forestNote } from './forestOutlook';
 import { fonoSummary } from './fonoStories';
@@ -47,7 +47,7 @@ function comeOfAge(state: GameState): void {
     if (v.age !== balance.comingOfAgeYears) continue;
     const f = familyOf(state, v);
     if (nextRandom(state) < C.wishChance) {
-      const options = (C.wishJobs as WorkJob[]).filter((j) => !f.trade.includes(j));
+      const options = (C.wishJobs as WorkJob[]).filter((j) => !tradeJobs(f).includes(j));
       const wish = options[Math.floor(nextRandom(state) * options.length)];
       state.decisions.push({ id: state.nextId++, type: 'comingOfAge', villagerId: v.id, wish });
       addLog(state, 'people', `${fullName(state, v)} has come of age and wants to become a ${wish.replace(/([A-Z])/g, ' $1').toLowerCase()}.`);
@@ -78,7 +78,7 @@ function familyStory(state: GameState): string {
   if (active.length === 0) return 'The street is quiet.';
   const f: Family = active[seasonIndex % active.length];
   if (f.cold || f.hungry) return `${capitalise(familyName(f))} had a hard time of it and hope for better days.`;
-  const working = state.villagers.some((v) => v.familyId === f.id && (f.trade as string[]).includes(v.job));
+  const working = state.villagers.some((v) => v.familyId === f.id && (tradeJobs(f) as string[]).includes(v.job));
   if (working) return `${capitalise(familyName(f))} ${TRADE_STORIES[f.trade[0]]}.`;
   return `${capitalise(familyName(f))} wished they could work in their own trade.`;
 }
