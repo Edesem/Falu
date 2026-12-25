@@ -2,6 +2,7 @@
   "daysPerSeason": 15,
   "secondsPerDay": 160,
   "nightSeconds": 5,
+  "lookAheadFrom": 0.08,
   "nightStartsAt": 0.85,
   "nightStartsAtFono": 0.96,
   "dayHours": {
