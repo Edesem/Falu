@@ -189,6 +189,9 @@ button.small { font-size: 11px; padding: 0 5px; }
 .market-sheet tbody tr.sought { background: var(--foothill); }
 .market-sheet td, .market-sheet tbody th { padding: 0; height: 36px; text-align: center; vertical-align: middle; }
 .market-sheet tbody th { font-weight: 600; text-align: left; }
+.buy-lots { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin: 0 0 3px; }
+.buy-lots label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.market-sheet td.left span { display: block; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .good { display: flex; align-items: center; gap: 6px; }
 .app .tag { padding: 0 6px; font-size: 16px; font-weight: 400; color: var(--snow); opacity: 1; white-space: nowrap; }
 .tag.plenty { background: var(--forest); }

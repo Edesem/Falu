@@ -5,6 +5,7 @@ import { romaMusicians } from '../sim/cultures';
 import { brokerOffer, brokerProblem } from '../sim/broker';
 import { marketGoods, neighbourToday, poorSeasonDrop, tradeLeft, tradeValue, type Good, type NeighbourToday } from '../sim/market';
 import balance from '../sim/balance.json';
+import { storageCap } from '../sim/building';
 import { friendshipLevel } from '../sim/friendship';
 import { foundNeighbours } from '../sim/neighbourSites';
 import { hireableTrades, hireProblem } from '../sim/purchases';
@@ -21,6 +22,8 @@ import { useGame } from './useGame';
 import { useKeptState } from './useKeptState';
 
 const STEP = 10;
+/** How much one press of a Buy key can take. */
+const BUY_LOTS = [STEP, 50];
 /** A basic resource's label, or a product's name. */
 const labelOf = (g: string) => RESOURCE_LABELS[g as Resource] ?? goodName(g);
 
@@ -34,7 +37,7 @@ type Tab = number | 'shop';
 
 /** Whether this stall's price beats every other village still trading the good. */
 function isBest(state: GameState, stalls: { i: number; n: NeighbourToday }[], at: number, good: Good, side: 'buy' | 'sell'): boolean {
-  const open = stalls.filter((s) => tradeLeft(state, s.i, good) >= STEP);
+  const open = stalls.filter((s) => tradeLeft(state, s.i, good, side) >= STEP);
   const mine = open.find((s) => s.i === at);
   if (!mine || open.length < 2) return false;
   const value = tradeValue(state, mine.n, good, side, STEP);
@@ -48,7 +51,7 @@ function isBest(state: GameState, stalls: { i: number; n: NeighbourToday }[], at
 /** The stall where ten of this good cost least, of those that still trade it. */
 function cheapestStall(state: GameState, stalls: { i: number; n: NeighbourToday }[], good: Good): number | undefined {
   const price = (s: { n: NeighbourToday }) => tradeValue(state, s.n, good, 'buy', STEP);
-  return stalls.filter((s) => tradeLeft(state, s.i, good) >= STEP).sort((a, b) => price(a) - price(b))[0]?.i;
+  return stalls.filter((s) => tradeLeft(state, s.i, good, 'buy') >= STEP).sort((a, b) => price(a) - price(b))[0]?.i;
 }
 
 /** What the village is short of: a picture and how much is left of each, and a press goes to buy it. */
@@ -87,6 +90,8 @@ export function MarketDay() {
     if (sought) sheet.current?.querySelector<HTMLElement>(`[data-buy="${sought.good}"]`)?.focus();
   }, [sought]);
   useKeptState('marketStall', picked, (v) => setPicked((v as Tab | null | undefined) ?? null));
+  const [buyLot, setBuyLot] = useState(STEP);
+  useKeptState('marketBuyLot', buyLot, (v) => setBuyLot(typeof v === 'number' ? v : STEP));
   // An unread fair result comes first: only a dev skip brings the two together.
   const waiting = !!state.summary || !!state.festival.result || !!state.regional?.card;
   const showing = !!state.market?.open && !waiting;
@@ -183,29 +188,41 @@ export function MarketDay() {
                   {stall.n.fortune === 'good' && ' · good year'}
                   {stall.n.fortune === 'bad' && ' · hard year'}
                 </p>
+                <div className="buy-lots" role="radiogroup" aria-label="How many to buy at once">
+                  Buy at once:
+                  {BUY_LOTS.map((n) => (
+                    <label key={n}>
+                      <input type="radio" name="buy-lot" checked={buyLot === n} onChange={() => setBuyLot(n)} />
+                      {n}
+                    </label>
+                  ))}
+                </div>
                 <div className="goods-scroll">
                   <table>
                     <thead>
                       <tr>
                         <th>Good</th>
                         <th>Have</th>
-                        <th>Buy {STEP}</th>
+                        <th>Buy</th>
                         <th>Sell {STEP}</th>
-                        <th>Today</th>
+                        <th>Left today</th>
                       </tr>
                     </thead>
                     <tbody>
                       {goods.map((g) => {
-                        const left = tradeLeft(state, stall.i, g);
-                        const done = left < STEP;
+                        const toBuy = tradeLeft(state, stall.i, g, 'buy');
+                        const toSell = tradeLeft(state, stall.i, g, 'sell');
                         const have = stockOf(state, g);
-                        const cost = tradeValue(state, stall.n, g, 'buy', STEP);
+                        // The picked lot, or as many tens as the village and the stores still have room for.
+                        const fits = Math.floor(Math.min(toBuy, storageCap(state) - have) / STEP) * STEP;
+                        const lot = Math.max(STEP, Math.min(buyLot, fits));
+                        const cost = tradeValue(state, stall.n, g, 'buy', lot);
                         const gain = tradeValue(state, stall.n, g, 'sell', STEP);
                         const cheapest = isBest(state, stalls, stall.i, g, 'buy');
                         const dearest = isBest(state, stalls, stall.i, g, 'sell');
                         const short = low.find((l) => l.good === g);
                         return (
-                          <tr key={g} className={[done && 'done', sought?.good === g && 'sought'].filter(Boolean).join(' ') || undefined}>
+                          <tr key={g} className={[toBuy < STEP && toSell < STEP && 'done', sought?.good === g && 'sought'].filter(Boolean).join(' ') || undefined}>
                             <th scope="row">
                               <span className="good">
                                 <GoodIcon good={g} label={labelOf(g)} /> <span className="good-name">{labelOf(g)}</span>
@@ -221,11 +238,12 @@ export function MarketDay() {
                               <button
                                 className="buy"
                                 data-buy={g}
-                                aria-label={`Buy ${STEP} ${g} for ${cost} coins${cheapest ? ', best price' : ''}`}
+                                aria-label={`Buy ${lot} ${g} for ${cost} coins${cheapest ? ', best price' : ''}`}
                                 title={cheapest ? 'Cheapest of all the villages' : undefined}
-                                disabled={done}
-                                onClick={() => tradeAt(stall.i, g, STEP)}
+                                disabled={toBuy < STEP}
+                                onClick={() => tradeAt(stall.i, g, lot)}
                               >
+                                {lot !== STEP && lot !== buyLot && <small>{lot}</small>}
                                 <Coin />−{cost}
                                 {cheapest && <Icon name="star" size={11} />}
                               </button>
@@ -235,14 +253,17 @@ export function MarketDay() {
                                 className="sell"
                                 aria-label={`Sell ${STEP} ${g} for ${gain} coins${dearest ? ', best price' : ''}`}
                                 title={dearest ? 'Pays the most of all the villages' : undefined}
-                                disabled={done || have < STEP}
+                                disabled={toSell < STEP || have < STEP}
                                 onClick={() => tradeAt(stall.i, g, -STEP)}
                               >
                                 <Coin />+{gain}
                                 {dearest && <Icon name="star" size={11} />}
                               </button>
                             </td>
-                            <td className="left">{left} left</td>
+                            <td className="left">
+                              <span>buy {toBuy}</span>
+                              <span>sell {toSell}</span>
+                            </td>
                           </tr>
                         );
                       })}
@@ -273,8 +294,9 @@ export function MarketDay() {
           </button>
           {help && (
             <p className="market-help">
-              Each click trades {STEP}. A coin with − is what you pay, a coin with + is what you get. &ldquo;Left&rdquo; is how
-              much more of a good the village will trade. Selling gets less as your stores fill (past 70% of the cap) and with each
+              A Sell click trades {STEP}; a Buy click takes the number picked above the list. A coin with − is what you
+              pay, a coin with + is what you get. &ldquo;Left today&rdquo; is how much more of a good the village will sell you
+              and take from you. Selling gets less as your stores fill (past 70% of the cap) and with each
               unit you sell; buying is not affected. What you bought at market sells for no more than it costs there.
             </p>
           )}
