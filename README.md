@@ -36,7 +36,8 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   raise each site through foundation, walls, roof and whitewash. Some maps have a river, a creek or a big lake and some have none; paths may cross a stream (a bridge or a ford) but buildings cannot stand in one. A house also
   needs 20 stone, and each house costs a little
   more as the village grows. Loose stones and boulders lie on the meadow; click one to see
-  how much is left. Stone you use up never comes back.
+  how much is left. Stone you use up never comes back. A stone quarry can go on any open ground, right
+  on top of stones too: a circle shows what it will mine, and once that stone is gone it brings in nothing.
 - **Churches**: a large village can learn to build six churches: Roman Catholic, Reformed, Unitarian and
   Lutheran in stone, Orthodox and Greek Catholic in wood. They go on any open ground, and each different one makes the village lovelier.
 - **Hidden places**: most of the map starts under mist, and there are things to find in it. A rumour tells you
