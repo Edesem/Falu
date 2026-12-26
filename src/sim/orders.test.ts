@@ -978,7 +978,7 @@ describe('someone sent to a spot, day by day', () => {
     const night = villagerPosition(s, who, 0.9999, true);
     days(s, 1);
     const dawn = villagerPosition(s, who, 0, true);
-    expect(Math.hypot(night[0] - dawn[0], night[1] - dawn[1])).toBeLessThan(0.5); // out through the door they went in by
+    expect(Math.hypot(night[0] - dawn[0], night[1] - dawn[1])).toBeLessThan(1.4); // out by the gate of the house whose door they went in by
   });
 
   it('skips the winter spinning evenings', () => {

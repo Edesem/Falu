@@ -28,11 +28,11 @@ async function draw({ rows }) {
   const source = await (await fetch('/src/view/buildings.ts')).text();
   const THREE = await import(source.match(/"(\/node_modules\/\.vite\/deps\/three\.js[^"]*)"/)[1]);
   const { buildingModel } = await import('/src/view/buildings.ts');
-  const { loadLongHouse, setLongHouseModel } = await import('/src/view/longHouse.ts');
+  const { housePicturesReady } = await import('/src/view/house/surfaces.ts');
   const { STYLE_SAMPLES } = await import('/src/view/houseStyles.ts');
   const { createInitialState } = await import('/src/sim/state.ts');
   const { addBuilding } = await import('/src/sim/building.ts');
-  setLongHouseModel(await loadLongHouse());
+  await housePicturesReady();
 
   const state = createInitialState(1, 'x');
   const house = addBuilding(state, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
@@ -42,8 +42,8 @@ async function draw({ rows }) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const camera = new THREE.PerspectiveCamera(28, W / H, 0.1, 20);
-  const target = new THREE.Vector3(0.05, 0.46, 0.1);
-  const eye = new THREE.Vector3(2.3, 1.95, -3.9);
+  const target = new THREE.Vector3(0, 0.44, 0.1);
+  const eye = new THREE.Vector3(1.5, 1.7, -4);
 
   const sheets = {};
   for (const season of ['summer', 'winter']) {
@@ -63,8 +63,8 @@ async function draw({ rows }) {
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(season === 'winter' ? '#c4d2de' : '#bcd8ea');
         scene.add(new THREE.HemisphereLight('#ffffff', '#8a7a60', 1.6));
-        const sun = new THREE.DirectionalLight('#fff2da', 1.8);
-        sun.position.set(2, 3, -2);
+        const sun = new THREE.DirectionalLight('#fff2da', 2.8);
+        sun.position.set(-2, 3, -2.6);
         sun.castShadow = true;
         sun.shadow.mapSize.set(1024, 1024);
         sun.shadow.bias = -0.0005;
@@ -74,13 +74,17 @@ async function draw({ rows }) {
         ground.rotation.x = -Math.PI / 2;
         ground.receiveShadow = true;
         scene.add(ground);
+        // Each stands on ground of its own, as no two houses of a village are alike.
         const look = { season, inhabited: true, festive: false, familyColor: '#3b6ea5', home: sample.home };
-        const model = buildingModel(state, { ...house, house: row.house }, look);
+        const model = buildingModel(state, { ...house, id: -1, x: 30 + i * 2.3, y: 30 + j * 1.7, plotWidth: 1.75, house: row.house }, look);
         model.position.set(0, 0, 0);
         model.updateMatrix();
         scene.add(model);
+        // The yard is on the left of some houses: they are seen from that side.
+        const side = model.userData.parts.gate[0].min.x + model.userData.parts.gate[0].max.x < 0 ? -1 : 1;
+        sun.position.x = -2 * side;
         // A longer house is seen from further off (`back`), so its yard fits too.
-        camera.position.copy(eye).sub(target).multiplyScalar(row.back).add(target);
+        camera.position.set(eye.x * side, eye.y, eye.z).sub(target).multiplyScalar(row.back).add(target);
         camera.lookAt(target);
         renderer.render(scene, camera);
         ctx.drawImage(renderer.domElement, LEFT + i * W, TOP + j * H);

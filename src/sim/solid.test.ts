@@ -2,9 +2,10 @@ import { deserialize, serialize } from './save';
 import { hoursOn } from './dayHours';
 import balance from './balance.json';
 import { addBuilding, applyBuilderWork, buildingObb } from './building';
-import { houseDoor, PORCH_SETBACK } from './doors';
-import { pointInObb } from './geom';
-import { BUILDING_SPECS, type BuildingKind, type Plot } from './map';
+import { houseDoor } from './doors';
+import { houseLayout } from './houseLayout';
+import { localToWorld, pointInObb } from './geom';
+import { BUILDING_SPECS, type Building, type BuildingKind, type Plot } from './map';
 import type { GameNode } from './nodes';
 import { orderVillager, spotBeside, stepWork, walkable, yardOf, yardPoint } from './orders';
 import { blockedAt, findPath, hasWayOut, pointAlong, routeBetween } from './pathfinding';
@@ -246,36 +247,35 @@ describe('solid buildings', () => {
 
   it('a house is solid as far back as it is drawn, a large one further', () => {
     const s = empty();
-    const small = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
-    expect(pointInObb([30, 30.7], solidBox(small))).toBe(true);
-    expect(pointInObb([30, 31.5], solidBox(small))).toBe(false);
-    small.house = { ...small.house!, size: 'large' };
-    expect(pointInObb([30, 31.9], solidBox(small))).toBe(true);
-    expect(blockedAt(s, 30, 31.9)).toBe(true);
-    expect(pointInObb([30, 29.4], solidBox(small))).toBe(false); // the front does not move
+    const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
+    const back = (size: 'small' | 'large') => {
+      b.house = { ...b.house!, size };
+      const { centre, front, length } = houseLayout(b);
+      expect(blockedAt(s, 30 + centre, 30 + front + length - 0.05)).toBe(true);
+      expect(pointInObb([30 + centre, 30 + front + length + 0.05], solidBox(b))).toBe(false);
+      return front + length;
+    };
+    expect(back('large')).toBeGreaterThan(back('small') + 0.4);
   });
 
-  it.each(['small', 'large'] as const)('a %s thatched house with a porch is solid as far back as it is set', (size) => {
+  it.each(['small', 'large'] as const)('a %s house’s porch is solid, and its door can still be reached', (size) => {
     const s = empty();
     const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
-    b.house = { ...b.house!, size, roof: 'thatch', porch: false };
+    b.house = { ...b.house!, size, porch: false };
     const plain = solidBox(b);
     b.house = { ...b.house, porch: true };
-    const set = solidBox(b);
-    expect(set.y + set.h / 2).toBeCloseTo(plain.y + plain.h / 2 + PORCH_SETBACK, 6);
-    expect(set.y - set.h / 2).toBeCloseTo(plain.y - plain.h / 2, 6);
-    expect(inSolid(s.buildings, ...yardPoint(b), BODY)).toBe(false);
+    expect(solidBox(b).w).toBeGreaterThan(plain.w + 0.1);
+    expect(inSolid(s.buildings, ...yardPoint(b))).toBe(false);
     expect(hasWayOut(s, houseDoor(b).step!)).toBe(true);
   });
 
-  it('nobody is left standing where a house is set back for its new porch', () => {
+  it('nobody is left standing where a house’s new porch goes up', () => {
     const s = empty();
     const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
-    b.house = { ...b.house!, roof: 'thatch', porch: false };
+    b.house = { ...b.house!, porch: false };
     b.upgrade = { id: 'porch', progress: 0, required: 1 };
     s.villagers = createFullVillage().villagers.slice(0, 1);
-    const behind = solidBox(b);
-    s.villagers[0].stay = { x: 30, y: behind.y + behind.h / 2 + PORCH_SETBACK / 2 };
+    s.villagers[0].stay = onPorch(b);
     applyBuilderWork(s, 10);
     expect(b.house?.porch).toBe(true);
     expect(s.villagers[0].stay).toBeUndefined();
@@ -351,12 +351,20 @@ describe('solid buildings', () => {
     const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
     b.upgrade = { id: 'largerHouse', progress: 0, required: 1 };
     s.villagers = createFullVillage().villagers.slice(0, 1);
-    s.villagers[0].stay = { x: 30, y: 31.5 };
+    const { centre, front, length } = houseLayout({ ...b, house: { ...b.house!, size: 'large' } });
+    s.villagers[0].stay = { x: 30 + centre, y: 30 + front + length - 0.1 };
     applyBuilderWork(s, 10);
     expect(b.house?.size).toBe('large');
     expect(s.villagers[0].stay).toBeUndefined();
   });
 });
+
+/** On the ground a house's porch takes, just clear of the walkers' distance from the wall behind it. */
+function onPorch(b: Building): { x: number; y: number } {
+  const l = houseLayout({ ...b, house: { ...b.house!, porch: true } });
+  const [x, y] = localToWorld(b, l.centre + l.side * (l.width / 2 + l.porch - 0.03), l.front + l.length / 2);
+  return { x, y };
+}
 
 describe('a saved village with a set-back house', () => {
   it('loads, and its people still reach the door', () => {
@@ -372,10 +380,8 @@ describe('a saved village with a set-back house', () => {
 it('loading moves whoever an older save left waiting where a house now stands back', () => {
   const s = createFullVillage();
   const b = s.buildings.find((x) => x.kind === 'house')!;
-  b.house = { ...b.house!, roof: 'thatch', porch: true };
-  const box = solidBox(b);
-  const behind = box.h / 2 - PORCH_SETBACK / 2;
-  s.villagers[0].stay = { x: box.x - Math.sin(b.rot) * behind, y: box.y + Math.cos(b.rot) * behind };
+  b.house = { ...b.house!, porch: true };
+  s.villagers[0].stay = onPorch(b);
   expect(deserialize(serialize(s)).villagers[0].stay).toBeUndefined();
 });
 
@@ -388,11 +394,11 @@ it('a walk remembered from before a porch was added goes round where the house n
   s.map.regions = [];
   s.map.streams = [];
   const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
-  b.house = { ...b.house!, roof: 'thatch', porch: false };
-  const box = solidBox(b);
-  const behind = box.y + box.h / 2 + PORCH_SETBACK / 2 + 0.05;
-  const [from, to]: [number, number][] = [[28, behind], [32, behind]];
-  expect(routeBetween(s, from, to).length).toBe(2); // straight past the back wall
+  b.house = { ...b.house!, porch: false };
+  const { x } = onPorch(b);
+  const [from, to]: [number, number][] = [[x, 28], [x, 33]];
+  // Straight past the yard wall, as close as anyone walks.
+  expect(routeBetween(s, from, to).length).toBe(2);
   b.house = { ...b.house, porch: true };
   const way = routeBetween(s, from, to);
   for (let i = 0; i <= 100; i++) expect(pointInObb(pointAlong(way, i / 100), solidBox(b))).toBe(false);

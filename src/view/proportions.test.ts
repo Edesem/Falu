@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { HOUSE_SCALE } from './buildings';
+import { WALL_TOP } from './house/house';
 import { ADULT_HEIGHT } from './scale';
 import { BUSH_HEIGHT } from './bushes';
 import { treeHeight } from './treeSpecies';
 
 /** A plain house's wall as drawn: about 2.75 m. */
-const WALL = 0.38 * HOUSE_SCALE;
+const WALL = WALL_TOP;
 const adult = ADULT_HEIGHT;
 
 describe('realistic proportions', () => {

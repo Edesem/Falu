@@ -17,6 +17,8 @@ vi.mock('three', async (importOriginal) => {
   }
   return { ...actual, WebGLRenderer };
 });
+// jsdom loads no pictures, so nothing would ever say they have arrived.
+vi.mock('./house/surfaces', async (importOriginal) => ({ ...(await importOriginal<object>()), housePicturesReady: () => Promise.resolve() }));
 import { cachedBuildingPreview, requestBuildingPreview, warmUpPreviews } from './buildingPreview';
 
 describe('building pictures and their shaders', () => {

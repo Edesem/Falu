@@ -2,6 +2,7 @@ import { leaveWorkOn } from './dayHours';
 import { findSite, isBuilding, siteDone, type Site } from './sites';
 import { purchaseBonus } from './upgrades';
 import { barnDoor, houseDoor, type Spot } from './doors';
+import { houseLayout } from './houseLayout';
 import { lookRound } from './fog';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
@@ -16,7 +17,7 @@ import { fonoOpen } from './fonoAttendance';
 import { fullName } from './names';
 import { noteBuilt } from './unlocks';
 import { creditWork, signOff } from './credit';
-import { obbPolylineDistance, pointInObb, type Obb } from './geom';
+import { localToWorld, obbPolylineDistance, pointInObb, type Obb } from './geom';
 import { buildSpot } from './slots';
 import { DRAWN_JOBS, isDrawn } from './fieldShape';
 import { covers, inSolid, solidBox, WORKED_INSIDE } from './solid';
@@ -67,12 +68,10 @@ export function homePoint(s: GameState, v: Villager): [number, number] {
   return house ? [house.x, house.y] : villageCentre(s);
 }
 
-/** Beside the door on the yard side, not inside the walls: where a villager "at home" stands. */
-export function yardPoint(b: Pick<Building, 'x' | 'y' | 'rot'>): [number, number] {
-  const [lx, ly] = [0.72, 0.12];
-  const c = Math.cos(b.rot);
-  const s = Math.sin(b.rot);
-  return [b.x + lx * c - ly * s, b.y + lx * s + ly * c];
+/** In the yard before the door, not inside the walls: where a villager "at home" stands. */
+export function yardPoint(b: Pick<Building, 'x' | 'y' | 'rot' | 'house' | 'plotWidth'>): [number, number] {
+  const l = houseLayout(b);
+  return localToWorld(b, l.gate, l.door);
 }
 
 /** The door of the house their family lives in (the scattered yard spot if the family has no house): where their day starts and ends. */
@@ -130,7 +129,7 @@ export function wayTo(s: GameState, from: Spot, to: Spot): readonly [number, num
   const key = `${from[0]},${from[1]},${!!from.step}|${to[0]},${to[1]},${!!to.step}`;
   let way = known.get(key);
   if (!way) {
-    known.set(key, (way = [...(from.step ? [from] : []), ...route, ...(to.step ? [to] : [])]));
+    known.set(key, (way = [...(from.step ? [from] : []), ...(from.yard ? [from.yard] : []), ...route, ...(to.yard ? [to.yard] : []), ...(to.step ? [to] : [])]));
     extendRoute(route, way);
   }
   return way;

@@ -155,16 +155,23 @@ describe('ghostPose', () => {
 });
 
 describe('the ghost of a house in a Saxon village', () => {
-  const hue = (saxon: boolean) => {
+  const surfaces = (saxon: boolean) => {
     const s = createInitialState(1, 'x');
     if (saxon) s.identity = 'saxon';
-    const roof = buildGhost(s, 'house').getObjectByName('roofSlope') as THREE.Mesh;
-    return (roof.material as THREE.MeshStandardMaterial).color.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h * 360;
+    return meshes(buildGhost(s, 'house')).map((m) => (m.material as THREE.Material).name);
   };
 
-  it('is as red as the house that will stand there', () => {
-    expect(hue(true)).toBeLessThan(25);
-    expect(hue(false)).toBeGreaterThan(30);
+  it('has the tiles of the house that will stand there, not thatch', () => {
+    expect(surfaces(true)).toContain('clay');
+    expect(surfaces(true)).not.toContain('thatch');
+    expect(surfaces(false)).toContain('thatch');
+  });
+
+  it('is laid out as the house will be on the plot it is held over', () => {
+    const s = createInitialState(1, 'x');
+    const shape = (g: THREE.Object3D) => new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).toArray().map((v) => v.toFixed(3)).join();
+    const shapes = new Set([20, 22, 24, 26].map((x) => shape(buildGhost(s, 'house', undefined, undefined, undefined, { x, y: 30 }))));
+    expect(shapes.size).toBe(4);
   });
 
   it('is built anew once the village turns Saxon', () => {

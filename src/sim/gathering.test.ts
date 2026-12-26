@@ -252,6 +252,7 @@ describe('gatherers sharing a scarce node (#221)', () => {
     const { s, who } = setup();
     const other = s.villagers.find((v) => v.age >= 20 && v !== who)!;
     const bush = addNode(s, who, 'bush', 3, 100);
+    bush.y += 4; // off the houses
     const got = new Map<number, number>([[who.id, 0], [other.id, 0]]);
     for (let i = 0; i < 10; i++) {
       // Less than one second's picking is left, so only one of them gets any.

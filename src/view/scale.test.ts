@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { partBox } from './house/parts';
 import * as THREE from 'three';
 import balance from '../sim/balance.json';
 import { addBuilding } from '../sim/building';
@@ -32,10 +33,10 @@ describe('the scale of the world', () => {
   it('lets a grown-up walk under the beam of a house gate', () => {
     const s = createInitialState(1, 'x');
     const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
+    b.house = { ...b.house!, gate: true };
     const g = buildingModelUnmerged(s, b, { season: 'summer', inhabited: true, festive: false, familyColor: '#3b6ea5' });
     g.updateMatrixWorld(true);
-    const beam = new THREE.Box3().setFromObject(g.getObjectByName('gateBeam')!);
-    expect(beam.min.y - g.position.y).toBeGreaterThan(ADULT_HEIGHT);
+    expect(partBox(g, 'gateBeam').min.y).toBeGreaterThan(ADULT_HEIGHT);
   });
 
   it('sets the feast table at waist height, with benches to sit on', () => {

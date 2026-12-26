@@ -108,6 +108,6 @@ describe('a gatherer ordered from a spot', () => {
     s.day += 1;
     startDay(s);
     const after = villagerPosition(s, v, 0, true);
-    expect(dist(before, after)).toBeLessThan(0.5);
+    expect(dist(before, after)).toBeLessThan(1.4); // in by the door at night, out by the gate in the morning
   });
 });

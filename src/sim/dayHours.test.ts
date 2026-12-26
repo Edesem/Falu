@@ -125,7 +125,7 @@ describe('the hours of a winter day', () => {
   it('opens the fonó at the winter sunset and keeps the company into the dark', () => {
     const s = createFullVillage();
     s.day = WINTER + 5;
-    const fono = addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+    const fono = addBuilding(s, 'spinningHouse', { x: 28, y: 28, rot: 0 }, { done: true });
     s.fono.warm = true;
     for (const v of s.villagers) v.job = 'idle';
     const v = s.villagers.find((x) => x.age >= 17 && x.spouseId !== undefined)!;

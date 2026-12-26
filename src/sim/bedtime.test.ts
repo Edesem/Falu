@@ -1,3 +1,4 @@
+import { houseLayout } from './houseLayout';
 import balance from './balance.json';
 import { addBuilding } from './building';
 import { allIndoors, bedOf, bedtimeOf, isIndoors } from './bedtime';
@@ -22,12 +23,12 @@ describe('going to bed', () => {
       const house = houseOf(s, v.familyId);
       const at = villagerPosition(s, v, 0.99, true);
       expect([...at]).toEqual([...bedOf(s, v)!]);
-      expect(pointInObb(at, house)).toBe(true);
-      // The side of the house: further to the side of its middle than to the front or back.
+      // In the wall towards its yard, which is on the right of some houses and the left of others.
       const dx = at[0] - house.x;
       const dy = at[1] - house.y;
       const side = dx * Math.cos(house.rot) + dy * Math.sin(house.rot);
-      expect(side).toBeGreaterThan(0.2);
+      const l = houseLayout(house);
+      expect((side - l.centre) * l.side).toBeCloseTo(l.width / 2, 6);
     }
   });
 
@@ -101,7 +102,7 @@ describe('a door the trees have closed round', () => {
     const v = w.villagers[0];
     const step = bedOf(w, v)!.step!;
     // A ring of boulders round the doorstep, at a distance, so the step itself is free but nothing leads to it.
-    const ring = Array.from({ length: 12 }, (_, i) => ({ id: 9000 + i, kind: 'outcrop' as const, x: step[0] + Math.cos((i / 12) * Math.PI * 2) * 2.2, y: step[1] + Math.sin((i / 12) * Math.PI * 2) * 2.2, amount: 1 }));
+    const ring = Array.from({ length: 12 }, (_, i) => ({ id: 9000 + i, kind: 'outcrop' as const, x: step[0] + Math.cos((i / 12) * Math.PI * 2) * 1.5, y: step[1] + Math.sin((i / 12) * Math.PI * 2) * 1.5, amount: 1 }));
     w.nodes = ring;
     const from: [number, number] = [step[0] + 8, step[1] + 8];
     expect(wayTo(w, from, bedOf(w, v)!)).toEqual([from, bedOf(w, v)!]);

@@ -680,8 +680,8 @@ const squareOf = (x: number, y: number) => `${Math.floor(x / HOP)},${Math.floor(
 function obstacleSet(world: PathWorld): Set<string> {
   const box = (b: Building | Plot) => `${b.id}:${b.x}:${b.y}:${b.rot}:${b.w}:${b.h}`;
   return new Set([
-    // A house's walls can reach further back than its footprint (see `solidBox`).
-    ...world.buildings.map((b) => `b${box(b)}:${solidBox(b).h}`),
+    // A house's walls are not its footprint (see `solidBox`).
+    ...world.buildings.map((b) => `b${box(b)}:${solidBox(b).w}:${solidBox(b).h}`),
     greensKey(world),
     ...world.plots.map((p) => `p${box(p)}`),
     ...world.nodes.filter(solidNode).map((n) => `n${n.id}:${n.x}:${n.y}`),
@@ -820,8 +820,8 @@ function greensKey(world: PathWorld): string {
  * changes nothing here until it bridges water.
  */
 function standingSignature(world: PathWorld): string {
-  // A house made large, or set back for a porch, reaches further back, with no building added.
-  const reach = world.buildings.reduce((n, b) => n + (b.kind === 'house' ? solidBox(b).h : 0), 0).toFixed(2);
+  // A house made large, or given a porch, takes up more room, with no building added.
+  const reach = world.buildings.reduce((n, b) => n + (b.kind === 'house' ? solidBox(b).h + 7 * solidBox(b).w : 0), 0).toFixed(2);
   return `${world.buildings.length}:${world.buildings.at(-1)?.id}:${reach}:${turnKey(world.buildings)}|${world.plots.length}:${world.plots.at(-1)?.id}|${crossingsKey(world.map)}|${greensKey(world)}`;
 }
 

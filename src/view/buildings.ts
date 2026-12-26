@@ -4,27 +4,28 @@ import { slotPoint } from '../sim/slots';
 import * as THREE from 'three';
 import balance from '../sim/balance.json';
 import { buildingObb, constructionStage } from '../sim/building';
-import type { Season } from '../sim/calendar';
+import { calendarOf, type Season } from '../sim/calendar';
 import { fenceEdges, type Edge } from './fences';
-import { BUILDING_SPECS, type Building, type GameMap, type HouseOptions, shapeHash } from '../sim/map';
+import { BUILDING_SPECS, type Building, type GameMap, shapeHash } from '../sim/map';
+import { isDrawn } from '../sim/fieldShape';
 import { TIERS } from '../sim/progression';
-import { buildNameBoard, buildVillageSign } from './villageSign';
-import { obbCorners, type Obb } from '../sim/geom';
+import { buildVillageSign } from './villageSign';
+import { localToWorld, obbCorners, type Obb } from '../sim/geom';
 import type { DecorKind } from '../sim/decor';
 import type { Culture, GameState } from '../sim/state';
-import { motifGrid } from './embroidery';
 import { embroideredGoods } from './embroideredGoods';
-import { stitches } from './figureParts';
-import { houseStyleFor, type Home, type HouseStyle } from './houseStyles';
-import { DECOR_LOOKS, VINE_EARTH, VINE_LEAVES } from './looks';
+import type { Home } from './houseStyles';
+import { buildHouse } from './house/house';
+import { paling } from './house/gates';
+import { firewood, well } from './house/yard';
+import { HouseMesh, paint } from './house/houseMesh';
+import { houseDice, houseLayout, PLOT_FRONT } from '../sim/houseLayout';
+import { fonoGlass, litGlass } from './glass';
+import { VINE_EARTH, VINE_LEAVES } from './looks';
 import { field, plotGround, plotSpots, type Ground } from './crops';
 import { carverWorkshop, fishPond, saltWorks, still } from './productBuildings';
 import { box, cyl, geo, markShared, mat, part } from './materials';
-import { houseVariety } from './houseVariety';
-import { LARGE_HOUSE_EXTRA, LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, thatchShade, usesLongHouse, type LongHouseModel } from './longHouse';
 import { addHall, hallModel } from './hallModel';
-import { WASH_COLOURS } from '../sim/houseUpgrades';
-import { HOUSE_SCALE, porchSetback } from '../sim/doors';
 import { hash2 } from './noise';
 import { buildGreen } from './greenModel';
 import { treeLibraryLoaded } from './plantedTrees';
@@ -32,10 +33,12 @@ import { greenScale } from '../sim/greenLayout';
 import { mergeStatic } from './mergeStatic';
 import { freeze } from './staticMatrix';
 import { terrainHeight } from '../sim/terrain';
+import { groundKey } from './fieldOutline';
+import { ownShapes } from './disposeInstances';
 import { buildBridge } from './bridgeModel';
 import { buildMill } from './mill';
 import { buildChurch } from './churches';
-import { DARK_WOOD, SNOW, gableRoof, hippedRoof, roofMaterial, tint, trapezium } from './roofs';
+import { DARK_WOOD, SNOW, gableRoof, roofMaterial } from './roofs';
 import { isChurch } from '../sim/churches';
 
 const WOOD = '#6b4a2e';
@@ -66,34 +69,15 @@ export const BUILDING_SCALE: Partial<Record<Building['kind'], number>> = {
   well: 1.4,
 };
 
-/** Where a house's centre stands along its plot (z), so the street wall of a house `len` long (before scaling) is just behind the fence. */
-function houseZ0(len: number): number {
-  return -0.4 + (len * HOUSE_SCALE) / 2;
-}
-
-/** The wall length of a large house built in code (no model): runs back to just short of the plot's back fence. */
-const LARGE_PLAIN_LENGTH = 1.72;
-
-/** Where the side wall's extra window of a large house built in code is. */
-const LARGE_WINDOW_Z = 0.5;
-
-/** How far out from the wall a porch's posts stand. */
-const PORCH_POSTS_OUT = 0.11;
-/** Street gates are drawn this much bigger than their parts say, so a grown-up walks under the beam. */
-const GATE_SCALE = 1.3;
-/** Where a street gate stands: on the fence line, clear of the eaves and the porch behind it. */
-const GATE_Z = -0.49;
-/** The bare wood of a gate nobody painted. */
-const TIMBER = '#8b6a45';
-
-/** Houses are drawn this much bigger than their wall sizes, so the door (0.265 in code and in the Blender model) is a grown-up's height. */
-export { HOUSE_SCALE };
-
 export interface BuildingLook {
   season: Season;
   familyColor?: string;
   inhabited: boolean;
   festive: boolean;
+  /** The height a building stands at, where that is not the ground at its middle. */
+  standsAt?: number;
+  /** How far back the plot of a house runs, where that is not the common depth. */
+  plotDepth?: number;
   /** The house needs repair (see `sim/upkeep.ts`). */
   worn?: boolean;
   /** What the family has added to a house, in its culture's colours (see `sim/decor.ts`). */
@@ -106,10 +90,7 @@ export interface BuildingLook {
   stitchers?: string;
 }
 
-/** The fonó's own glass, so its windows can glow on winter evenings while the houses' glow follows the night. */
-export const fonoGlass = markShared(new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 }));
-/** Window glass of lived-in houses: it glows with lamplight after dark (the view sets the glow). */
-export const litGlass = markShared(new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 }));
+export { fonoGlass, litGlass };
 
 function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: number, rotY: number, lit: boolean | THREE.Material = false): THREE.Group {
   const w = new THREE.Group();
@@ -122,589 +103,6 @@ function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: nu
   for (const side of [-1, 1]) part(w, box(0.045, 0.12, 0.012), mat(shutters), side * 0.075, 0, 0.004);
   g.add(w);
   return w;
-}
-
-const GRIME = '#6f6450';
-const DAUB = '#8c6a48';
-const PLANK = '#b09468';
-
-/** How much more light a people's own white wall throws back (see `mat`). */
-const CLEAR_WHITE = 1.6;
-
-/** A house's roof covering: what it was built with, unless its people have their own. */
-const houseRoof = (style: HouseStyle, built: HouseOptions['roof'], season: Season, shade?: number): THREE.Material =>
-  roofMaterial(style.covering ? 'shingle' : built, season, shade, style.covering);
-
-/** The house of a family: whitewashed, steep roof with its gable to the street, and its own small differences. */
-function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number): void {
-  const opts = b.house ?? { size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5' };
-  const variety = houseVariety(b.id, mapSeed);
-  const hs = houseStyleFor(look.home);
-  // A worn house has greyed walls and a darkened roof.
-  const worn = !!look.worn;
-  const weather = (colour: string) => (worn ? `#${new THREE.Color(colour).lerp(new THREE.Color(GRIME), 0.6).getHexString()}` : colour);
-  const v = worn ? { ...variety, wall: weather(hs.wall ?? variety.wall), roofTint: variety.roofTint * 0.7 } : { ...variety, wall: hs.wall ?? variety.wall };
-  const winter = look.season === 'winter';
-  const dl = look.decor && DECOR_LOOKS[look.decor.culture];
-  const has = (k: DecorKind) => !!dl && !!look.decor?.kinds.includes(k);
-  const shutterColour = has('shutters') ? dl!.shutters : opts.shutters;
-  const large = opts.size === 'large';
-  // Houses with a porch and a thatched roof are drawn from the Blender model, once it has loaded.
-  const model = usesLongHouse(opts, hs) ? longHouseModel() : undefined;
-  // A people without the long house builds one in code at its size, so the door is where the game expects it.
-  const asLong = !model && !!porchSetback(opts) && hs.longHouse === false;
-  const fit = longHouseScale(large);
-  const hw = model || asLong ? LONG_HOUSE.hw * fit.x : large ? 0.31 : 0.26;
-  // A large house runs back through its plot (see `LARGE_HOUSE_EXTRA`); the model's centre stays where the small one's is.
-  const len = model ? LONG_HOUSE.length * fit.z : asLong ? LONG_HOUSE.length + (large ? LARGE_HOUSE_EXTRA : 0) : large ? LARGE_PLAIN_LENGTH : +(0.74 * v.length).toFixed(3);
-  // The long shape built in code is narrow and its roof steep: its walls stand a little higher, so the eaves clear a head.
-  const tall = (opts.roof === 'thatch' ? hs.roof?.thatchPitch : hs.roof?.shinglePitch) ?? 1;
-  const rise = +((large ? 0.44 : 0.4) * v.pitch * tall).toFixed(3);
-  // A steeper shingle roof would bring its porch eave down to the rail: the walls rise by as much as it would drop there.
-  const lift = !model && !asLong && opts.porch && opts.roof === 'shingle' ? PORCH_POSTS_OUT * (rise / hw) * (1 - 1 / tall) : 0;
-  const wallH = model ? model.wallH : asLong ? 0.46 : +((large ? 0.42 : 0.38) + lift).toFixed(3);
-  const plinth = 0.07;
-  const lit = look.inhabited;
-  // The house is drawn bigger than its walls say, so its door is a grown-up's height (see `HOUSE_SCALE`).
-  // Its front wall stays behind the street fence and it grows backwards into the plot.
-  const S = HOUSE_SCALE;
-  const z0 = houseZ0(model ? LONG_HOUSE.length : len) + porchSetback(opts);
-  // A carved, roofed gate in the family colour (after Székely gates).
-  const gateColour = look.familyColor ?? (opts.gate ? opts.shutters : undefined);
-  const gated = has('gate') || !!gateColour;
-  const body = new THREE.Group();
-  body.name = 'body';
-  body.position.z = z0;
-  body.scale.setScalar(S);
-  g.add(body);
-  const painted = !!opts.wash && Object.hasOwn(WASH_COLOURS, opts.wash);
-  const wash = painted ? weather(WASH_COLOURS[opts.wash!]) : v.wall;
-  // A people's own white is brighter than paint alone: the light and the plaster's grain would dull it to cream.
-  const bright = hs.wall && !painted && !worn ? CLEAR_WHITE : undefined;
-  const plaster = () => mat(wash, { map: 'plaster', bright });
-  if (model) {
-    const style = {
-      plaster: plaster(),
-      plinth: mat(PLINTH, { map: 'stone' }),
-      // The thatch's colours are in the model; the shade multiplies them. Snow covers it in winter.
-      thatch: winter ? mat(SNOW, { rough: 0.8 }) : mat(tint('#ffffff', thatchShade(v.roofTint)), { vertex: true }),
-      darkwood: mat(DARK_WOOD),
-      wood: mat(WOOD),
-      glass: lit ? litGlass : mat('#2c3a4a', { rough: 0.25 }),
-      shutters: mat(shutterColour),
-      stone: mat('#9c8a72', { map: 'stone' }),
-    };
-    addLongHouse(body, model, style, large);
-    g.userData.model = 'longhouse';
-    const smoke = longHouseSpot(model.smoke, large);
-    g.userData.smoke = new THREE.Vector3(smoke.x * S, smoke.y * S, smoke.z * S + z0);
-    if (b.upgrade) scaffold(body, hw, len + (large ? LARGE_HOUSE_EXTRA : 0), wallH, large ? LARGE_HOUSE_EXTRA / 2 : 0);
-    // Flower boxes under the windows: the street side's by choice of the house, the others once the family has added them.
-    for (const w of model.windows) {
-      const flowers = has('windowFlowers');
-      if (w.face === 'back' || !(flowers || (w.face === 'front' && v.flowerBox))) continue;
-      const at = longHouseSpot(w.position, large);
-      flowerBox(body, at.x, at.y - 0.08, at.z, winter, b.id, flowers ? dl!.flowers : undefined, w.face === 'front' ? 0 : Math.PI / 2);
-    }
-  } else {
-    part(body, box(hw * 2 + 0.02, plinth, len + 0.02), mat(PLINTH, { map: 'stone' }), 0, plinth / 2, 0);
-    part(body, box(hw * 2, wallH - plinth, len), plaster(), 0, plinth + (wallH - plinth) / 2, 0).name = 'wall';
-    // A painted band under the eaves, typical of the region.
-    part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(weather(opts.shutters)), 0, wallH - 0.04, 0);
-    if (hs.facade === 'band') paintedBand(body, hw, len, wallH - 0.0675, weather('#f4efe4'), weather(opts.shutters));
-    // A stepped front stands before the gable; over thatch it would not sit right.
-    const stepped = hs.facade === 'stepped' && opts.roof !== 'thatch';
-    const plastered = hs.facade === 'plasterGable';
-    const hip = hs.roof?.hip ?? 0;
-    // The street eave stops at the wall behind a stepped front (its edge boards would cut through the steps) or a gate,
-    // and under a full hip, whose eave would otherwise hang before the windows.
-    const overhang = asLong ? 0.08 : opts.porch ? 0.14 : 0.07;
-    const eave = stepped || gated || hip >= 1 ? 0 : overhang;
-    const roofing = houseRoof(hs, opts.roof, look.season, v.roofTint);
-    const boards = mat('#8a6040', { map: 'planks', side: THREE.DoubleSide });
-    // The gate stands close before the corner on its side and hides it, so the eave does not come round there.
-    if (hip) hippedRoof(body, hw, len, wallH, rise, roofing, boards, overhang, 1, eave, hip, gated ? [-1] : [-1, 1]);
-    else gableRoof(body, hw, len, wallH, rise, roofing, boards, overhang, 1, eave);
-    if (winter) {
-      // Icicle-ish eave line of snow.
-      const front = Math.min(eave, 0.05);
-      const edge = hw + overhang - 0.02;
-      const edgeY = wallH + 0.04 - (edge - hw) * (rise / hw);
-      // Where a corner is carried round (see `hippedRoof`), the line runs out along it.
-      for (const side of [-1, 1] as const) {
-        const reach = hip >= 1 && (side < 0 || !gated) ? overhang - 0.01 : front;
-        part(body, box(0.03, 0.03, +(len + 0.05 + reach).toFixed(3)), mat(SNOW), side * edge, edgeY, (0.05 - reach) / 2).name = 'eaveSnow';
-      }
-      // A full hip has an eave at each end too.
-      if (hip >= 1) {
-        part(body, box(+(hw * 2).toFixed(3), 0.03, 0.03), mat(SNOW), 0, wallH + 0.04 - (eave - 0.02) * (rise / hw), -len / 2 - eave + 0.02).name = 'eaveSnow';
-        part(body, box(+(edge * 2).toFixed(3), 0.03, 0.03), mat(SNOW), 0, edgeY, len / 2 + overhang - 0.02).name = 'eaveSnow';
-      }
-    }
-    if (stepped) steppedGable(body, hw, len, wallH, rise, plaster(), winter);
-    if (plastered) plasterGable(body, hw, len, wallH, rise, hip, overhang, plaster(), roofing);
-    // Where the yard side's door and window are: a house of the long one's shape has its door near the street, as the model does.
-    const doorZ = asLong ? -len / 2 + 0.21 : len * 0.12;
-    const sideZ = asLong ? Math.min(0.15, len * 0.18) : -len * 0.25;
-    // Two windows look onto the street, one more on the yard side.
-    for (const x of [-0.11, 0.11]) {
-      window(body, shutterColour, x, wallH * 0.6, -len / 2 - 0.007, Math.PI, lit);
-      if (v.flowerBox || has('windowFlowers')) flowerBox(body, x, wallH * 0.6 - 0.08, -len / 2 - 0.03, winter, b.id, has('windowFlowers') ? dl!.flowers : undefined);
-    }
-    window(body, shutterColour, hw + 0.007, wallH * 0.6, sideZ, Math.PI / 2, lit);
-    window(body, shutterColour, -hw - 0.007, wallH * 0.6, 0.05, -Math.PI / 2, lit);
-    if (has('windowFlowers')) {
-      flowerBox(body, hw + 0.03, wallH * 0.6 - 0.08, sideZ, winter, b.id, dl!.flowers, Math.PI / 2);
-      flowerBox(body, -hw - 0.03, wallH * 0.6 - 0.08, 0.05, winter, b.id, dl!.flowers, Math.PI / 2);
-    }
-    // Door on the yard side.
-    part(body, box(0.012, 0.265, 0.11), mat(DARK_WOOD, { map: 'planks' }), hw + 0.006, plinth + 0.1325, doorZ).name = 'door';
-    // Chimney, somewhere along the ridge.
-    const chimY = wallH + rise * 0.8;
-    // Nearer the middle where the roof's ends slope away.
-    const chimZ = len * 0.3 * v.chimney * (1 - hip / 2);
-    part(body, box(0.07, 0.22, 0.07), mat(winter ? '#e8e4de' : '#d9d2c4', { map: 'plaster' }), 0.08, chimY, chimZ).name = 'chimney';
-    part(body, box(0.09, 0.025, 0.09), mat('#8a7f72'), 0.08, chimY + 0.12, chimZ);
-    g.userData.smoke = new THREE.Vector3(0.08 * S, (chimY + 0.16) * S, chimZ * S + z0);
-    if (b.upgrade) scaffold(body, hw, len, wallH);
-    if (opts.porch) {
-      // Tornác: a columned porch along the yard side. It reaches past the door, which the long shape has near the street.
-      const from = Math.min(-len * 0.35, doorZ - 0.08);
-      const to = len * 0.45;
-      const [mid, long] = [(from + to) / 2, to - from];
-      // The long shape is narrow and its roof low, so its posts stand a little nearer the wall.
-      const x = hw + (asLong ? 0.065 : PORCH_POSTS_OUT);
-      part(body, box(0.12, 0.04, +long.toFixed(3)), mat('#9c8a72', { map: 'stone' }), x - 0.04, 0.02, mid).name = 'porch';
-      const carved = hs.porch === 'carvedPosts';
-      // The roof has fallen this far by the posts, which hold it up and go no higher.
-      const postHeight = +(wallH - (x - hw) * (rise / hw) - 0.04).toFixed(3);
-      // No post stands before the door or the window.
-      const openings = [[doorZ, 0.085], [sideZ, 0.125], ...(large ? [[LARGE_WINDOW_Z, 0.125]] : [])];
-      // A short porch has room for three.
-      for (const z of postSpots(from + 0.02, to - 0.02, openings, long < 0.75 ? 3 : 4)) {
-        if (carved) carvedPost(body, x, z, postHeight);
-        else part(body, cyl(0.016, 0.02, postHeight, 6), mat('#7a5232'), x, 0.04 + postHeight / 2, z).name = 'porchPost';
-      }
-      // Carved posts stand on a timber sill with no rail; the others have one along them.
-      if (carved) part(body, box(0.036, 0.028, +long.toFixed(3)), mat(DARK_WOOD), x, 0.052, mid).name = 'porchSill';
-      else part(body, box(0.02, 0.06, +long.toFixed(3)), mat('#7a5232'), x, 0.14, mid).name = 'porch';
-      if (hs.porch === 'balustrade') balustrade(body, x, len);
-    }
-  }
-  if (large) {
-    // The stretch of side wall a larger house adds gets its own windows.
-    const y = model ? 0.2 : wallH * 0.6;
-    for (const z of model ? [0.65, 1.0] : [LARGE_WINDOW_Z]) {
-      for (const side of [-1, 1]) {
-        const w = window(body, shutterColour, side * (hw + 0.006), y, z, (side * Math.PI) / 2, lit);
-        // The model's windows are smaller than the ones built in code.
-        if (model) w.scale.setScalar(0.72);
-        if (has('windowFlowers')) flowerBox(body, side * (hw + 0.03), y - 0.08, z, winter, b.id, dl!.flowers, Math.PI / 2);
-      }
-    }
-  }
-  if (worn) {
-    // One of the windows onto the street is boarded up.
-    const front = model?.windows.find((w) => w.face === 'front');
-    const pane = front ? longHouseSpot(front.position, large) : new THREE.Vector3(-0.11, wallH * 0.6, 0);
-    // The model's walls stand a little back of the middle (`shiftZ`).
-    // The plaster starts where the plinth ends; the model's sits lower, under lower sills.
-    wear(body, hw, len, -len / 2 + (model ? LONG_HOUSE.shiftZ : 0), pane, model ? 0.045 : plinth, model ? 0.85 : 1);
-  }
-  if (v.woodpile) woodpile(g, -hw * S - 0.1, 0.1 + z0, winter);
-  // A large house fills the plot's middle, so its well stands in the yard behind it.
-  // A large house that is also set back fills its plot: there is no room left for a well behind it.
-  if (v.well && !(large && porchSetback(opts))) sweepWell(g, large ? 0.45 : 0.62, large ? 2.3 : 0.7, winter);
-  // Embroidery on the shutters.
-  if (hs.shutters === 'embroidered' && (opts.gate || has('shutters'))) embroiderShutters(body, b.id, model, large);
-  const inscription = opts.gate ? opts.inscription : undefined;
-  // The gate the family carved, or paid for, is its people's own kind.
-  const owned = has('gate') || !!opts.gate;
-  if (owned && hs.gate === 'szekely') szekelyGate(g, has('gate') ? dl!.gate : (gateColour ?? WOOD), look.season, 0.3, GATE_Z, inscription);
-  else if (owned && hs.gate === 'carvedWalkers') carvedWalkersGate(g, has('gate') ? dl!.gate : (gateColour ?? WOOD), look.season, 0.3, GATE_Z, inscription);
-  else if (owned && hs.gate === 'timber') timberGate(g, gateColour ?? TIMBER, look.season, 0.3, GATE_Z, inscription);
-  else if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, GATE_Z, inscription);
-  else if (gateColour) gate(g, gateColour, look.season, 0.3, GATE_Z, !!opts.gate, inscription);
-  if (has('fruitTree')) fruitTree(g, -0.66, 0.75, look.season, dl!.fruit);
-  if (has('washingLine')) washingLine(g, -0.2, 0.3, large ? Math.min(2.45, 2.35 + porchSetback(opts)) : 0.95 + porchSetback(opts), dl!.washing);
-  // Bench by the street.
-  part(g, box(0.16, 0.025, 0.05), mat(WOOD), -0.12, 0.06, -0.42);
-  part(g, box(0.02, 0.05, 0.04), mat(DARK_WOOD), -0.18, 0.025, -0.42);
-  part(g, box(0.02, 0.05, 0.04), mat(DARK_WOOD), -0.06, 0.025, -0.42);
-  // Picket fence along the street front.
-  // The gate stands on the same line, so the pickets stop where it begins.
-  if (gated) fenceLine(g, -0.5, -0.27, GATE_Z);
-  else fenceLine(g, -0.5, -0.27, GATE_Z, 0.18, 0.49);
-}
-
-/**
- * Plaster fallen off to the daub (low on the walls, under every sill), one window boarded and a pole propping the yard wall.
- * `front` is where the street wall stands.
- */
-function wear(body: THREE.Object3D, hw: number, len: number, front: number, pane: THREE.Vector3, foot: number, tall: number): void {
-  const g = new THREE.Group();
-  g.name = 'wear';
-  body.add(g);
-  const plank = mat(PLANK, { map: 'planks' });
-  for (const tilt of [0.5, -0.5]) part(g, box(0.15, 0.028, 0.012), plank, pane.x, pane.y, front - 0.022, [0, 0, tilt]).name = 'board';
-  const daub = mat(DAUB, { map: 'plaster' });
-  const patch = (w: number, d: number, h: number, x: number, z: number) => {
-    const height = +(h * tall).toFixed(3);
-    part(g, box(w, height, d), daub, x, foot + height / 2, z).name = 'patch';
-  };
-  patch(0.11, 0.008, 0.06, hw * 0.55, front - 0.004);
-  patch(0.07, 0.008, 0.04, -hw * 0.6, front - 0.004);
-  patch(0.008, 0.18, 0.065, -hw - 0.004, -len * 0.22);
-  patch(0.008, 0.13, 0.05, hw + 0.004, len * 0.33);
-  part(g, box(0.028, 0.42, 0.028), mat(DARK_WOOD), -hw - 0.12, 0.18, len * 0.25, [0, 0, -0.4]);
-}
-
-/** Poles and a cross-plank beside the house while builders work on an upgrade. */
-function scaffold(g: THREE.Object3D, hw: number, len: number, wallH: number, shiftZ = 0): void {
-  for (const z of [-len * 0.4, len * 0.4]) part(g, box(0.02, wallH + 0.1, 0.02), mat('#8a6a42'), -hw - 0.05, (wallH + 0.1) / 2, z + shiftZ);
-  part(g, box(0.02, 0.02, len * 0.85), mat('#8a6a42'), -hw - 0.05, wallH * 0.6, shiftZ);
-}
-
-/** A window box of geraniums (or snow). */
-function flowerBox(g: THREE.Object3D, x: number, y: number, z: number, winter: boolean, id: number, colour?: string, turn = 0): void {
-  // A box on a side wall runs along z instead of x.
-  const along = (i: number): [number, number] => (turn ? [x, z + (-0.036 + i * 0.024)] : [x - 0.036 + i * 0.024, z]);
-  part(g, turn ? box(0.03, 0.025, 0.1) : box(0.1, 0.025, 0.03), mat(DARK_WOOD), x, y, z);
-  if (winter) {
-    part(g, turn ? box(0.03, 0.012, 0.1) : box(0.1, 0.012, 0.03), mat(SNOW), x, y + 0.018, z);
-    return;
-  }
-  const red = colour ?? (hash2(id, 3) < 0.5 ? '#d8342a' : '#e0508a');
-  for (let i = 0; i < 4; i++) {
-    const [px, pz] = along(i);
-    part(g, geo('leafBall', () => new THREE.IcosahedronGeometry(0.016, 0)), mat('#3f7a2e', { flat: true }), px, y + 0.02, pz);
-    part(g, geo('bloom', () => new THREE.IcosahedronGeometry(0.009, 0)), mat(red, { flat: true }), px + (turn ? Math.sign(x) * 0.004 : 0.005), y + 0.034, pz + (turn ? 0 : -0.004));
-  }
-}
-
-/** The family's carved gate: tall posts with pointed finials, a carved crossbeam and a roof, in the culture's wood colour (after Székely gates). */
-function carvedGate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, inscription?: string): void {
-  const gg = new THREE.Group();
-  gg.name = 'gate';
-  gg.position.set(x, 0, z);
-  gg.scale.setScalar(GATE_SCALE);
-  g.add(gg);
-  for (const side of [-1, 1]) {
-    part(gg, box(0.045, 0.4, 0.045), mat(color, { map: 'planks' }), side * 0.13, 0.2, 0);
-    part(gg, geo('decorFinial', () => new THREE.ConeGeometry(0.03, 0.07, 4)), mat(color), side * 0.13, 0.435, 0);
-  }
-  part(gg, box(0.3, 0.05, 0.035), mat(color, { map: 'planks' }), 0, 0.36, 0).name = 'gateBeam';
-  for (let i = -2; i <= 2; i++) part(gg, box(0.016, 0.03, 0.04), mat('#efe2c4'), i * 0.05, 0.36, 0);
-  part(gg, box(0.2, 0.14, 0.012), mat(color, { map: 'planks' }), 0, 0.13, 0);
-  part(gg, box(0.38, 0.025, 0.12), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.4, 0);
-  if (inscription) nameBoard(gg, inscription, 0.26, -0.03);
-}
-
-/**
- * The great gate of the Székely: a wide cart way and a narrow walkers’ door between three braced posts, a boarded panel
- * over the door, and a dovecote under one long shingled roof. The timber is bare; the carving is in the family’s colour.
- */
-function szekelyGate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, inscription?: string): void {
-  const gg = new THREE.Group();
-  gg.name = 'gate';
-  gg.position.set(x, 0, z);
-  gg.scale.setScalar(GATE_SCALE);
-  g.add(gg);
-  const wood = mat(TIMBER, { map: 'planks' });
-  const carving = mat(color);
-  const hole = mat(DARK_WOOD);
-  const posts = [-0.16, 0.05, 0.16];
-  for (const px of posts) {
-    part(gg, box(0.05, 0.36, 0.05), wood, px, 0.18, 0);
-    // Rosettes and notches cut down the street face of the post.
-    for (const y of [0.08, 0.17]) part(gg, box(0.022, 0.022, 0.006), carving, px, y, -0.026, [0, 0, Math.PI / 4]).name = 'gateCarving';
-    part(gg, cyl(0.016, 0.016, 0.008, 8), carving, px, 0.27, -0.028, [Math.PI / 2, 0, 0]).name = 'gateCarving';
-  }
-  part(gg, box(0.37, 0.045, 0.04), wood, 0, 0.345, 0).name = 'gateBeam';
-  for (let i = -3; i <= 3; i++) part(gg, box(0.018, 0.018, 0.006), carving, i * 0.048, 0.345, -0.022).name = 'gateCarving';
-  // Two-piece braces curving from the cart way's posts up into the beam.
-  for (const [px, side] of [[posts[0], 1], [posts[1], -1]] as const) {
-    part(gg, box(0.018, 0.05, 0.018), wood, px + side * 0.034, 0.276, 0, [0, 0, -side * 0.45]).name = 'gateBrace';
-    part(gg, box(0.018, 0.05, 0.018), wood, px + side * 0.057, 0.312, 0, [0, 0, -side * 1.05]).name = 'gateBrace';
-  }
-  // The cart gate’s two leaves, boarded below and latticed above, and the walkers’ door with its boarded, pierced panel above.
-  for (const lx of [-0.0955, -0.0145]) {
-    part(gg, box(0.078, 0.1, 0.012), wood, lx, 0.06, 0).name = 'gateLeaf';
-    part(gg, box(0.078, 0.012, 0.012), wood, lx, 0.174, 0).name = 'gateLattice';
-    for (const dx of [-0.016, 0, 0.016])
-      for (const lean of [-0.55, 0.55]) part(gg, box(0.006, 0.078, 0.005), wood, lx + dx, 0.14, lean * 0.004, [0, 0, lean]).name = 'gateLattice';
-  }
-  part(gg, box(0.06, 0.19, 0.012), wood, 0.105, 0.105, 0).name = 'gateDoor';
-  part(gg, box(0.06, 0.12, 0.012), wood, 0.105, 0.262, 0).name = 'gatePanel';
-  for (const [hx, hy] of [[-0.013, 0.285], [0.013, 0.285], [0, 0.25]]) part(gg, box(0.014, 0.014, 0.004), hole, 0.105 + hx, hy, -0.008, [0, 0, Math.PI / 4]);
-  part(gg, box(0.34, 0.085, 0.07), wood, 0, 0.41, 0).name = 'gateDovecote';
-  for (let i = -3; i <= 3; i++) part(gg, box(0.02, 0.028, 0.074), hole, i * 0.045, 0.41, 0);
-  part(gg, box(0.38, 0.03, 0.11), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.467, 0).name = 'gateRoof';
-  // Across the beam, above the braces and the panel.
-  if (inscription) nameBoard(gg, inscription, 0.352, -0.042);
-}
-
-/**
- * A Kalotaszeg walkers’ gate: one arched door between two posts carved in squares and rosettes, painted in the family’s
- * colour, under a small hipped shingle roof with a finial (after the gate from Kalotadámos).
- */
-function carvedWalkersGate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, inscription?: string): void {
-  const gg = new THREE.Group();
-  gg.name = 'gate';
-  gg.position.set(x, 0, z);
-  gg.scale.setScalar(GATE_SCALE);
-  g.add(gg);
-  const wood = mat(TIMBER, { map: 'planks' });
-  const carving = mat(color);
-  for (const side of [-1, 1]) {
-    const px = side * 0.092;
-    part(gg, box(0.056, 0.33, 0.045), wood, px, 0.165, 0);
-    // The column down each post: squares and rosettes by turns.
-    for (let i = 0; i < 5; i++) {
-      const y = 0.055 + i * 0.052;
-      const at = i % 2 ? part(gg, cyl(0.019, 0.019, 0.006, 8), carving, px, y, -0.024, [Math.PI / 2, 0, 0]) : part(gg, box(0.032, 0.032, 0.006), carving, px, y, -0.024);
-      at.name = 'gateCarving';
-    }
-    // Two-piece braces that make an arch of the doorway.
-    part(gg, box(0.02, 0.05, 0.022), wood, side * 0.056, 0.27, 0, [0, 0, side * 0.45]).name = 'gateBrace';
-    part(gg, box(0.02, 0.05, 0.022), wood, side * 0.034, 0.305, 0, [0, 0, side * 1.05]).name = 'gateBrace';
-  }
-  // One boarded leaf with its two ledges crossed.
-  part(gg, box(0.126, 0.3, 0.012), wood, 0, 0.152, 0.004).name = 'gateDoor';
-  part(gg, box(0.126, 0.026, 0.006), wood, 0, 0.14, -0.005);
-  part(gg, box(0.022, 0.29, 0.006), wood, 0, 0.152, -0.005);
-  part(gg, box(0.25, 0.048, 0.048), wood, 0, 0.352, 0).name = 'gateBeam';
-  // A hip roof as the houses have, its ridge along the gate.
-  const top = new THREE.Group();
-  top.rotation.y = Math.PI / 2;
-  gg.add(top);
-  const shingle = season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' });
-  hippedRoof(top, 0.065, 0.3, 0.377, 0.075, shingle, wood, 0, 1, 0, 1);
-  // A gate this small has no ridge cap, only the finial on top.
-  for (const child of [...top.children]) {
-    if (child.name === 'ridge') child.removeFromParent();
-    else child.name = 'gateRoof';
-  }
-  part(gg, geo('gateFinial', () => new THREE.IcosahedronGeometry(0.022, 0)), mat(DARK_WOOD), 0, 0.497, 0).name = 'gateFinial';
-  part(gg, box(0.012, 0.03, 0.012), mat(DARK_WOOD), 0, 0.47, 0);
-  if (inscription) nameBoard(gg, inscription, 0.352, -0.029);
-}
-
-/** A tall gate of bare timber, braced and uncarved, its beam in the family's colour. */
-function timberGate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, inscription?: string): void {
-  const gg = new THREE.Group();
-  gg.name = 'gate';
-  gg.position.set(x, 0, z);
-  gg.scale.setScalar(GATE_SCALE);
-  g.add(gg);
-  const wood = mat(TIMBER, { map: 'planks' });
-  for (const side of [-1, 1]) {
-    part(gg, box(0.04, 0.4, 0.04), wood, side * 0.12, 0.2, 0);
-    part(gg, box(0.018, 0.11, 0.018), wood, side * 0.08, 0.34, 0, [0, 0, side * 0.8]).name = 'gateBrace';
-  }
-  part(gg, box(0.3, 0.045, 0.034), mat(color), 0, 0.385, 0).name = 'gateBeam';
-  part(gg, box(0.2, 0.2, 0.012), wood, 0, 0.11, 0);
-  part(gg, box(0.36, 0.025, 0.11), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.425, 0).name = 'gateRoof';
-  if (inscription) nameBoard(gg, inscription, 0.335, -0.028);
-}
-
-/** A second, wider band below the eaves, set with small squares, as painted on Romanian house fronts. */
-function paintedBand(g: THREE.Object3D, hw: number, len: number, y: number, ground: string, color: string): void {
-  part(g, box(hw * 2 + 0.004, 0.03, len + 0.004), mat(ground), 0, y, 0).name = 'facadeBand';
-  for (let x = -hw + 0.035; x < hw - 0.02; x += 0.06) {
-    for (const side of [-1, 1]) part(g, box(0.024, 0.018, 0.004), mat(color), x, y, side * (len / 2 + 0.005));
-  }
-  for (let z = -len / 2 + 0.035; z < len / 2 - 0.02; z += 0.06) {
-    for (const side of [-1, 1]) part(g, box(0.004, 0.018, 0.024), mat(color), side * (hw + 0.005), y, z);
-  }
-}
-
-/** The plastered street gable of a Saxon house: the wall carried up under the roof's sloping end, with a medallion between two small openings and a tiled ledge. */
-function plasterGable(g: THREE.Object3D, hw: number, len: number, wallH: number, rise: number, hip: number, overhang: number, plaster: THREE.Material, tiles: THREE.Material): void {
-  // Up to where the roof's end begins to slope (see `hippedRoof`), or nearly to the ridge under a plain gable.
-  const half = hip ? hip * (hw + overhang) : hw * 0.15;
-  const height = +(rise * (1 - half / hw)).toFixed(3);
-  const z = -len / 2 - 0.006;
-  const shape = geo(`plasterGable${hw},${half},${height}`, () => new THREE.ExtrudeGeometry(trapezium(hw, half, height), { depth: 0.012, bevelEnabled: false }).translate(0, 0, -0.006));
-  part(g, shape, plaster, 0, wallH, z).name = 'plasterGable';
-  const white = mat('#f4efe4');
-  const lean = Math.atan2(hw - half, height);
-  for (const side of [-1, 1]) {
-    part(g, box(0.014, +Math.hypot(hw - half, height).toFixed(3), 0.018), white, (side * (hw + half)) / 2, wallH + height / 2, z, [0, 0, side * lean]);
-    part(g, box(0.024, 0.038, 0.006), mat('#2c3a4a'), side * hw * 0.34, wallH + height * 0.5, z - 0.008);
-  }
-  part(g, cyl(0.032, 0.032, 0.006, 16), white, 0, wallH + height * 0.55, z - 0.008, [Math.PI / 2, 0, 0]).name = 'medallion';
-  part(g, cyl(0.018, 0.018, 0.006, 16), mat('#8a4a34'), 0, wallH + height * 0.55, z - 0.011, [Math.PI / 2, 0, 0]);
-  part(g, box(+(hw * 2 + 0.03).toFixed(3), 0.012, 0.018), tiles, 0, wallH + 0.004, z - 0.012).name = 'ledge';
-}
-
-/** A plastered front rising in steps before the street gable. */
-function steppedGable(g: THREE.Object3D, hw: number, len: number, wallH: number, rise: number, plaster: THREE.Material, winter: boolean): void {
-  const steps = 4;
-  const h = (rise + 0.06) / steps;
-  const z = -len / 2 - 0.015;
-  for (let i = 0; i < steps; i++) {
-    const width = (hw * 2 + 0.1) * (1 - i / steps) + 0.04;
-    part(g, box(+width.toFixed(3), +h.toFixed(3), 0.03), plaster, 0, wallH + (i + 0.5) * h, z).name = 'steppedGable';
-    part(g, box(+(width + 0.02).toFixed(3), 0.014, 0.044), mat(winter ? SNOW : '#8a4a34'), 0, wallH + (i + 1) * h, z).name = 'coping';
-  }
-}
-
-/** `n` places spread evenly over what of `from`..`to` no opening (its middle and half width) takes up. */
-function postSpots(from: number, to: number, openings: number[][], n: number): number[] {
-  const clear: [number, number][] = [];
-  let at = from;
-  for (const [mid, half] of [...openings].sort((a, b) => a[0] - b[0])) {
-    if (mid - half > at) clear.push([at, Math.min(to, mid - half)]);
-    at = Math.max(at, mid + half);
-  }
-  if (to > at) clear.push([at, to]);
-  const length = clear.reduce((sum, [a, b]) => sum + b - a, 0);
-  return Array.from({ length: n }, (_, i) => {
-    // This far along the clear stretches laid end to end.
-    let left = (i / (n - 1)) * length;
-    for (const [a, b] of clear) {
-      if (left <= b - a + 1e-9) return a + left;
-      left -= b - a;
-    }
-    return to;
-  });
-}
-
-/** A dark porch post with notches cut round it. */
-function carvedPost(g: THREE.Object3D, x: number, z: number, height: number): void {
-  part(g, box(0.03, height, 0.03), mat(DARK_WOOD), x, 0.04 + height / 2, z).name = 'porchPost';
-  for (const at of [0.45, 0.66, 0.9]) part(g, box(0.042, 0.016, 0.042), mat(DARK_WOOD), x, 0.04 + height * at, z).name = 'porchNotch';
-}
-
-/** A rail of turned uprights along a porch, for a style whose porch is `balustrade`. */
-function balustrade(g: THREE.Object3D, x: number, len: number): void {
-  for (let z = -len * 0.3; z <= len * 0.4; z += 0.055) part(g, cyl(0.006, 0.006, 0.11, 5), mat('#7a5232'), x, 0.095, z).name = 'balustrade';
-}
-
-/** A cross-stitched motif in cream on a pair of shutters, `apart` each side of `target`'s middle, their faces at `face`. */
-function stitchShutters(target: THREE.Object3D, seed: number, apart: number, face: number, scale: number): void {
-  const threads = ['#f4efe4', '#e8b923'];
-  const grid = motifGrid('rosette', seed % 3, threads);
-  // A band of a very wide circle lies as good as flat.
-  const R = 10;
-  const band = { from: [-0.02, R] as [number, number], to: [0.02, R] as [number, number], front: 0.02 / R, depth: 1, repeat: 1 };
-  for (const t of threads) {
-    const geometry = stitches(`shutter|${seed % 3}`, grid, t, band);
-    if (!geometry) continue;
-    for (const side of [-1, 1]) {
-      const m = part(target, geometry, mat(t), side * apart, 0, face - R * scale);
-      m.scale.setScalar(scale);
-      m.name = 'embroidery';
-    }
-  }
-}
-
-/** Stitched shutters on every window built in code, and on the long house's, which are part of the model. */
-function embroiderShutters(body: THREE.Object3D, seed: number, model: LongHouseModel | undefined, large: boolean): void {
-  body.traverse((o) => {
-    if (o.name === 'window') stitchShutters(o, seed, 0.075, 0.0108, 1);
-  });
-  // The model's shutters are narrower, stand by each window marker (but the back one), and end 2 cm short of it.
-  const turns = { front: Math.PI, right: Math.PI / 2, left: -Math.PI / 2 };
-  for (const w of model?.windows ?? []) {
-    if (w.face === 'back') continue;
-    const out = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), turns[w.face]);
-    const holder = new THREE.Group();
-    holder.position.copy(longHouseSpot(w.position.clone().addScaledVector(out, -0.02), large));
-    holder.rotation.y = turns[w.face];
-    // The large house is stretched along its front.
-    if (large && w.face === 'front') holder.scale.x = 1.1;
-    body.add(holder);
-    stitchShutters(holder, seed, 0.054, 0.0008, 0.6);
-  }
-}
-
-/** The inscription carved under a gate's beam, just in front of the posts on the street side. */
-function nameBoard(gg: THREE.Object3D, text: string, y: number, z: number): void {
-  const board = buildNameBoard(text, 0.22, 0.055);
-  board.name = 'gateInscription';
-  board.userData = { text };
-  board.position.set(0, y, z);
-  gg.add(board);
-}
-
-/** A small orchard tree in the yard: bare in winter, blossom in spring, fruit from summer. */
-function fruitTree(g: THREE.Object3D, x: number, z: number, season: Season, fruit: string): void {
-  part(g, cyl(0.014, 0.022, 0.2, 6), mat('#5a4030'), x, 0.1, z);
-  const leaf = season === 'winter' ? null : season === 'autumn' ? '#b08a3a' : '#4b7a33';
-  if (leaf) part(g, geo('decorCrown', () => new THREE.IcosahedronGeometry(0.12, 1)), mat(leaf, { flat: true }), x, 0.27, z);
-  else part(g, geo('decorCrownBare', () => new THREE.IcosahedronGeometry(0.1, 0)), mat(SNOW, { flat: true }), x, 0.27, z);
-  const dot = season === 'spring' ? '#f6e4ea' : season === 'winter' ? null : fruit;
-  if (!dot) return;
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    part(g, geo('decorFruit', () => new THREE.IcosahedronGeometry(0.014, 0)), mat(dot, { flat: true }), x + Math.cos(a) * 0.1, 0.25 + (i % 2) * 0.05, z + Math.sin(a) * 0.1);
-  }
-}
-
-/** Washing on a line between two posts: cloths in the culture's colours (white linen, red for Hungarians and Romanians). */
-function washingLine(into: THREE.Object3D, x0: number, x1: number, z: number, cloths: string[]): void {
-  const g = new THREE.Group();
-  g.name = 'washingLine';
-  into.add(g);
-  for (const x of [x0, x1]) part(g, cyl(0.01, 0.012, 0.22, 5), mat('#6b4a2e'), x, 0.11, z);
-  part(g, box(x1 - x0, 0.004, 0.004), mat('#efe4c8'), (x0 + x1) / 2, 0.2, z);
-  cloths.forEach((c, i) => {
-    const w = 0.06;
-    part(g, box(w, 0.09, 0.006), mat(c, { side: THREE.DoubleSide }), x0 + ((i + 0.7) * (x1 - x0)) / (cloths.length + 0.4), 0.15, z);
-  });
-}
-
-/** Split logs stacked against the side wall. */
-function woodpile(g: THREE.Object3D, x: number, z: number, winter: boolean): void {
-  const log = cyl(0.022, 0.022, 0.12, 6);
-  const wood = mat('#8a6440');
-  for (let r = 0; r < 3; r++)
-    for (let i = 0; i < 6 - r; i++) part(g, log, wood, x, 0.022 + r * 0.04, z - 0.14 + i * 0.045 + r * 0.022, [Math.PI / 2, 0, Math.PI / 2]);
-  part(g, box(0.15, 0.012, 0.32), winter ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), x, 0.15, z - 0.02);
-}
-
-/** A sweep well: a forked post with a long counterweighted pole over a stone curb. */
-function sweepWell(g: THREE.Object3D, x: number, z: number, winter: boolean): void {
-  const w = new THREE.Group();
-  w.name = 'yardWell';
-  w.position.set(x, 0, z);
-  g.add(w);
-  part(w, geo('curb', () => new THREE.CylinderGeometry(0.07, 0.075, 0.09, 12, 1, true)), mat('#9a9286', { map: 'stone', side: THREE.DoubleSide }), 0, 0.045, 0);
-  part(w, geo('wellWater', () => new THREE.CircleGeometry(0.065, 12)), mat(winter ? '#dfe8ee' : '#22303a', { rough: 0.2 }), 0, 0.06, 0, [-Math.PI / 2, 0, 0]);
-  part(w, cyl(0.014, 0.018, 0.5, 6), mat('#6b4a2e'), 0.1, 0.25, -0.05);
-  const pole = part(w, cyl(0.007, 0.01, 0.7, 5), mat('#8a6a45'), 0.05, 0.5, 0.02, [0, 0, 0.9]);
-  pole.rotation.y = 0.3;
-  part(w, cyl(0.004, 0.004, 0.3, 4), mat('#5a4030'), -0.17, 0.42, 0.02);
-  part(w, cyl(0.025, 0.02, 0.04, 8), mat('#6b4a2e'), -0.17, 0.27, 0.02);
-}
-
-function fenceLine(g: THREE.Object3D, x0: number, x1: number, z: number, x2?: number, x3?: number): void {
-  const runs: [number, number][] = [[x0, x1]];
-  if (x2 !== undefined && x3 !== undefined) runs.push([x2, x3]);
-  for (const [a, c] of runs) {
-    for (let x = a; x <= c + 1e-6; x += 0.06) part(g, box(0.018, 0.13, 0.012), mat('#8b6a45'), x, 0.065, z).name = 'picket';
-    part(g, box(+(c - a).toFixed(3), 0.014, 0.01), mat('#6f5236'), (a + c) / 2, 0.1, z + 0.008).name = 'picket';
-  }
-}
-
-function gate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, carved: boolean, inscription?: string): void {
-  const gg = new THREE.Group();
-  gg.position.set(x, 0, z);
-  gg.scale.setScalar(GATE_SCALE);
-  gg.name = 'gate';
-  g.add(gg);
-  for (const side of [-1, 1]) part(gg, box(0.035, 0.32, 0.035), mat('#6b4428'), side * 0.11, 0.16, 0);
-  part(gg, box(0.26, 0.04, 0.03), mat(color), 0, 0.3, 0).name = 'gateBeam';
-  part(gg, box(0.18, 0.13, 0.012), mat(color, { map: 'planks' }), 0, 0.12, 0);
-  if (carved) {
-    // Carved gate: taller posts with caps, and a carved sun disc.
-    for (const side of [-1, 1]) part(gg, box(0.05, 0.05, 0.05), mat('#4a2e1a'), side * 0.11, 0.378, 0).name = 'gateCap';
-    part(gg, cyl(0.04, 0.04, 0.012, 10), mat('#c9a14a'), 0, 0.2, 0.012, [Math.PI / 2, 0, 0]);
-  }
-  part(gg, box(0.32, 0.025, 0.1), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.34, 0).name = 'gateRoof';
-  if (inscription) nameBoard(gg, inscription, 0.253, -0.022);
 }
 
 /** A low stone shed with cut blocks and a pick leaning on the wall. */
@@ -1049,16 +447,22 @@ function woodcutterHut(g: THREE.Group, look: BuildingLook): void {
   gableRoof(g, hw, len, wallH, 0.26, roofMaterial('shingle', look.season), mat('#6b4a2e', { map: 'planks', side: THREE.DoubleSide }), 0.08);
   part(g, box(0.1, 0.255, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0.04, 0.1275, -len / 2 - 0.006).name = 'door';
   // Woodpile and chopping block.
-  const logMat = mat('#9a7048');
-  const endMat = mat('#d8b884');
-  for (let r = 0; r < 3; r++)
-    for (let i = 0; i < 4 - r; i++) {
-      const m = part(g, cyl(0.035, 0.035, 0.32, 7), logMat, -0.36, 0.035 + r * 0.06, -0.12 + i * 0.07 + r * 0.035, [0, 0, Math.PI / 2]);
-      part(g, cyl(0.03, 0.03, 0.005, 7), endMat, -0.2, m.position.y, m.position.z, [0, 0, Math.PI / 2]);
-    }
+  const m = new HouseMesh(11);
+  m.placed([-hw - 0.1, 0, 0.02], () => firewood(m, { long: 0.42, high: 0.22, tone: paint('#a59a8c', 1, 1.75), lid: true }), Math.PI / 2);
+  m.finish(g, 1, look.season === 'winter');
   part(g, cyl(0.06, 0.065, 0.08, 9), mat('#8a6440'), 0.3, 0.04, -0.32);
   part(g, box(0.012, 0.012, 0.14), mat('#5a3a20'), 0.3, 0.12, -0.32, [0.6, 0, 0]);
   part(g, box(0.06, 0.04, 0.012), mat('#9aa3aa', { rough: 0.4 }), 0.3, 0.085, -0.38, [0.6, 0, 0]);
+}
+
+/** The well on the street: a sweep or a windlass under a little roof, whichever this spot was dealt, with a trough for the animals. */
+function villageWell(g: THREE.Group, b: Building, winter: boolean): void {
+  const m = new HouseMesh(Math.floor(houseDice(b, 40) * 2 ** 31));
+  const kind = houseDice(b, 41) < 0.5 ? 'sweep' : 'windlass';
+  // A sweep reaches out to one side, so its shaft is off the middle of the ground it stands on.
+  m.placed(kind === 'sweep' ? [-0.23, 0, 0.1] : [0, 0, 0.06], () => well(m, kind, winter, true));
+  m.finish(g, 1, winter);
+  g.userData.parts = m.parts;
 }
 
 function storehouse(g: THREE.Group, look: BuildingLook): void {
@@ -1179,14 +583,10 @@ function site(g: THREE.Group, b: Building, look: BuildingLook): void {
   const f = b.progress / b.required;
   const stage = constructionStage(b);
   const hw = b.kind === 'woodcutterHut' ? 0.22 : 0.27;
-  // A large house's site is laid out at the large house's length, where the builders stand round it.
-  const len = b.kind === 'woodcutterHut' ? 0.5 : b.house?.size === 'large' ? LARGE_PLAIN_LENGTH : 0.76;
+  const len = b.kind === 'woodcutterHut' ? 0.5 : 0.76;
   const wallH = 0.38;
-  const z0 = b.kind === 'house' ? houseZ0(len) + porchSetback(b.house) : 0;
   const s = new THREE.Group();
   s.name = 'site';
-  if (b.kind === 'house') s.scale.setScalar(HOUSE_SCALE);
-  s.position.z = z0;
   g.add(s);
   // Foundation stones.
   const stone = mat(PLINTH, { map: 'stone' });
@@ -1227,7 +627,7 @@ function site(g: THREE.Group, b: Building, look: BuildingLook): void {
       part(s, box(rl, 0.02, 0.02), post, side * (Math.cos(angle) * rl / 2), wallH + rise - (Math.sin(angle) * rl) / 2, z, [0, 0, -side * angle]);
   }
   const cover = stage === 'roof' ? Math.max(0.05, (f - 0.5) / 0.25) : 1;
-  gableRoof(s, hw, len, wallH, rise, houseRoof(houseStyleFor(look.home), b.house?.roof ?? 'shingle', look.season), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), 0.07, cover);
+  gableRoof(s, hw, len, wallH, rise, roofMaterial('shingle', look.season), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), 0.07, cover);
 }
 
 function patchSite(g: THREE.Group, b: Building): void {
@@ -1275,14 +675,14 @@ export function towerKey(tower: Building['tower']): string {
 
 export function buildingKey(b: Building, look: BuildingLook): string {
   const f = b.done ? 1 : Math.floor((b.progress / b.required) * 20) / 20;
-  return [b.kind, b.rot, b.kind === 'bridge' ? `${b.w}x${b.h}` : '', shapeHash(b.shape), f, look.season, look.familyColor, look.inhabited, look.festive, b.takeDown !== undefined, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house, houseStyleFor(look.home)) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : '', b.kind === 'embroideryWorkshop' ? (look.stitchers ?? '') : '', b.kind === 'green' && treeLibraryLoaded() ? 'linden' : ''].join('|');
+  return [b.kind, b.rot, b.kind === 'bridge' ? `${b.w}x${b.h}` : '', shapeHash(b.shape), f, look.season, look.familyColor, look.inhabited, look.festive, b.takeDown !== undefined, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), b.plotWidth, b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : '', b.kind === 'embroideryWorkshop' ? (look.stitchers ?? '') : '', b.kind === 'green' && treeLibraryLoaded() ? 'linden' : ''].join('|');
 }
 
 /** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */
 export function buildingModel(s: GameState, b: Building, look: BuildingLook): THREE.Group {
   const g = buildingModelUnmerged(s, b, look);
   mergeStatic(g);
-  return freeze(g);
+  return freeze(ownShapes(g));
 }
 
 /** The lowest and highest ground under a decoration's footprint (its corners and centre). */
@@ -1342,6 +742,21 @@ const DECORATIONS = {
   },
 };
 
+/** The ground a building is laid on, for those whose look follows it: a site levelled beside them changes it. */
+export function footingKey(map: GameMap, b: Building): string {
+  if (isDrawn(b.kind) && b.shape) return groundKey(map, b);
+  if (b.kind !== 'house') return '';
+  // A house's fence and gate, and what stands in its yard, lie on the ground of its whole plot.
+  const [x, y] = localToWorld(b, 0, PLOT_FRONT + balance.map.plotDepth / 2);
+  return groundKey(map, { x, y, rot: b.rot, w: houseLayout(b).half * 2, h: balance.map.plotDepth });
+}
+
+/** How high the ground is at a point of a building's frame, against where the building stands. */
+function groundBy(map: GameMap, b: Building, stands: number): (x: number, z: number) => number {
+  const [c, sin] = [Math.cos(b.rot), Math.sin(b.rot)];
+  return (x, z) => terrainHeight(map, b.x + x * c - z * sin, b.y + x * sin + z * c) - stands;
+}
+
 /** The building assembled part by part, before merging. */
 export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingLook): THREE.Group {
   const g = new THREE.Group();
@@ -1360,10 +775,7 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green' || b.kind === 'vineyard' || b.kind === 'fishPond' || b.kind === 'orchard';
   if (patch) {
     // Fields lie on the ground as it is: the drawn ones have none levelled under them.
-    const ground = (x: number, z: number) => {
-      const [c, sin] = [Math.cos(b.rot), Math.sin(b.rot)];
-      return terrainHeight(s.map, b.x + x * c - z * sin, b.y + x * sin + z * c) - g.position.y;
-    };
+    const ground = groundBy(s.map, b, g.position.y);
     if (!b.done) {
       if (b.shape) drawnSite(g, b, ground);
       else patchSite(g, b);
@@ -1403,8 +815,8 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
     return g;
   }
   if (isChurch(b.kind)) buildChurch(g, b, look.season);
+  else if (b.kind === 'house') buildHouse(g, b, look, s.map.seed ?? 0, look.standsAt === undefined && b.id < 0 ? undefined : groundBy(s.map, b, look.standsAt ?? g.position.y));
   else if (!b.done) site(g, b, look);
-  else if (b.kind === 'house') house(g, b, look, s.map.seed ?? 0);
   else if (b.kind === 'woodcutterHut') woodcutterHut(g, look);
   else if (b.kind === 'quarry') quarry(g, look);
   else if (b.kind === 'gatherersHut') gatherersHut(g, look);
@@ -1420,16 +832,16 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   else if (b.kind === 'still') still(g, look);
   else if (b.kind === 'sheepfold') sheepfold(g, look);
   else if (b.kind === 'embroideryWorkshop') embroideryWorkshop(g, look);
-  else if (b.kind === 'well') sweepWell(g, 0, 0, look.season === 'winter');
+  else if (b.kind === 'well') villageWell(g, b, look.season === 'winter');
   else if (b.kind === 'villageHall') villageHall(g, look, s.progression.tier);
   else storehouse(g, look);
   if (!look.inhabited) delete g.userData.smoke;
   return g;
 }
 
-/** Wattle fences around the sides and back of each plot, left out where neighbouring plots share a side. */
-export function plotFences(s: GameState): THREE.Group {
-  const g = fenceRun(s.map, fenceEdges(s.plots.filter((p) => !plotUnbuilt(p))));
+/** Fences of split pales around the sides and back of each plot, left out where neighbouring plots share a side. */
+export function plotFences(s: GameState, snowy = calendarOf(s.day).season === 'winter'): THREE.Group {
+  const g = fenceRun(s.map, fenceEdges(s.plots.filter((p) => !plotUnbuilt(p))), snowy);
   // A plot not built yet shows only its corner stakes.
   const stake = box(0.06, 0.3, 0.06);
   for (const p of s.plots.filter(plotUnbuilt)) {
@@ -1442,8 +854,22 @@ export function plotFences(s: GameState): THREE.Group {
   return freeze(g);
 }
 
+const fencePieces = new Map<boolean, THREE.Group>();
+/** One unit of the fence between plots, made once and drawn wherever one runs. */
+function fencePiece(snowy: boolean): THREE.Group {
+  let g = fencePieces.get(snowy);
+  if (!g) {
+    const m = new HouseMesh(23);
+    paling(m, paint('#a59f96', 1, 1.6));
+    m.finish((g = new THREE.Group()), 1, snowy);
+    for (const c of g.children) markShared((c as THREE.Mesh).geometry);
+    fencePieces.set(snowy, g);
+  }
+  return g;
+}
+
 /** Fences along the given edges, following the ground. */
-export function fenceRun(map: GameMap, edges: readonly Edge[]): THREE.Group {
+export function fenceRun(map: GameMap, edges: readonly Edge[], snowy = false): THREE.Group {
   const g = new THREE.Group();
   // Each fence piece is about one unit long: its middle, its length and the direction it runs in (the ground plane's x, z).
   const segs: { x: number; z: number; len: number; angle: number }[] = [];
@@ -1456,31 +882,20 @@ export function fenceRun(map: GameMap, edges: readonly Edge[]): THREE.Group {
     }
   }
   if (!segs.length) return g;
-  const posts = new THREE.InstancedMesh(box(0.03, 0.2, 0.03), mat('#6b4a2e'), segs.length * 3);
-  const rails = new THREE.InstancedMesh(box(1, 0.05, 0.02), mat('#8a6a42', { map: 'logs' }), segs.length * 2);
+  const [piece] = fencePiece(snowy).children as THREE.Mesh[];
+  const fence = new THREE.InstancedMesh(piece.geometry, piece.material, segs.length);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
-  const one = new THREE.Vector3(1, 1, 1);
-  const stretch = new THREE.Vector3();
-  segs.forEach((sg, i) => {
-    // Three.js turns about y the other way round from the ground plane's x towards z.
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -sg.angle);
-    const dx = Math.cos(sg.angle);
-    const dz = Math.sin(sg.angle);
-    for (let k = 0; k < 3; k++) {
-      const o = (-0.5 + k * 0.5) * sg.len;
-      const px = sg.x + dx * o;
-      const pz = sg.z + dz * o;
-      m.compose(new THREE.Vector3(px, terrainHeight(map, px, pz) + 0.1, pz), q, one);
-      posts.setMatrixAt(i * 3 + k, m);
-    }
-    for (let k = 0; k < 2; k++) {
-      m.compose(new THREE.Vector3(sg.x, terrainHeight(map, sg.x, sg.z) + 0.07 + k * 0.08, sg.z), q, stretch.set(sg.len, 1, 1));
-      rails.setMatrixAt(i * 2 + k, m);
-    }
+  segs.forEach(({ x, z, len, angle }, i) => {
+    const [dx, dz] = [(Math.cos(angle) * len) / 2, (Math.sin(angle) * len) / 2];
+    const [y0, y1] = [terrainHeight(map, x - dx, z - dz), terrainHeight(map, x + dx, z + dz)];
+    // Three.js turns about y the other way round from the ground plane's x towards z. Every other piece is turned about, so they do not repeat in step.
+    const about = i % 2 ? Math.PI : 0;
+    q.setFromEuler(new THREE.Euler(0, about - angle, Math.atan2(y1 - y0, len) * (about ? -1 : 1), 'YXZ'));
+    m.compose(new THREE.Vector3(x, (y0 + y1) / 2, z), q, new THREE.Vector3(Math.hypot(len, y1 - y0), 1, 1));
+    fence.setMatrixAt(i, m);
   });
-  posts.castShadow = rails.castShadow = true;
-  posts.receiveShadow = rails.receiveShadow = true;
-  g.add(posts, rails);
+  fence.castShadow = fence.receiveShadow = true;
+  g.add(fence);
   return g;
 }
