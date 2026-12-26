@@ -686,15 +686,23 @@ export function standingSpot(node: { kind: keyof typeof balance.placement.nodeRa
   return [node.x + Math.cos(away) * r, node.y + Math.sin(away) * r];
 }
 
-/** `standingSpot`, moved round the node when a wall is in the way. */
-function clearStandingSpot(s: GameState, t: Gather, from: [number, number], id: number): [number, number] {
-  const node = { kind: t.kind, x: t.x, y: t.y };
+/**
+ * `standingSpot`, moved round the node when a wall is in the way, and further out from it when the node lies under a
+ * building (a stone a quarry stands on).
+ */
+export function clearStandingSpot(s: GameState, node: Parameters<typeof standingSpot>[0], from: [number, number], id: number): [number, number] {
+  const free = ([x, y]: [number, number]) => !inSolid(s.buildings, x, y, O.collision.bodyRadius);
   for (let k = 0; k < 8; k++) {
     // Each step of `id` swings the spot 0.4 round the node.
     const at = standingSpot(node, from, id + k);
-    if (!inSolid(s.buildings, at[0], at[1], O.collision.bodyRadius)) return at;
+    if (free(at)) return at;
   }
-  return standingSpot(node, from, id);
+  const at = standingSpot(node, from, id);
+  for (let out = 1.25; out <= 4; out += 0.25) {
+    const further: [number, number] = [node.x + (at[0] - node.x) * out, node.y + (at[1] - node.y) * out];
+    if (free(further)) return further;
+  }
+  return at;
 }
 
 /** Where a gatherer is now, from how far along the round trip they are: the door, the spot beside the node, or between. */

@@ -88,7 +88,7 @@ describe('JobBoard', () => {
     const state = createFullVillage();
     state.villagers.find((v) => v.job === 'idle' || v.job === 'fisher')!.job = 'miner';
     state.buildings.push({ id: 901, kind: 'quarry', x: 10, y: 10, w: 1, h: 1, rot: 0, done: true } as never);
-    state.nodes = state.nodes.filter((n) => n.kind !== 'outcrop');
+    state.nodes = state.nodes.filter((n) => n.kind !== 'outcrop' && n.kind !== 'stone');
     renderWith(<JobBoard />, new GameStore(state));
     expect(screen.getByTestId('job-miner-empty').textContent).toMatch(/nothing left in reach/i);
     expect(screen.queryByTestId('job-fisher-empty')).toBeNull();

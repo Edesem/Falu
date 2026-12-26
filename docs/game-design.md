@@ -145,9 +145,12 @@ The map holds things to gather, each with a finite amount:
 | --- | --- | --- | --- |
 | **Tree** | Wood | Chop it down, then carry logs home | Yes, for good: a cut tree is gone, stump and all. Plant saplings for more (see Forests) |
 | **Stone** (loose rocks and boulders) | Stone | Break and carry it home (slow work) | Yes, for good. Once harvested, the stone is gone |
+| **Rock outcrop** | Stone | Break it by hand, or build a quarry near it | Yes, for good |
 | **Berry bush** | Food | Pick berries in summer and autumn | Emptied for the year; it fruits again at the start of next summer. Bushes grow in thickets, mostly where the meadow meets the forest, and show berries only in season. They are realistic EZ-Tree shrubs that follow the seasons (bare in winter). One in the way of building can be cleared for good, at once and with nobody sent, for 5 wood (`nodes.bush.clearCost`), with the Remove tool or from its card; whoever was picking it moves on to the next |
 | **Sheep** (placeholder livestock) | Food | Send a villager to slaughter it, any season | Gone once used up. Each sheep holds a whole number of food, 10 to 30 (`nodes.sheep.amount`). A flock of 10 to 16 starts together on open meadow a walk from the village (`nodes.sheep.homeReach`, within `flockRadius` of each other) and wanders as one: each night the whole flock steps `nodes.sheep.wanderPerDay` units along a slowly turning heading (`turnDays`), turning aside from water, buildings and unexplored land (a sheep whose way is shut side-steps, and one that falls behind hurries to rejoin), and the view glides them there over the morning. A sheep someone is working stays put. Sheep are drawn at a villager's scale (about 0.14 high next to a grown-up's 0.345). Click one to select it, and **left-drag it** to move it anywhere open (not on the pond, a plot or a building); a gatherer working it follows. Children cannot slaughter them |
 | **Wild animals** (later) | Food, hides | Hunting | Herds move and recover slowly |
+
+**The stone quarry** goes on any open ground, on top of stones and outcrops too (trees, water, paths and buildings still stop it). While it is being placed or moved, a circle 5 units round it (`quarry.radius`) shows what it will work: every loose stone and outcrop the circle touches. When those are used up the quarry is unproductive, and its card says so. The miners share the stone of all quarries, so an empty one's places can still work another's.
 | **Crops** (later) | Food | Planting and harvesting fields | Replanted every spring |
 
 Each node shows how much is left when you click it. Gathering by hand is slow, so the nearest nodes go first and the village slowly clears its surroundings, which is visible on the map.
@@ -262,7 +265,7 @@ No stretch of the first half hour is longer than `maxMinutesBetweenRewards` (15)
 | Done by hand | Unlocks |
 | --- | --- |
 | Chop 50 wood | Woodcutter's hut |
-| Gather 30 stone | Stone quarry (on an outcrop; outcrops are large but finite) |
+| Gather 30 stone | Stone quarry (on any open ground; its miners work the stone in its circle) |
 | Pick 40 berries | Gatherer's hut |
 | Build the first new house | New streets and the storehouse (it stands on any open ground, so it can go out by the forest as a nearer drop-off) |
 | Build the first new house (#435 tuning: the deeds were lowered from two houses so the opening is not stuck, since the third house needs clay and the Village tier asks for a green; the clay pit costs no Renown for the same reason) | Reed bed, clay pit and village green; the fonó (Village tier) asks for three new houses |
@@ -356,7 +359,7 @@ You manage six basic resources and your people. That's enough to make choices ma
 | Wood | Forests (woodcutters) | Houses, tools, fuel for winter |
 | Reed | Rivers, ponds, marshes | Thatched roofs |
 | Clay | Clay pits | Mud-brick walls, pottery |
-| Stone | Loose stones and boulders by hand (finite, gone once harvested); later a quarry on a rock outcrop | Foundations, chimneys and ovens, wells, later stone churches and walls |
+| Stone | Loose stones and boulders by hand (finite, gone once harvested); later a quarry, which works the stone in its circle | Foundations, chimneys and ovens, wells, later stone churches and walls |
 | Food | Berry bushes early; later fields, gardens, hunting, animals, fishing | Feeding everyone, especially through winter |
 | Coins | Selling at markets | Buying what you can't make, hiring craftspeople |
 
@@ -946,7 +949,7 @@ The effects are made of village things, not of beeps: wood, paper, iron, stone a
 
 - **Life pace:** decided in the pacing rebalance: people age by the season, a newborn is grown in 3 seasons (see Time). Revisit after playtests.
 - **The first winter with only berries:** bushes fruit in summer and autumn, so the first spring is lean. Playtest setting for now: a picker brings in about 3 food a day, and a map's 22–35 bushes (5.5 berries each since seasons are 15 days, `nodes.bush.count`) hold roughly 1.1–1.7× what a family of three eats from summer to the end of winter, so they can just about fill the winter store with sensible play (spring needs the starting food). The starting food is decided (75, see Starting a new game). Still open: should the first winter itself be harder for a village that farms (it ends with plenty in store), and does a village without a field need hunting or a small garden?
-- **Do quarries run out?** Loose stones are finite for good. Quarry outcrops are large (800 stone) but finite, three per map, and used-up ones vanish; if a long game runs out of stone, should new outcrops appear, or stone come only from trade?
+- **Do quarries run out?** Loose stones are finite for good. Rock outcrops are large (800 stone) but finite, eight per map, and used-up ones vanish; a quarry with no stone left in its circle brings in nothing of its own; if a long game runs out of stone, should new outcrops appear, or stone come only from trade?
 - **Festivals and markets in a one-family start:** decided for now: both wait until the village has two families (`festival.minFamilies`, `market.minFamilies` in `balance.json`); before that there is no harvest festival (and no "no festival" notice) and no market day. Revisit if the middle game feels empty without them.
 - **Era:** Decided: around 1800, no year shown. No serfdom or landlord demands: they would fight the cozy feel and the focus on building. If the middle game needs more goals later, add optional orders from a manor house or market town (for example, deliver 200 wood by autumn for coins and a favour).
 - **Maros-Küküllő dress:** needs proper research, along with local Romanian dress variants in Mezőség and along the Küküllő.

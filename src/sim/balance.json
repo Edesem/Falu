@@ -486,8 +486,8 @@
       },
       "buildPoints": 90,
       "size": [1.7, 1.7],
-      "rule": "nearOutcrop",
-      "radius": 4,
+      "rule": "onStone",
+      "radius": 5,
       "jobs": {
         "miner": 3
       }
@@ -1239,8 +1239,7 @@
     "reach": {
       "forest": 1.5,
       "pond": 1.5,
-      "street": 1.2,
-      "outcrop": 1.5
+      "street": 1.2
     },
     "nearForestTrees": 3,
     "plot": {

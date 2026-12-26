@@ -13,6 +13,8 @@ export interface ToolPreview {
   problem: string | null;
   /** The box the pointer asked for, when snapping moved or turned it; null if snapping changed nothing. */
   ghost: Obb | null;
+  /** The radius of the circle the building will work, drawn round the box. */
+  reach?: number;
 }
 
 const MOVED = 0.01;
@@ -26,7 +28,8 @@ export function toolPreview(state: GameState, tool: Tool, x: number, y: number):
     const box = { ...pose, w, h };
     const moved = Math.hypot(pose.x - x, pose.y - y) > MOVED || Math.abs(Math.sin(pose.rot - tool.rot)) > MOVED;
     const problem = tool.moving === undefined ? placementProblem(state, tool.kind, pose) : moveProblem(state, tool.moving, pose);
-    return { box, problem, ghost: moved ? { x, y, rot: tool.rot, w, h } : null };
+    const reach = tool.kind === 'quarry' ? BUILDING_SPECS.quarry.radius : undefined;
+    return { box, problem, ghost: moved ? { x, y, rot: tool.rot, w, h } : null, reach };
   }
   if (tool.type === 'plot') {
     const plan = planPlot(state, x, y);

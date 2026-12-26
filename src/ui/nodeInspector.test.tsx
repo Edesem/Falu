@@ -122,3 +122,22 @@ describe('inspecting a villager who is gathering', () => {
     expect(screen.queryByText(/Carrying/)).toBeNull(); // less than a unit is not worth a line
   });
 });
+
+describe('inspecting a quarry', () => {
+  const withQuarry = (stones: number) => {
+    const store = new GameStore();
+    store.state.nodes = stones ? [{ id: 1, kind: 'stone', x: 12, y: 10, amount: stones }] : [];
+    store.state.buildings.push({ id: 901, kind: 'quarry', x: 10, y: 10, w: 1.7, h: 1.7, rot: 0, progress: 1, required: 1, done: true });
+    show(store, { type: 'building', id: 901 });
+  };
+
+  it('says nothing more can be quarried when no stone is left in its circle', () => {
+    withQuarry(0);
+    expect(screen.getByText(/nothing more can be quarried here/)).toBeTruthy();
+  });
+
+  it('says nothing of that while there is stone', () => {
+    withQuarry(5);
+    expect(screen.queryByText(/nothing more can be quarried here/)).toBeNull();
+  });
+});
