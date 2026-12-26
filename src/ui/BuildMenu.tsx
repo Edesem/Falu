@@ -124,6 +124,12 @@ function useRoom(state: GameState, version: number): Partial<Record<BuildingKind
   return room;
 }
 
+const seasonsToCut = (years: number) => {
+  const n = years * SEASONS.length;
+  return `${n} ${n === 1 ? 'season' : 'seasons'}`;
+};
+const SAPLING_TIMES = `An oak can be cut after ${seasonsToCut(balance.nodes.plant.cuttableYears)}, a spruce (higher ground) after ${seasonsToCut(balance.nodes.tree.spruce.cuttableYears)}.`;
+
 export function BuildMenu() {
   const game = useGame();
   const { state, version } = game;
@@ -187,7 +193,7 @@ export function BuildMenu() {
   const hint =
     tool?.type === 'path' ? `Drag to draw a path with the brush; nothing is built until you Confirm. ${touch ? '' : 'Hold Shift for a straight line, [ and ] size the brush. '}${stop}`
     : tool?.type === 'plot' ? `${press} beside a path to mark a plot. ${stop}`
-    : tool?.type === 'plant' ? `${press} open meadow to plant a sapling (${balance.nodes.plant.cost.wood} wood each). It can be cut after ${balance.nodes.plant.cuttableYears * SEASONS.length} seasons. ${stop}`
+    : tool?.type === 'plant' ? `${press} open meadow to plant a sapling (${balance.nodes.plant.cost.wood} wood each). ${SAPLING_TIMES} ${stop}`
     : tool?.type === 'field' ? `${press} the corners of the field, or drag out a rectangle. ${stop}`
     : tool?.type === 'building' ? (touch ? 'Tap the map to try a spot, then press Place.' : 'Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.')
     : tool?.type === 'remove' ? `${press} a path, an empty plot, an unfinished site or a berry bush (${CLEAR_COST}) to remove it. ${stop}`
@@ -209,7 +215,7 @@ export function BuildMenu() {
       const locked = entry.type === 'path' && pathLocked;
       const price = entry.type === 'plot' ? balance.placement.plot.cost : undefined;
       const title =
-        entry.type === 'plant' ? `Plant a sapling for ${balance.nodes.plant.cost.wood} wood; it can be cut after ${balance.nodes.plant.cuttableYears * SEASONS.length} seasons` : locked ? progressText('street') : info.title;
+        entry.type === 'plant' ? `Plant a sapling for ${balance.nodes.plant.cost.wood} wood. ${SAPLING_TIMES}` : locked ? progressText('street') : info.title;
       return (
         <li key={entry.type} data-testid={`build-${entry.type}`} className={locked ? 'card locked' : 'card'}>
           <button aria-pressed={active(entry.type)} disabled={locked || (!!price && !canAfford(state, price) && !active(entry.type))} title={title} onClick={() => setTool(active(entry.type) ? null : { type: entry.type })}>

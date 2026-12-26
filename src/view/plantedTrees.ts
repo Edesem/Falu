@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import balance from '../sim/balance.json';
 import { calendarOf, YEAR_DAYS, type Season } from '../sim/calendar';
 import type { GameMap } from '../sim/map';
 import type { GameNode } from '../sim/nodes';
@@ -8,18 +7,16 @@ import { FOLIAGE, LINDEN_LEAVES } from './looks';
 import { leafTint, type TreeLibrary, type TreeModel } from './ezTreeLibrary';
 import { leafLook, treeHeight, treeSpeciesAt, type Species } from './treeSpecies';
 import { freeze } from './staticMatrix';
+import { treeTraits } from '../sim/treeSpecies';
 import { footingHeight } from './terrain';
 
-const GROW_DAYS = balance.nodes.plant.cuttableYears * YEAR_DAYS;
 const STEPS = 6;
 
 /** How grown a planted tree looks, 0 (just planted) to 1 (cuttable age), in `STEPS` steps so it is only rebuilt when it visibly changes. */
-export function plantedGrowth(day: number, n: GameNode): number {
+export function plantedGrowth(day: number, n: GameNode, map: GameMap): number {
   const age = Math.max(0, day - (n.plantedOn ?? day));
-  return Math.min(STEPS, Math.floor((age / GROW_DAYS) * STEPS)) / STEPS;
+  return Math.min(STEPS, Math.floor((age / (treeTraits(map, n).cuttableYears * YEAR_DAYS)) * STEPS)) / STEPS;
 }
-
-const TREE = balance.nodes.tree;
 
 /** The EZ-Tree models, once loaded; until then planted trees keep the toy cone. */
 let library: TreeLibrary | null = null;
@@ -45,15 +42,15 @@ export function plantedSpecies(map: GameMap, n: GameNode): Species {
 }
 
 /** What stage a planted tree shows: still growing (by growth step), or a cuttable tree (by how much wood it holds). */
-function stage(day: number, n: GameNode): string {
-  const g = plantedGrowth(day, n);
+function stage(day: number, n: GameNode, map: GameMap): string {
+  const g = plantedGrowth(day, n, map);
   if (g < 1) return `grow${g}`;
-  return `tree${Math.ceil((n.amount / TREE.amount) * 4)}`;
+  return `tree${Math.ceil((n.amount / treeTraits(map, n).amount) * 4)}`;
 }
 
 /** Changes whenever a planted tree should look different: a new stage, or a new season's colour. */
-export function plantedKey(day: number, n: GameNode): string {
-  return `${n.id}|planted|${stage(day, n)}|${calendarOf(day).season}${library ? '|ez' : ''}`;
+export function plantedKey(day: number, n: GameNode, map: GameMap): string {
+  return `${n.id}|planted|${stage(day, n, map)}|${calendarOf(day).season}${library ? '|ez' : ''}`;
 }
 
 /** A planted tree: a trunk and a cone of needles. It grows from a sapling to a young tree, then fills out with its stock. */
@@ -62,8 +59,8 @@ export function plantedModel(day: number, n: GameNode, map: GameMap): THREE.Grou
   g.userData.nodeId = n.id;
   g.userData.planted = true;
   if (library) return ezPlanted(g, day, n, library, map);
-  const growth = plantedGrowth(day, n);
-  const scale = growth < 1 ? 0.3 + 0.7 * growth : 1 + 0.6 * Math.min(1, n.amount / TREE.amount);
+  const growth = plantedGrowth(day, n, map);
+  const scale = growth < 1 ? 0.3 + 0.7 * growth : 1 + 0.6 * Math.min(1, n.amount / treeTraits(map, n).amount);
   const trunk = new THREE.Mesh(geo('planted-trunk', () => new THREE.CylinderGeometry(0.03, 0.05, 0.5, 6)), mat('#6b4a2b', { flat: true }));
   trunk.position.y = 0.25 * scale;
   trunk.scale.setScalar(scale);
@@ -90,9 +87,9 @@ export function plantedModel(day: number, n: GameNode, map: GameMap): THREE.Grou
 /** A planted tree as a small EZ-Tree: a sapling-sized small model while it grows, a medium one once cuttable, in the season's leaf colour. */
 function ezPlanted(g: THREE.Group, day: number, n: GameNode, lib: TreeLibrary, map: GameMap): THREE.Group {
   const species = plantedSpecies(map, n);
-  const growth = plantedGrowth(day, n);
+  const growth = plantedGrowth(day, n, map);
   const tier = growth < 1 ? 'small' : 'medium';
-  const k = growth < 1 ? 0.3 + 0.7 * growth : 0.65 + 0.35 * Math.min(1, n.amount / TREE.amount);
+  const k = growth < 1 ? 0.3 + 0.7 * growth : 0.65 + 0.35 * Math.min(1, n.amount / treeTraits(map, n).amount);
   g.add(ezTree(lib, species, tier, n.id, calendarOf(day).season, k));
   g.position.set(n.x, footingHeight(map, n.x, n.y) - 0.02, n.y);
   return freeze(g);

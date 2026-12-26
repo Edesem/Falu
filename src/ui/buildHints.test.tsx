@@ -50,4 +50,8 @@ describe('build hints', () => {
   it('says what clearing a bush with the Remove tool costs', () => {
     expect(hint({ type: 'remove' }, false)).toMatch(/bush \(5 wood\)/);
   });
+
+  it('says how long an oak and a spruce sapling take', () => {
+    expect(hint({ type: 'plant' }, false)).toContain('An oak can be cut after 2 seasons, a spruce (higher ground) after 1 season.');
+  });
 });
