@@ -19,6 +19,10 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   extend it: it grows into one field. Use Cut away (in the bar or on the field's card) to take part
   of it back, or Remove field for all of it. There is room for one farmer for every 112.5 m². Backspace
   takes back a corner, Esc drops the drawing. A field is redrawn, not moved or turned.
+- **Vineyards, orchards and reed beds** are drawn, extended, cut and removed the same way, and
+  take workers by their size: one vintner or fruit grower for every 112.5 m², one reed cutter for
+  every 50 m². A reed bed has to start by the water. Young vines and trees added to grown ones stay
+  a planting of their own until they are grown, then join.
 - **Forests**: a tree that is cut down is gone, stump and all, and no wood grows back on its own.
   Use **Plant trees** to bring a wood back; a sapling can be cut after two seasons. Clearing a
   forest for good is one way to shape your land.
