@@ -239,7 +239,7 @@ describe('outcrops', () => {
     const s = fresh();
     unlockBuilding(s, 'quarry');
     s.resources.wood = 500;
-    const o = s.nodes.find((n) => n.kind === 'outcrop')!;
+    const o = s.nodes.find((n) => n.kind === 'outcrop' && Math.min(n.x, n.y, s.map.width - n.x, s.map.height - n.y) > 5)!; // with room for a quarry
     s.explored = s.explored.map(() => 1);
     expect(placeBuilding(s, 'storehouse', o.x, o.y, 0)).not.toBeNull();
     expect(placeBuilding(s, 'quarry', o.x, o.y, 0)).toBeNull();

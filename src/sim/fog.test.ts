@@ -12,7 +12,9 @@ describe('fog of war', () => {
     const s = createInitialState(1);
     const home = s.buildings.find((b) => b.kind === 'house')!;
     expect(isExplored(s, home.x, home.y)).toBe(true);
-    expect(isExplored(s, home.x + F.startRadius + 12, home.y)).toBe(false);
+    // Streams near the village are seen some way off, so not every spot that far out is dark: most are.
+    const out = Array.from({ length: 24 }, (_, i) => [home.x + Math.cos((i * Math.PI) / 12) * (F.startRadius + 12), home.y + Math.sin((i * Math.PI) / 12) * (F.startRadius + 12)]).filter(([x, y]) => x > 0 && y > 0 && x < s.map.width && y < s.map.height);
+    expect(out.filter(([x, y]) => !isExplored(s, x, y)).length).toBeGreaterThan(out.length * 0.7);
     const share = exploredFraction(s);
     expect(share).toBeGreaterThan(0.02);
     expect(share).toBeLessThan(0.4);

@@ -1,3 +1,4 @@
+import { ringRiver } from './testing/ringRiver';
 import balance from './balance.json';
 import { applyCommand } from './commands';
 import { emptyExplored, isExplored, reveal } from './fog';
@@ -330,6 +331,8 @@ describe('rumours', () => {
 
   it('do not look again for a way to a cut-off place until a path is drawn', () => {
     const s = fresh();
+    const far = s.places.find((p) => !isKnown(p))!;
+    ringRiver(s, far.x, far.y);
     giveRumours(s, 99);
     const cut = s.places.filter((p) => !isKnown(p));
     expect(cut.length).toBeGreaterThan(0);

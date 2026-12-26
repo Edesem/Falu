@@ -121,9 +121,9 @@ describe('terrain heights', () => {
       for (let y = 0; y <= m.height; y++)
         for (let x = 0; x <= m.width; x++) {
           const d = distanceToRegion(m, 'pond', x, y);
-          if (d <= 0) expect(vertexHeight(m, x, y)).toBeLessThanOrEqual(level + 1e-6);
+          if (d <= 0) expect(terrainHeight(m, x, y)).toBeLessThanOrEqual(level + 1e-6);
           // The ground around the lake, a few units out, is at least as high as the water (unless a stream cuts its channel there).
-          else if (d < 3 && !m.streams) expect(vertexHeight(m, x, y)).toBeGreaterThanOrEqual(level - 1e-6);
+          else if (d < 3 && !m.streams) expect(terrainHeight(m, x, y)).toBeGreaterThanOrEqual(level - 1e-6);
         }
     }
   });
