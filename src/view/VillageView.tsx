@@ -47,7 +47,7 @@ import { disposeInstances } from './disposeInstances';
 import { NeighbourPeople } from './neighbourPeople';
 import { NeighbourScenes } from './neighbourSceneView';
 import { RedrawQueue } from './redrawQueue';
-import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
+import { buildingKey, buildingModel, footingKey, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { plotWidthAt } from '../sim/building';
 import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
@@ -100,7 +100,6 @@ import { groundKey, outlineGeometry } from './fieldOutline';
 import { addCorner, dragRectangle, dropHover, fieldKey, fieldTool, finishDraft, hoverDraft, hoverMoved, snapPoint, stepBack, undoCorner, type FieldTool } from './fieldDraft';
 import { fieldPreview, fieldShaders } from './fieldPreview';
 import { shapeHash } from '../sim/map';
-import { isDrawn } from '../sim/fieldShape';
 import { freeze } from './staticMatrix';
 import { disposeScene } from './disposeScene';
 import { FestivalDecorations } from './festivalDecor';
@@ -710,8 +709,8 @@ export function VillageView() {
         const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined, young: (b.kind === 'vineyard' || b.kind === 'orchard') && !isMature(s, b), worn: isWorn(s, b), home: houseHome(s, b), stitchers: b.kind === 'embroideryWorkshop' ? villageStitchers(s) : undefined };
         // A sign also follows the village's name and tier, and the barn grows with the tier.
         const written = b.kind === 'villageSign' ? `|${s.villageName}|${s.progression.tier}` : b.kind === 'villageHall' ? `|${hallKey(s.progression.tier)}` : '';
-        // A drawn plot's soil and plants are laid on the ground's height, which a neighbour's level site can change.
-        const footing = isDrawn(b.kind) && b.shape ? `|${groundKey(s.map, b)}` : '';
+        // Some of what is drawn is laid on the ground's height, which a neighbour's level site can change.
+        const footing = `|${footingKey(s.map, b)}`;
         const key = `${buildingKey(b, look)}|${fam?.cold}|${fam?.hungry}${written}${footing}`;
         const redraw = () => {
           const old = buildingMeshes.get(b.id);

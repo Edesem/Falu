@@ -71,7 +71,7 @@ interface Stage {
 /**
  * A family's house on its plot, in the house's frame: walls set back from the street, the yard beside them, and the
  * street fence with the gate that opens on it. Every house is put together from its own row of random numbers, so no two
- * of a people are alike. `ground` is how high the land is at a point of the street line, against the house's own.
+ * of a people are alike. `ground` is how high the land is at a point of the plot, against the house's own.
  */
 export function buildHouse(into: THREE.Group, b: Building, look: HouseLook, mapSeed: number, ground: (x: number, z: number) => number = () => 0): void {
   const l = houseLayout(b);
@@ -290,17 +290,19 @@ export function buildHouse(into: THREE.Group, b: Building, look: HouseLook, mapS
   }
 
   function yard(): void {
+    const at = (x: number, z: number): V3 => [x, ground(x * l.side, z), z];
     if (lot.stack < 0.72) {
       const long = m.vary(0.3, l.width - 0.12);
       // Against the back wall, near one corner or the other, the chopping block out in the yard.
       const x = lot.logs < 0.5 ? x0 + long / 2 + 0.04 : x1 - long / 2 - 0.04;
-      m.placed([x, 0, z1 + 0.085], () => firewood(m, { long, high: m.vary(0.13, 0.3), tone: shaded(wood, 1.02), lid: lot.stack < 0.4, block: lot.stack > 0.25 }));
+      m.placed(at(x, z1 + 0.085), () => firewood(m, { long, high: m.vary(0.13, 0.3), tone: shaded(wood, 1.02), lid: lot.stack < 0.4, block: lot.stack > 0.25 }));
     }
     // The long pole of a sweep runs down the yard, which behind a large house is too short for one.
     const swept = lot.well < 0.24 && !large;
-    if (lot.well < 0.4) m.placed([l.half - 0.4, 0, Math.min(z1 + 0.42, 2.25)], () => well(m, swept ? 'sweep' : 'windlass', winter), swept ? -1.95 : 0);
-    if (has('fruitTree')) m.prop(fruitTree(-0.45, Math.min(z1 + 0.62, 2.2), look.season, decor!.fruit));
-    if (has('washingLine')) m.prop(washingLine(-0.2, 0.34, Math.min(z1 + 0.3, 2.35), decor!.washing));
+    if (lot.well < 0.4) m.placed(at(l.half - 0.4, Math.min(z1 + 0.42, 2.25)), () => well(m, swept ? 'sweep' : 'windlass', winter), swept ? -1.95 : 0);
+    const [tree, line] = [Math.min(z1 + 0.62, 2.2), Math.min(z1 + 0.3, 2.35)];
+    if (has('fruitTree')) m.placed([0, at(-0.45, tree)[1], 0], () => m.prop(fruitTree(-0.45, tree, look.season, decor!.fruit)));
+    if (has('washingLine')) m.placed([0, at(0.07, line)[1], 0], () => m.prop(washingLine(-0.2, 0.34, line, decor!.washing)));
   }
 }
 

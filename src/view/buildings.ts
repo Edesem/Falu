@@ -7,9 +7,10 @@ import { buildingObb, constructionStage } from '../sim/building';
 import { calendarOf, type Season } from '../sim/calendar';
 import { fenceEdges, type Edge } from './fences';
 import { BUILDING_SPECS, type Building, type GameMap, shapeHash } from '../sim/map';
+import { isDrawn } from '../sim/fieldShape';
 import { TIERS } from '../sim/progression';
 import { buildVillageSign } from './villageSign';
-import { obbCorners, type Obb } from '../sim/geom';
+import { localToWorld, obbCorners, type Obb } from '../sim/geom';
 import type { DecorKind } from '../sim/decor';
 import type { Culture, GameState } from '../sim/state';
 import { embroideredGoods } from './embroideredGoods';
@@ -18,7 +19,7 @@ import { buildHouse } from './house/house';
 import { paling } from './house/gates';
 import { firewood, well } from './house/yard';
 import { HouseMesh, paint } from './house/houseMesh';
-import { houseDice } from '../sim/houseLayout';
+import { houseDice, houseLayout, PLOT_FRONT } from '../sim/houseLayout';
 import { fonoGlass, litGlass } from './glass';
 import { VINE_EARTH, VINE_LEAVES } from './looks';
 import { field, plotGround, plotSpots, type Ground } from './crops';
@@ -32,6 +33,8 @@ import { greenScale } from '../sim/greenLayout';
 import { mergeStatic } from './mergeStatic';
 import { freeze } from './staticMatrix';
 import { terrainHeight } from '../sim/terrain';
+import { groundKey } from './fieldOutline';
+import { ownShapes } from './disposeInstances';
 import { buildBridge } from './bridgeModel';
 import { buildMill } from './mill';
 import { buildChurch } from './churches';
@@ -71,6 +74,8 @@ export interface BuildingLook {
   familyColor?: string;
   inhabited: boolean;
   festive: boolean;
+  /** The height a building stands at, where that is not the ground at its middle. */
+  standsAt?: number;
   /** The house needs repair (see `sim/upkeep.ts`). */
   worn?: boolean;
   /** What the family has added to a house, in its culture's colours (see `sim/decor.ts`). */
@@ -675,9 +680,7 @@ export function buildingKey(b: Building, look: BuildingLook): string {
 export function buildingModel(s: GameState, b: Building, look: BuildingLook): THREE.Group {
   const g = buildingModelUnmerged(s, b, look);
   mergeStatic(g);
-  // Whatever was not merged with anything still has the shape made for this one building.
-  for (const c of g.children) if (c instanceof THREE.Mesh && c.name.startsWith('house-')) c.userData.ownGeometry = true;
-  return freeze(g);
+  return freeze(ownShapes(g));
 }
 
 /** The lowest and highest ground under a decoration's footprint (its corners and centre). */
@@ -737,10 +740,19 @@ const DECORATIONS = {
   },
 };
 
+/** The ground a building is laid on, for those whose look follows it: a site levelled beside them changes it. */
+export function footingKey(map: GameMap, b: Building): string {
+  if (isDrawn(b.kind) && b.shape) return groundKey(map, b);
+  if (b.kind !== 'house') return '';
+  // A house's fence and gate, and what stands in its yard, lie on the ground of its whole plot.
+  const [x, y] = localToWorld(b, 0, PLOT_FRONT + balance.map.plotDepth / 2);
+  return groundKey(map, { x, y, rot: b.rot, w: houseLayout(b).half * 2, h: balance.map.plotDepth });
+}
+
 /** How high the ground is at a point of a building's frame, against where the building stands. */
-function groundBy(map: GameMap, g: THREE.Group, b: Building): (x: number, z: number) => number {
+function groundBy(map: GameMap, b: Building, stands: number): (x: number, z: number) => number {
   const [c, sin] = [Math.cos(b.rot), Math.sin(b.rot)];
-  return (x, z) => terrainHeight(map, b.x + x * c - z * sin, b.y + x * sin + z * c) - g.position.y;
+  return (x, z) => terrainHeight(map, b.x + x * c - z * sin, b.y + x * sin + z * c) - stands;
 }
 
 /** The building assembled part by part, before merging. */
@@ -761,7 +773,7 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green' || b.kind === 'vineyard' || b.kind === 'fishPond' || b.kind === 'orchard';
   if (patch) {
     // Fields lie on the ground as it is: the drawn ones have none levelled under them.
-    const ground = groundBy(s.map, g, b);
+    const ground = groundBy(s.map, b, g.position.y);
     if (!b.done) {
       if (b.shape) drawnSite(g, b, ground);
       else patchSite(g, b);
@@ -801,7 +813,7 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
     return g;
   }
   if (isChurch(b.kind)) buildChurch(g, b, look.season);
-  else if (b.kind === 'house') buildHouse(g, b, look, s.map.seed ?? 0, b.id < 0 ? undefined : groundBy(s.map, g, b));
+  else if (b.kind === 'house') buildHouse(g, b, look, s.map.seed ?? 0, look.standsAt === undefined && b.id < 0 ? undefined : groundBy(s.map, b, look.standsAt ?? g.position.y));
   else if (!b.done) site(g, b, look);
   else if (b.kind === 'woodcutterHut') woodcutterHut(g, look);
   else if (b.kind === 'quarry') quarry(g, look);

@@ -7,7 +7,7 @@ import { BRIDGE_PICTURE } from './bridgeModel';
 import { housePicturesReady } from './house/surfaces';
 import { whenIdle } from './idle';
 import type { SignLook } from './villageSign';
-import { disposeInstances } from './disposeInstances';
+import { disposeInstances, ownShapes } from './disposeInstances';
 import { compileInBackground } from './warmUp';
 
 /** Thumbnail size in CSS pixels; drawn at twice that so it stays sharp. */
@@ -116,7 +116,7 @@ async function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook, s
     // A bridge's picture is of a short one, so its rails and piers can be made out.
     const [w, h] = kind === 'bridge' ? BRIDGE_SHOWN : BUILDING_SPECS[kind].size;
     const b: Building = { id: -1, kind, x: 0, y: 0, rot: 0, w, h, required: 1, progress: 1, done: true, house: kind === 'house' ? { ...DEFAULT_HOUSE, ...house } : undefined };
-    const model = buildingModelUnmerged(s, b, { season: 'summer', inhabited: false, festive: false, familyColor: '#b3213b', home: saxon && kind === 'house' ? { culture: 'saxon' } : undefined });
+    const model = ownShapes(buildingModelUnmerged(s, b, { season: 'summer', inhabited: false, festive: false, familyColor: '#b3213b', home: saxon && kind === 'house' ? { culture: 'saxon' } : undefined }));
     model.position.set(0, 0, 0);
     const church = isChurch(kind);
     model.rotation.y = previewTurn(kind);

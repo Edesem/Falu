@@ -9,7 +9,7 @@ import { neighbourStyle } from '../sim/regionalStyles';
 import type { GameState, Neighbour, NeighbourSize } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { buildingModelUnmerged, decorationGround, fenceRun, type BuildingLook } from './buildings';
-import { disposeInstances } from './disposeInstances';
+import { disposeInstances, ownShapes } from './disposeInstances';
 import { fenceEdges } from './fences';
 import { box, mat } from './materials';
 import { mergeStatic } from './mergeStatic';
@@ -85,6 +85,7 @@ function drawVillage(s: GameState, n: Neighbour, layout: VillageLayout, season: 
   const boxes = [...layout.plots, ...layout.fenced.map((o, i) => ({ ...o, id: -i - 1, pathId: 0 }))];
   group.add(fenceRun(s.map, fenceEdges(boxes), season === 'winter'));
   mergeStatic(group);
+  ownShapes(group);
   return { group: freeze(group), chimneys };
 }
 
@@ -94,9 +95,9 @@ const isIn = (p: Obb, o: Obb) => p !== o && Math.hypot(p.x - o.x, p.y - o.y) < 0
 function draw(s: GameState, n: Neighbour, p: VillagePiece, on: Obb, season: Season): THREE.Group {
   const isBed = p.kind === 'flowerBed';
   const isProp = isBed || p.kind in PROP_SIZES;
-  const model = isBed ? gardenBed(p.id, season) : isProp ? villageProp(p.kind as PropKind, p.id, season) : p.kind === 'churchyard' ? churchyard(p.w, p.h, n.culture, season) : p.kind === 'villageSign' ? buildVillageSign(n.name, SIGNS[n.size]) : building(s, n, p, season);
-  delete model.userData.buildingId;
   const { low, high } = decorationGround(s.map, on);
+  const model = isBed ? gardenBed(p.id, season) : isProp ? villageProp(p.kind as PropKind, p.id, season) : p.kind === 'churchyard' ? churchyard(p.w, p.h, n.culture, season) : p.kind === 'villageSign' ? buildVillageSign(n.name, SIGNS[n.size]) : building(s, n, p, season, high);
+  delete model.userData.buildingId;
   model.position.set(p.x, isProp ? Math.min(...obbCorners(p).map(([x, y]) => terrainHeight(s.map, x, y)), terrainHeight(s.map, p.x, p.y)) : high, p.y);
   // The sim turns from x towards y, three.js the other way round.
   model.rotation.set(0, -p.rot, 0);
@@ -113,7 +114,7 @@ function draw(s: GameState, n: Neighbour, p: VillagePiece, on: Obb, season: Seas
   return model;
 }
 
-function building(s: GameState, n: Neighbour, p: VillagePiece, season: Season): THREE.Group {
+function building(s: GameState, n: Neighbour, p: VillagePiece, season: Season, standsAt: number): THREE.Group {
   const b: Building = { id: p.id, kind: p.kind as BuildingKind, x: p.x, y: p.y, rot: p.rot, w: p.w, h: p.h, done: true, progress: 1, required: 1, house: p.house, plotWidth: p.plotWidth };
   const look: BuildingLook = {
     season,
@@ -122,6 +123,7 @@ function building(s: GameState, n: Neighbour, p: VillagePiece, season: Season): 
     home: { culture: n.culture, style: n.culture === 'hungarian' ? neighbourStyle(s, n) : undefined },
     decor: p.decor?.length ? { culture: n.culture, kinds: p.decor } : undefined,
     stitchers: n.culture,
+    standsAt,
   };
   return buildingModelUnmerged(s, b, look);
 }
