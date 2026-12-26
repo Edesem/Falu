@@ -14,6 +14,7 @@ import { STREET_HALF } from './legacy';
 import { createFullVillage, createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
 import { placementProblem, plotBuilt, plotHousePose } from './building';
+import { treeTraits } from './treeSpecies';
 
 describe('save and load', () => {
   it('keeps the tree line of the region, and loads a village that has none', () => {
@@ -425,8 +426,8 @@ describe('tree wood migration (v7 to v8)', () => {
       t[3].plantedOn = st.day;
     });
     const at = (id: number) => loaded.nodes.find((n) => n.id === id)!;
-    expect(at(full.id).amount).toBe(balance.nodes.tree.amount);
-    expect(at(half.id).amount).toBe(Math.round(balance.nodes.tree.amount / 2));
+    expect(at(full.id).amount).toBe(treeTraits(s.map, full).amount);
+    expect(at(half.id).amount).toBe(Math.round(treeTraits(s.map, half).amount / 2));
     expect(at(stump.id)).toBeUndefined();
     expect(at(sapling.id).amount).toBe(1);
   });

@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { startEzBushes, startEzTrees } from './ezTreeLoad';
 import { plantedKey, setPlantedTreeLibrary } from './plantedTrees';
+import { generateMap } from '../sim/map';
 import { bushKey, setBushLibrary } from './bushes';
 import type { BushLibrary, TreeLibrary } from './ezTreeLibrary';
 
 const planted = { id: 1, kind: 'tree' as const, x: 1, y: 1, amount: 1, plantedOn: 0 };
+const map = generateMap(5);
 const bush = { id: 1, kind: 'bush' as const, x: 1, y: 1, amount: 1 };
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const fakeTrees = () => ({ upgrade: vi.fn(), showToyTrees: vi.fn() });
@@ -23,7 +25,7 @@ describe('startEzTrees', () => {
     startEzTrees(Promise.resolve(lib), trees, refresh);
     await flush();
     expect(trees.upgrade).toHaveBeenCalledWith(lib);
-    expect(plantedKey(0, planted)).toMatch(/\|ez$/);
+    expect(plantedKey(0, planted, map)).toMatch(/\|ez$/);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -34,7 +36,7 @@ describe('startEzTrees', () => {
     close();
     await flush();
     expect(trees.upgrade).not.toHaveBeenCalled();
-    expect(plantedKey(0, planted)).not.toMatch(/\|ez$/);
+    expect(plantedKey(0, planted, map)).not.toMatch(/\|ez$/);
     expect(refresh).not.toHaveBeenCalled();
   });
 

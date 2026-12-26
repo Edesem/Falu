@@ -1,15 +1,11 @@
-import balance from '../sim/balance.json';
 import type { Season } from '../sim/calendar';
-import type { GameMap } from '../sim/map';
-import { createPerlin, fractalNoise } from '../sim/perlin';
-import { naturalHeight } from '../sim/terrain';
+import { treeSpeciesAt, type Species } from '../sim/treeSpecies';
 import type { TreeStage } from '../sim/nodes';
 import { createRng } from '../sim/rng';
 import { FOLIAGE } from './looks';
 import { hash2 } from './noise';
 
-/** The two kinds of tree on screen: conifers are EZ-Tree spruces, broadleaf trees are EZ-Tree oaks. */
-export type Species = 'spruce' | 'oak';
+export { treeSpeciesAt, type Species };
 
 /**
  * Which model a tree is drawn with. `small` serves saplings and young trees, `medium` mature ones, `far` the hill woods
@@ -22,23 +18,6 @@ export const TREE_TIERS = ['small', 'medium', 'far'] as const;
 
 /** Variants generated per species and tier, so a forest does not repeat one tree. */
 export const VARIANTS = 3;
-
-const LINE = balance.map.treeLine;
-// Only the current map's noise is kept, so starting many games does not pile up tables.
-let lineNoise: { seed: number; noise: ReturnType<typeof createPerlin> } | null = null;
-
-/**
- * The species that grows at a world point: oaks on low ground, spruce above the tree line, never mixed.
- * The line is a height (the region's `GameMap.treeLine`, else `balance.map.treeLine.height`) shifted by
- * low-frequency noise from the map seed, so it is a ragged edge between whole stands, not a scatter. Decided by
- * the land alone (building pads do not move it), so every wild tree, hill wood and planted tree agrees.
- */
-export function treeSpeciesAt(map: GameMap, x: number, z: number): Species {
-  const seed = map.seed ?? 0;
-  if (lineNoise?.seed !== seed) lineNoise = { seed, noise: createPerlin(seed ^ 0x7ee11e) };
-  const line = (map.treeLine ?? LINE.height) + fractalNoise(lineNoise.noise, x * LINE.scale, z * LINE.scale, 2) * LINE.wobble;
-  return naturalHeight(map, x, z) > line ? 'spruce' : 'oak';
-}
 
 /** Wild trees within this many world units of the camera focus use the full models. */
 export const NEAR_RADIUS = 40;

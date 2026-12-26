@@ -1049,6 +1049,7 @@
       "minHarvest": 1,
       "spacing": 0.7,
       "matureStock": 10,
+      "spruce": { "amount": 22, "chopSpeed": 1.25, "cuttableYears": 0.25 },
       "warnSeasons": 4
     },
     "plant": {

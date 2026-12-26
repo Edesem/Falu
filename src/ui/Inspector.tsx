@@ -14,6 +14,7 @@ import { siteStatus, type SiteStatus } from '../sim/siteStatus';
 import { craftToday, craftWord } from '../sim/craft';
 import balance from '../sim/balance.json';
 import { bearsBerries, isBareBush, isSapling, saplingSeasonsLeft } from '../sim/nodes';
+import { treeSpeciesAt } from '../sim/treeSpecies';
 import { forestOutlook } from '../sim/forestOutlook';
 import { moveCost, storageCap } from '../sim/building';
 import { hallStage, TIERS } from '../sim/progression';
@@ -21,7 +22,7 @@ import { fullName } from '../sim/names';
 import { explorers, isKnown, placeDef, rumourText } from '../sim/places';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type Villager, type WorkJob } from '../sim/state';
 import { BUILDING_LABELS, fmtCost, JOB_LABELS, peopleLabel } from './labels';
-import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
+import { NODE_LABELS, TREE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { goodName, isProduct, outputsOf, productDefs, recipes, stockOf, workshopJobsOf, workshopStatus } from '../sim/workshops';
 import { daysToMature, goodEnoughForFame, winePercent } from '../sim/vintage';
 import type { Building, BuildingKind } from '../sim/map';
@@ -188,7 +189,7 @@ export function Inspector() {
   if (selection.type === 'node') {
     const n = state.nodes.find((x) => x.id === selection.id);
     if (!n) return null;
-    const name = NODE_LABELS[n.kind];
+    const name = n.kind === 'tree' ? TREE_LABELS[treeSpeciesAt(state.map, n.x, n.y)] : NODE_LABELS[n.kind];
     const bare = isBareBush(n);
     const sapling = isSapling(state, n);
     const left = saplingSeasonsLeft(state, n);
@@ -196,7 +197,7 @@ export function Inspector() {
     return (
       <section className="panel inspector">
         {close}
-        <h2>{sapling ? 'Sapling' : bare ? 'Bare bush' : name}</h2>
+        <h2>{sapling ? `${name} sapling` : bare ? 'Bare bush' : name}</h2>
         <p>
           {sapling
             ? `You planted this; it can be cut in ${left} ${left === 1 ? 'season' : 'seasons'}`

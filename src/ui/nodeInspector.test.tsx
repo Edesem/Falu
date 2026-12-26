@@ -35,12 +35,16 @@ describe('inspecting a node', () => {
     expect(screen.getByText(/12 stone left/)).toBeTruthy();
   });
 
-  it('shows a part-cut tree as a tree with what is left of it', () => {
+  it.each([
+    ['Oak', 1000],
+    ['Spruce', -1000],
+  ])('names a part-cut tree by its species (%s) with what is left of it', (name, treeLine) => {
     const store = new GameStore();
+    store.state.map.treeLine = treeLine;
     const tree = store.state.nodes.find((n) => n.kind === 'tree')!;
     tree.amount = 12;
     show(store, { type: 'node', id: tree.id });
-    expect(screen.getByRole('heading', { name: 'Tree' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name })).toBeTruthy();
     expect(screen.getByText(/12 wood left/)).toBeTruthy();
   });
 

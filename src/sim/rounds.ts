@@ -12,6 +12,7 @@ import { reveal } from './fog';
 import { JOB_SPECS, noteNothingLeft, noteTaken, shareLeft, takenToday } from './jobs';
 import { NODE_JOBS, nodesInReach } from './nodeWork';
 import { takeFromNode, gatherable, type GameNode } from './nodes';
+import { treeTraits } from './treeSpecies';
 import { wakesAt, yardOf, deposit, dropOffPoint, endRound, roundSpot, clearStandingSpot, walkUnitsPerSecond, walkUnitsPerDay, wayTo, woodcutterDoor } from './orders';
 import { travelLength } from './roads';
 import { workplaceOf, type Point } from './positions';
@@ -113,22 +114,23 @@ function step(s: GameState, v: Villager, r: Round, dt: number, window: number): 
   const share = left(s, v, r.job);
   const held = v.carrying?.amount ?? 0;
   if (share <= 1e-9) return head(s, v, r, r.at);
+  const node = NODE_JOBS[r.job] ? s.nodes.find((n) => n.id === r.nodeId) : undefined;
+  if (NODE_JOBS[r.job] && (!node || !gatherable(s, node))) return setOut(s, v, r, r.at);
+  // The share is work, counted in oak: a faster-cut tree gives more wood for the same work.
+  const speed = node?.kind === 'tree' ? treeTraits(s.map, node).chopSpeed : 1;
   // The day's work is spread over the working day: what the walking leaves over is spent working, at one steady rate,
   // so a small last load does not end the day early.
   const total = share + takenToday(s, v);
-  const trips = Math.max(1, Math.ceil(total / load));
+  const trips = Math.max(1, Math.ceil((total * speed) / load));
   const door = roundDoor(s, v, r.job, r.at);
   const walking = (trips * 2 * walk(s, door, r.at)) / walkUnitsPerSecond(s);
   const seconds = Math.max(trips * R.minWorkSeconds, window * R.dayShare - walking);
-  let got = Math.min((total / seconds) * dt, share, load - held);
-  if (NODE_JOBS[r.job]) {
-    const node = s.nodes.find((n) => n.id === r.nodeId);
-    if (!node || !gatherable(s, node)) return setOut(s, v, r, r.at);
-    got = takeFromNode(s, node.id, got);
-  }
+  const room = storageCap(s) - s.resources[resource] - held;
+  let got = Math.max(0, Math.min((total / seconds) * dt * speed, shareLeft(s, v) * speed, room, load - held));
+  if (node) got = takeFromNode(s, node.id, got);
   if (got > 0) {
     v.carrying = { resource, amount: held + got, hut: (v.carrying?.hut ?? 0) + got };
-    noteTaken(s, v, r.job, got);
+    noteTaken(s, v, r.job, got / speed);
   }
   if ((v.carrying?.amount ?? 0) >= load - 1e-9 || left(s, v, r.job) <= 1e-9) head(s, v, r, r.at);
 }

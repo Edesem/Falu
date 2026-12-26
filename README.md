@@ -20,7 +20,7 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   of it back, or Remove field for all of it. There is room for one farmer for every 112.5 m². Backspace
   takes back a corner, Esc drops the drawing. A field is redrawn, not moved or turned.
 - **Forests**: a tree that is cut down is gone, stump and all, and no wood grows back on its own.
-  Use **Plant trees** to bring a wood back; a sapling can be cut after two seasons. Clearing a
+  Use **Plant trees** to bring a wood back; an oak sapling can be cut after two seasons, a spruce (higher ground) after one. Spruce is cut faster but holds less wood. Clearing a
   forest for good is one way to shape your land.
 - **Build**: paint curved paths with a brush and Confirm them (size it with `[` and `]`, switch to Erase to trim; hold Shift for a straight line, Esc to cancel), mark long house plots beside them (5 wood each; a villager has to build a plot first, about 10 seconds for one, faster with more), then place houses
   on plots and storehouses on open land. Nothing snaps to a grid: R/E turn a building clockwise and Q

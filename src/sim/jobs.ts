@@ -186,7 +186,7 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
     // No more is taken than the stores have room for, so nothing is felled only to be thrown away.
     const room = Math.max(0, storageCap(state) - state.resources[r] - (out[r] ?? 0));
     const had = apply && nodesInReach(state, job).length > 0;
-    const got = room > 0 ? drawFromNodes(state, job, Math.min(want, room), apply) : 0;
+    const got = room > 0 ? drawFromNodes(state, job, want, apply, room) : 0;
     if (got > 0) out[r] = (out[r] ?? 0) + got;
     // Said on the day the work itself uses up the last node in reach (not when a season hides them).
     if (had && nodesInReach(state, job).length === 0) noteNothingLeft(state, job);

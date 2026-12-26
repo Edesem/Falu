@@ -21,6 +21,7 @@ import { exportStrolls, importStrolls } from './stroll';
 import { judgePreparedWine } from './festival';
 import { vineQuality } from './vintage';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
+import { treeTraits } from './treeSpecies';
 
 const FORMAT = 'falu-save';
 const VERSION = 16;
@@ -181,7 +182,8 @@ export function deserialize(json: string): GameState {
   // Before version 11 a save did not keep the time of day: such a game starts again at dawn, gatherers setting out from their door with what they hold.
   if (data.version < 11) startAtDawn(state);
   // Version 8 raised a tree's wood from 30 to 50 (an amount above 30 is already new): an old tree holds the same share of its capacity as before, so none regrows for free.
-  if (data.version < 8) for (const n of state.nodes) if (n.kind === 'tree' && n.amount <= OLD_TREE_AMOUNT && !isSapling(state, n)) n.amount = Math.round((n.amount * balance.nodes.tree.amount) / OLD_TREE_AMOUNT);
+  // Saves before version 3 have had theirs laid out just now, at today's amounts: nothing to scale.
+  if (data.version >= 3 && data.version < 8) for (const n of state.nodes) if (n.kind === 'tree' && n.amount <= OLD_TREE_AMOUNT && !isSapling(state, n)) n.amount = Math.round((n.amount * treeTraits(state.map, n).amount) / OLD_TREE_AMOUNT);
   // Before version 13 forests grew back and a cut tree stayed as a stump. They go before anything below is placed, which they would block.
   if (data.version < 13) clearStumps(state);
   // Renown arrived without a save-version bump: an older save starts with the legacy grant.
