@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Season } from '../sim/calendar';
 import { wind } from './crops';
 import { LOOKS } from './looks';
+import { mirroredFrame, SCENERY } from './waterReflection';
 
 /** The bed under all water: river pebbles and silt, seen from above. */
 export const RIVER_BED = 'textures/river-bed.jpg';
@@ -70,6 +71,7 @@ float faluNet(vec2 p, float t) {
 /** What the water looks like at a pixel, worked out before three lights it. */
 const SURFACE = /* glsl */ `
 vec3 faluN = vec3(0.0, 1.0, 0.0);
+vec3 faluCalm = faluN;
 float faluFoam = 0.0;
 {
   vec2 wp = vFaluWorld.xz;
@@ -89,6 +91,8 @@ float faluFoam = 0.0;
 
   // Ripples; running water is choppier than still water.
   vec2 slope = mix(faluSlope(pa, faluTime), faluSlope(pb, faluTime), second) * faluRipple * (0.7 + 1.6 * speed);
+  // The smooth swell alone, for the mirrored scenery: by the cells' sharp borders it would break up into noise.
+  faluCalm = normalize(vec3(-slope.x * 0.22, 1.0, -slope.y * 0.22));
   // Distortion: the slopes push every pattern on the water and under it about.
   vec2 faluDistort = slope * 0.9;
   vec3 cells = mix(faluVoronoi((pa + faluDistort) * 1.25, faluTime), faluVoronoi((pb + faluDistort) * 1.25, faluTime), second);
@@ -139,8 +143,8 @@ float faluFoam = 0.0;
 /**
  * The surface of all water: a lit standard material whose shader reads the depth and the flow each vertex carries (see
  * `waterSurface.ts`). It is carried along by the flow, rippled by noise and Voronoi cells, and looks through to a tiled bed bent by
- * refraction, lit by caustics and swallowed by absorption, with foam where it is shallow or fast, the sky mirrored at grazing angles,
- * and ice in winter. Colours come from the season look. `bed` is the bed's texture; until it has loaded the bed is plain.
+ * refraction, lit by caustics and swallowed by absorption, with foam where it is shallow or fast, the sky mirrored at grazing
+ * angles, the scenery mirrored over it (`waterReflection.ts`), and ice in winter. Colours come from the season look. `bed` is the bed's texture; until it has loaded the bed is plain.
  */
 export function waterMaterial(bed?: THREE.Texture) {
   const material = new THREE.MeshStandardMaterial({ metalness: 0, transparent: true });
@@ -165,6 +169,7 @@ export function waterMaterial(bed?: THREE.Texture) {
     faluRipple: { value: 0 },
     faluFoamColor: { value: new THREE.Color('#ffffff') },
     faluFoamAmount: { value: 0 },
+    ...mirroredFrame,
   };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -193,7 +198,8 @@ uniform float faluSkyMix;
 uniform float faluRipple;
 uniform vec3 faluFoamColor;
 uniform float faluFoamAmount;
-${NOISE}`,
+${NOISE}
+${SCENERY}`,
       )
       .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>\n${SURFACE}`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(faluN, 0.0)).xyz);')
@@ -202,10 +208,19 @@ ${NOISE}`,
         `{
   // Fresnel: the water mirrors the sky at grazing angles and shows what is under it looking down. The mirrored sky is
   // deeper blue the higher up the water throws the look.
+  vec3 look = normalize(vFaluWorld - cameraPosition);
   float fresnel = pow(1.0 - saturate(dot(normal, geometryViewDir)), 5.0);
-  float up = saturate(reflect(normalize(vFaluWorld - cameraPosition), faluN).y);
+  float up = saturate(reflect(look, faluN).y);
   vec3 mirrored = faluWaterSky * mix(vec3(1.0), vec3(0.5, 0.72, 0.95), up);
   outgoingLight = mix(outgoingLight, mirrored, (0.08 + 0.92 * fresnel) * faluSkyMix * (1.0 - faluFoam));
+  // The banks, trees and houses in it, stronger than real water would show them from this high up: the player nearly always
+  // looks down steeply, where Fresnel alone leaves next to nothing.
+  if (faluFrameReady > 0.5) {
+    vec3 away = reflect(look, faluCalm);
+    vec4 scenery = faluScenery(vFaluWorld, normalize(vec3(away.x, max(away.y, 0.03), away.z)));
+    float glance = 1.0 - saturate(-look.y);
+    outgoingLight = mix(outgoingLight, scenery.rgb, scenery.a * mix(0.4, 0.95, glance) * (1.0 - faluFoam));
+  }
   // Keep glints from single ripple crests from blooming into blobs.
   outgoingLight = min(outgoingLight, vec3(FALU_GLINT_MAX));
 }

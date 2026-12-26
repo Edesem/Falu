@@ -4,6 +4,7 @@ import { PIXEL_LOOK_EXTRAS, DofPass, DofShader, AoApplyPass, AoPass, AoShader, B
 import { lookParams } from './postLook';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { PALETTE } from '../ui/mapPixels';
+import { mirroredFrame } from './waterReflection';
 
 /** Uniform names a GLSL source declares. */
 const declared = (src: string) => [...src.matchAll(/uniform\s+\w+\s+(\w+)\s*;/g)].map((m) => m[1]).sort();
@@ -465,6 +466,8 @@ describe('applyLook, every setting', () => {
 function traceRenderer() {
   let current: THREE.WebGLRenderTarget | null = null;
   const draws: { target: THREE.WebGLRenderTarget | null; scene: boolean; reads: THREE.Texture[] }[] = [];
+  /** What the water was given to mirror each time the scene itself was drawn. */
+  const duringScene: { target: THREE.WebGLRenderTarget | null; ready: number; mirrored: THREE.Texture | null }[] = [];
   const renderer = {
     autoClear: true,
     autoClearColor: true,
@@ -487,12 +490,13 @@ function traceRenderer() {
     setClearAlpha() {},
     render(obj: THREE.Object3D) {
       const mat = (obj as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if ((obj as THREE.Scene).isScene) duringScene.push({ target: current, ready: mirroredFrame.faluFrameReady.value, mirrored: mirroredFrame.faluFrame.value });
       const reads: THREE.Texture[] = [];
       if (mat?.uniforms) for (const u of Object.values(mat.uniforms)) if ((u.value as THREE.Texture | null)?.isTexture) reads.push(u.value as THREE.Texture);
       draws.push({ target: current, scene: (obj as THREE.Scene).isScene === true, reads });
     },
   };
-  return { renderer: renderer as unknown as THREE.WebGLRenderer, raw: renderer, draws };
+  return { renderer: renderer as unknown as THREE.WebGLRenderer, raw: renderer, draws, duringScene };
 }
 
 describe('the final pass', () => {
@@ -617,6 +621,27 @@ describe('the whole post-processing chain', () => {
     const onScreen = draws.filter((d) => d.target === null);
     expect(onScreen.length).toBe(1);
     expect(draws[draws.length - 1].target).toBeNull();
+    fx.dispose();
+  });
+
+  it('hands the water the last frame while the scene is drawn, except in the first frame and after a resize', () => {
+    const { fx, duringScene } = build();
+    const seen = () => {
+      duringScene.length = 0;
+      fx.render();
+      expect(mirroredFrame.faluFrameReady.value).toBe(0);
+      return duringScene[0];
+    };
+    expect(seen().ready).toBe(0);
+    for (let frame = 0; frame < 3; frame++) {
+      const { ready, mirrored, target } = seen();
+      expect(ready).toBe(1);
+      const other = target === fx.composer.renderTarget1 ? fx.composer.renderTarget2 : fx.composer.renderTarget1;
+      expect(mirrored).toBe(other.texture);
+    }
+    fx.setSize(20, 10, 1);
+    expect(seen().ready).toBe(0);
+    expect(seen().ready).toBe(1);
     fx.dispose();
   });
 

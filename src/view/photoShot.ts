@@ -40,6 +40,8 @@ export function photoShot(view: ShotView, save: (picture: HTMLCanvasElement) => 
   try {
     renderer.setPixelRatio(scale);
     view.resize();
+    // The water mirrors the frame before, and the resize emptied it: the first drawing is only for the second to mirror.
+    view.render();
     view.render();
     save(renderer.domElement);
   } finally {

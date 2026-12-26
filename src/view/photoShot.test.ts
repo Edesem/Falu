@@ -54,6 +54,14 @@ describe('photoShot', () => {
     expect(canvas.width).toBe(1800);
   });
 
+  it('draws the smooth look twice at its new size, as the water mirrors the frame before', () => {
+    const { view, canvas } = fakeView(false, 1.5);
+    const drawnAt: number[] = [];
+    view.render = () => void drawnAt.push(canvas.width);
+    photoShot(view, () => expect(drawnAt).toEqual([2400, 2400]), () => fakeCanvas().canvas);
+    expect(drawnAt).toHaveLength(2);
+  });
+
   it('returns the view to its own resolution when saving fails', () => {
     const { view, ratio } = fakeView(false, 1.5);
     expect(() =>

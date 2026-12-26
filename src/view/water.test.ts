@@ -3,6 +3,7 @@ import { wind } from './crops';
 import { LOOKS } from './looks';
 import { compile, declaredUniforms } from './shaderTestUtil';
 import { RIVER_BED, waterMaterial } from './water';
+import { mirroredFrame } from './waterReflection';
 
 const source = () => compile(waterMaterial().material);
 
@@ -45,6 +46,13 @@ describe('water material', () => {
   it('blends towards the sky colour by Fresnel at grazing angles', () => {
     expect(source().fragmentShader).toMatch(/pow\(1\.0 - saturate\(dot\(normal, geometryViewDir\)\), 5\.0\)/);
     expect(source().fragmentShader).toContain('faluWaterSky');
+  });
+
+  it('mirrors the scenery of the last frame, and the sky where the look finds none', () => {
+    const shader = source();
+    expect(shader.fragmentShader).toContain('vec4 scenery = faluScenery(');
+    expect(shader.fragmentShader).toContain('faluFrameReady > 0.5');
+    for (const [name, uniform] of Object.entries(mirroredFrame)) expect(shader.uniforms[name], name).toBe(uniform);
   });
 
   it('hands the shader every uniform it declares', () => {
