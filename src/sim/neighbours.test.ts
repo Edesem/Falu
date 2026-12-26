@@ -133,7 +133,7 @@ describe('the market with generated neighbours', () => {
     const s = createFullVillage();
     s.neighbours = [0, 1, 2, 0].map((k, i) => ({ ...unplaced(LEGACY_NEIGHBOURS[k]), foundOn: 0, size: i === 3 ? 'small' : 'large' }));
     openMarket(s);
-    expect(s.neighbours.map((_, i) => tradeLeft(s, i, 'wood'))).toEqual(tradeLimits(s.neighbours));
+    expect(s.neighbours.map((_, i) => tradeLeft(s, i, 'wood', 'sell'))).toEqual(tradeLimits(s.neighbours));
   });
 
   it('only a Saxon neighbour trades fairly with another culture', () => {

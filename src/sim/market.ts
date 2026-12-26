@@ -177,17 +177,25 @@ export function tradeValue(state: GameState, n: NeighbourToday, good: Good, side
   return side === 'buy' ? Math.ceil(hundredths / 100) : Math.floor(hundredths / 100);
 }
 
-/** How much more of a good neighbour `i` will trade today. */
-export function tradeLeft(state: GameState, i: number, good: Good): number {
+/**
+ * How much more of a good neighbour `i` will sell you, or buy from you, today. Buying and selling are counted apart, and
+ * you may buy `market.buyLimitFactor` times what you may sell.
+ */
+export function tradeLeft(state: GameState, i: number, good: Good, side: 'buy' | 'sell'): number {
   // Only the villages that have been found share the day's trade.
   const known = foundNeighbours(state);
   const at = known.indexOf(i);
   if (at < 0) return 0;
-  const room = state.market?.fair && state.market.day === state.day ? balance.regional.rights.host.limitFactor : 1;
-  const limits = tradeLimits(known.map((k) => state.neighbours[k])).map((l) => l * room);
-  const traded = (k: number) => state.market?.neighbours[k]?.traded[good] ?? 0;
+  const host = state.market?.fair && state.market.day === state.day ? balance.regional.rights.host.limitFactor : 1;
+  const factor = side === 'buy' ? M.buyLimitFactor : 1;
+  const limits = tradeLimits(known.map((k) => state.neighbours[k])).map((l) => l * host * factor);
+  const traded = (k: number) => {
+    const at = state.market?.neighbours[k];
+    const sold = at?.sold?.[good] ?? 0;
+    return side === 'sell' ? sold : (at?.traded[good] ?? 0) - sold;
+  };
   // A road or bridge lets more go along it, on top of what the villages share.
-  const extra = (k: number) => (state.neighbours[k].road ? balance.regional.joint.extraTrade : 0);
+  const extra = (k: number) => (state.neighbours[k].road ? balance.regional.joint.extraTrade * factor : 0);
   // Finding another village can shrink a limit already traded up to, and never raises the day's total past what the
   // villages known now trade between them.
   // A road's extra is used first at its own stall, and is nobody else's: only what goes over it counts as shared.
@@ -252,7 +260,7 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
   // A market opened before friendship was recorded takes it now, before today's dealings can change it.
   state.market.neighbours[i].friendship ??= friendshipOf(state.neighbours[i]);
   const pointsBefore = tradePoints(traded);
-  if (Math.abs(amount) > tradeLeft(state, i, good)) return `They will trade no more ${good} today`;
+  if (Math.abs(amount) > tradeLeft(state, i, good, amount > 0 ? 'buy' : 'sell')) return `They will trade no more ${good} today`;
   if (amount > 0) {
     const cost = tradeValue(state, n, good, 'buy', amount);
     if (state.resources.coins + 1e-9 < cost) return 'Not enough coins';
