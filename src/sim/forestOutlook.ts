@@ -6,6 +6,7 @@ import { BUILDING_SPECS } from './map';
 import { gatherable } from './nodes';
 import { dayYield, workerOutputMultiplier } from './jobs';
 import type { GameState } from './state';
+import { treeTraits } from './treeSpecies';
 
 /** How the forest around the woodcutters' huts is doing. */
 export interface ForestOutlook {
@@ -28,17 +29,22 @@ export function forestOutlook(state: GameState, hutId?: number): ForestOutlook |
   const radius = BUILDING_SPECS.woodcutterHut.radius ?? balance.orders.searchRadius;
   let stock = 0;
   let growing = 0;
+  let work = 0; // the stock counted in oak: a faster-cut tree goes sooner
   for (const n of state.nodes) {
     if (n.kind !== 'tree' || !huts.some((b) => Math.hypot(n.x - b.x, n.y - b.y) <= radius)) continue;
-    if (gatherable(state, n)) stock += n.amount;
-    else growing++;
+    if (!gatherable(state, n)) growing++;
+    else {
+      stock += n.amount;
+      work += n.amount / treeTraits(state.map, n).chopSpeed;
+    }
   }
   // Each worker's yearly cut, with skill and hardship, shared out between the huts.
   const perDay = SEASONS.reduce((sum, season) => sum + dayYield(state, 'woodcutter', season), 0) / SEASONS.length;
   const crew = state.villagers.filter((v) => v.job === 'woodcutter').reduce((sum, v) => sum + workerOutputMultiplier(state, v), 0) / (1 + recoveryBonus(state)); // the spring recovery does not last the year
   // Nobody cuts while the wood store is full (see dailyProduction), so the outlook then shows no pressure.
   const storesFull = state.resources.wood >= storageCap(state);
-  const cutPerYear = storesFull ? 0 : ((crew * perDay) / all.length) * huts.length * YEAR_DAYS;
+  const speed = work > 0 ? stock / work : 1;
+  const cutPerYear = storesFull ? 0 : ((crew * perDay * speed) / all.length) * huts.length * YEAR_DAYS;
   const seasonsLeft = cutPerYear > 0 ? stock / (cutPerYear / 4) : Infinity;
   return { stock, growing, cutPerYear, seasonsLeft };
 }

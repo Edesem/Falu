@@ -27,6 +27,7 @@ import { visitProblem } from './places';
 import { sharedBuilding } from './workShare';
 import { stepRoadwork, stopPaving } from './roadwork';
 import { addLog, ageGroupOf, familyOf, type GameState, type Lead, type Resources, type Round, type Task, type Villager, type WorkJob } from './state';
+import { treeTraits } from './treeSpecies';
 
 const O = balance.orders;
 const W = balance.work;
@@ -279,17 +280,18 @@ export function walkUnitsPerSecond(s: GameState, day = s.day): number {
 const GATHER_WORK: Partial<Record<NodeKind, WorkJob>> = { tree: 'woodcutter', bush: 'gatherer', stone: 'miner', outcrop: 'miner' };
 
 /** Units gathered per real second at normal speed: faster with skill, slower in winter. */
-export function gatherRate(s: GameState, v: Villager, kind: NodeKind): number {
+export function gatherRate(s: GameState, v: Villager, kind: NodeKind, at: { x: number; y: number }): number {
   const work = GATHER_WORK[kind];
   const region = work ? folkRegionYield(s, work, calendarOf(s.day).season) * craftBonus(s, work) : 1;
-  return (speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * region * winterFactor(s)) / O.gather[kind].secondsPerUnit;
+  const tree = kind === 'tree' ? treeTraits(s.map, at).chopSpeed : 1;
+  return (speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * region * winterFactor(s) * tree) / O.gather[kind].secondsPerUnit;
 }
 
 /** Real seconds a round trip to a node takes at normal speed: walking there and back, and gathering `load`. */
 export function tripSeconds(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
   const [hx, hy] = dropOffPoint(s, v, [x, y], NODE_YIELD[kind]);
   const walk = (2 * travelLength(s.map, routeBetween(s, [hx, hy], [x, y]))) / walkUnitsPerSecond(s);
-  const work = load / gatherRate(s, v, kind);
+  const work = load / gatherRate(s, v, kind, { x, y });
   return { walk, work, total: walk + work };
 }
 
@@ -798,7 +800,7 @@ function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
         time = 0;
       }
     } else if (t.leg === 'work') {
-      const rate = gatherRate(s, v, t.kind);
+      const rate = gatherRate(s, v, t.kind, t);
       const have = v.carrying?.amount ?? 0;
       const want = Math.min(cap - have, rate * time);
       if (want <= 1e-9) {
