@@ -44,6 +44,8 @@ export interface VillagePiece extends Obb {
   house?: HouseOptions;
   /** How wide the plot of a house is (see `Building.plotWidth`). */
   plotWidth?: number;
+  /** How far back that plot runs. */
+  plotDepth?: number;
   decor?: DecorKind[];
 }
 
@@ -352,7 +354,7 @@ function layOut(map: GameMap, n: Neighbour, index: number): VillageLayout {
     taken.push(o);
     plots.push({ id: nextId(), ...o, pathId: 0 });
     const middle = -o.h / 2 + BUILDING_SPECS.house.size[1] / 2;
-    const home = add('house', within(o, 0, middle, ...BUILDING_SPECS.house.size), { inside: true, house, plotWidth: o.w, decor });
+    const home = add('house', within(o, 0, middle, ...BUILDING_SPECS.house.size), { inside: true, house, plotWidth: o.w, plotDepth: o.h, decor });
     // Flowers under the street windows, and something at work in the yard behind.
     const l = houseLayout(home);
     if (k % 2 === 0) add('flowers', within(o, l.centre, middle + (PLOT_FRONT + l.front) / 2, 0.36, 0.2), { inside: true });

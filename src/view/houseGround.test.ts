@@ -4,11 +4,12 @@ import { localToWorld } from '../sim/geom';
 import { PLOT_FRONT } from '../sim/houseLayout';
 import { villageLayout } from '../sim/neighbourLayout';
 import { createFullVillage, createInitialState } from '../sim/state';
+import { solidBox } from '../sim/solid';
 import { terrainHeight } from '../sim/terrain';
 import { buildingModelUnmerged, decorationGround, footingKey } from './buildings';
 import { disposeInstances, ownShapes } from './disposeInstances';
-import { partsOf } from './house/parts';
-import { NeighbourScenes } from './neighbourSceneView';
+import { partBox, partsOf } from './house/parts';
+import { NeighbourScenes, pieceStandsAt } from './neighbourSceneView';
 
 const houseShapes = (o: THREE.Object3D) => {
   const found: THREE.Mesh[] = [];
@@ -73,5 +74,42 @@ describe('the shapes made for one house', () => {
     const left = houseShapes(view.group);
     for (const m of left) expect(m.userData.ownGeometry).toBe(true);
     expect(left.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the yard of a house on a short plot', () => {
+  it('keeps its tree and its well inside the back fence', () => {
+    const s = createInitialState(1);
+    let short = 0;
+    s.neighbours.forEach((n, i) => {
+      for (const p of villageLayout(s, i).pieces) {
+        if (p.kind !== 'house') continue;
+        const back = p.plotDepth! + PLOT_FRONT;
+        if (p.plotDepth! < 2.5) short++;
+        const g = buildingModelUnmerged(s, { ...p, kind: 'house', done: true, progress: 1, required: 1 }, { season: 'summer', inhabited: true, festive: false, home: { culture: n.culture }, decor: { culture: n.culture, kinds: ['fruitTree'] }, plotDepth: p.plotDepth });
+        g.position.set(0, 0, 0);
+        g.rotation.set(0, 0, 0);
+        const tree = new THREE.Box3().setFromObject(g.getObjectByName('fruitTree')!);
+        expect(tree.max.z).toBeLessThan(back);
+        for (const name of ['wellRing', 'sweepPole', 'wellRoof']) if (!partBox(g, name).isEmpty()) expect(partBox(g, name).max.z).toBeLessThan(back);
+      }
+    });
+    expect(short).toBeGreaterThan(2);
+  });
+});
+
+describe('the foot of a house on a slope', () => {
+  it('reaches the ground under the whole of its walls, and stands clear of the hill, in the villages around', () => {
+    const s = createInitialState(1);
+    const homes = s.neighbours.flatMap((_, i) => villageLayout(s, i).pieces.filter((p) => p.kind === 'house'));
+    const under = (p: (typeof homes)[number]) => {
+      const box = solidBox({ ...p, kind: 'house' });
+      return [-0.5, 0, 0.5].flatMap((i) => [-0.5, 0, 0.5].map((j) => terrainHeight(s.map, ...localToWorld(box, i * box.w, j * box.h))));
+    };
+    const p = homes.sort((a, b) => Math.max(...under(b)) - Math.min(...under(b)) - Math.max(...under(a)) + Math.min(...under(a)))[0];
+    const stands = pieceStandsAt(s.map, p, p);
+    const g = buildingModelUnmerged(s, { ...p, kind: 'house', done: true, progress: 1, required: 1 }, { season: 'summer', inhabited: true, festive: false, standsAt: stands });
+    expect(Math.max(...under(p)) - stands).toBeLessThan(0.05);
+    expect(stands + partBox(g, 'foundation').min.y).toBeLessThan(Math.min(...under(p)));
   });
 });

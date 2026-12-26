@@ -76,6 +76,8 @@ export interface BuildingLook {
   festive: boolean;
   /** The height a building stands at, where that is not the ground at its middle. */
   standsAt?: number;
+  /** How far back the plot of a house runs, where that is not the common depth. */
+  plotDepth?: number;
   /** The house needs repair (see `sim/upkeep.ts`). */
   worn?: boolean;
   /** What the family has added to a house, in its culture's colours (see `sim/decor.ts`). */

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import balance from '../../sim/balance.json';
 import type { Season } from '../../sim/calendar';
 import { constructionStage } from '../../sim/building';
 import type { Culture } from '../../sim/state';
@@ -23,6 +24,8 @@ export interface HouseLook {
   inhabited: boolean;
   familyColor?: string;
   worn?: boolean;
+  /** How far back its plot runs. */
+  plotDepth?: number;
   decor?: { culture: Culture; kinds: DecorKind[] };
   home?: Home;
 }
@@ -127,7 +130,10 @@ export function buildHouse(into: THREE.Group, b: Building, look: HouseLook, mapS
   const plinth = 0.075;
 
   // The foundation, down into the ground on a slope.
-  m.block(saxon && lot.stack < 0.5 ? 'brick' : 'stone', [(x0 + x1) / 2, plinth / 2 - 0.08, (z0 + z1) / 2], [l.width + 0.022, plinth + 0.16, l.length + 0.022], shaded(paint('#d9d2c6'), 0.94), 2);
+  const spots = [0, 0.5, 1].flatMap((i) => [0, 0.25, 0.5, 0.75, 1].map((j) => ground((x0 + i * (l.width + l.porch)) * l.side, z0 + j * l.length)));
+  const foot = Math.min(-0.12, ...spots) - 0.04;
+  m.block(saxon && lot.stack < 0.5 ? 'brick' : 'stone', [(x0 + x1) / 2, (plinth + foot) / 2, (z0 + z1) / 2], [l.width + 0.022, plinth - foot, l.length + 0.022], shaded(paint('#d9d2c6'), 0.94), 2);
+  m.mark('foundation', [x0 - 0.011, foot, z0 - 0.011], [x1 + 0.011, plinth, z1 + 0.011]);
   if (!b.done) {
     buildersYard(m, x0, x1, z0, z1, thatched);
     if (!stage.walls) return finish();
@@ -222,7 +228,7 @@ export function buildHouse(into: THREE.Group, b: Building, look: HouseLook, mapS
   function porch(): void {
     const out = x1 + l.porch - 0.024;
     const tone = shaded(wood, 0.86);
-    m.block('stone', [x1 + l.porch / 2 + 0.005, -0.045, (z0 + z1) / 2], [l.porch + 0.01, 0.17, l.length], paint('#cfc6b8'), 2);
+    m.block('stone', [x1 + l.porch / 2 + 0.005, (0.04 + foot) / 2, (z0 + z1) / 2], [l.porch + 0.01, 0.04 - foot, l.length], paint('#cfc6b8'), 2);
     for (let i = 0; i < 4; i++) m.block('wood', [x1 + ((i + 0.5) * l.porch) / 4, 0.045, (z0 + z1) / 2], [l.porch / 4 - 0.002, 0.012, l.length + 0.008], shaded(tone, m.vary(0.8, 1.05)), 2);
     m.mark('porch', [x1, 0, z0], [x1 + l.porch, 0.05, z1]);
     m.block('stone', [x1 + l.porch + 0.045, 0, l.door], [0.08, 0.05, DOOR.w + 0.06], paint('#d6cfc2'));
@@ -290,6 +296,7 @@ export function buildHouse(into: THREE.Group, b: Building, look: HouseLook, mapS
   }
 
   function yard(): void {
+    const back = (look.plotDepth ?? balance.map.plotDepth) + PLOT_FRONT;
     const at = (x: number, z: number): V3 => [x, ground(x * l.side, z), z];
     if (lot.stack < 0.72) {
       const long = m.vary(0.3, l.width - 0.12);
@@ -297,10 +304,12 @@ export function buildHouse(into: THREE.Group, b: Building, look: HouseLook, mapS
       const x = lot.logs < 0.5 ? x0 + long / 2 + 0.04 : x1 - long / 2 - 0.04;
       m.placed(at(x, z1 + 0.085), () => firewood(m, { long, high: m.vary(0.13, 0.3), tone: shaded(wood, 1.02), lid: lot.stack < 0.4, block: lot.stack > 0.25 }));
     }
-    // The long pole of a sweep runs down the yard, which behind a large house is too short for one.
-    const swept = lot.well < 0.24 && !large;
-    if (lot.well < 0.4) m.placed(at(l.half - 0.4, Math.min(z1 + 0.42, 2.25)), () => well(m, swept ? 'sweep' : 'windlass', winter), swept ? -1.95 : 0);
-    const [tree, line] = [Math.min(z1 + 0.62, 2.2), Math.min(z1 + 0.3, 2.35)];
+    // The long pole of a sweep runs down the yard, which behind a large house or on a short plot is too short for one.
+    const swept = lot.well < 0.24 && !large && back > 2;
+    // Clear of the back fence; with no room for that behind the house, there is none.
+    const wellAt = Math.min(z1 + 0.42, 2.25, back - 0.22);
+    if (lot.well < 0.4 && wellAt > z1 + 0.2) m.placed(at(l.half - 0.4, wellAt), () => well(m, swept ? 'sweep' : 'windlass', winter), swept ? -1.95 : 0);
+    const [tree, line] = [Math.min(z1 + 0.62, 2.2, back - 0.16), Math.min(z1 + 0.3, 2.35)];
     if (has('fruitTree')) m.placed([0, at(-0.45, tree)[1], 0], () => m.prop(fruitTree(-0.45, tree, look.season, decor!.fruit)));
     if (has('washingLine')) m.placed([0, at(0.07, line)[1], 0], () => m.prop(washingLine(-0.2, 0.34, line, decor!.washing)));
   }

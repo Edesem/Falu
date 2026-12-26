@@ -7,6 +7,7 @@ import { foundLayouts, PROP_SIZES, type PropKind, type VillageLayout, type Villa
 import type { SignStyle } from '../sim/progression';
 import { neighbourStyle } from '../sim/regionalStyles';
 import type { GameState, Neighbour, NeighbourSize } from '../sim/state';
+import { solidBox } from '../sim/solid';
 import { terrainHeight } from '../sim/terrain';
 import { buildingModelUnmerged, decorationGround, fenceRun, type BuildingLook } from './buildings';
 import { disposeInstances, ownShapes } from './disposeInstances';
@@ -91,11 +92,15 @@ function drawVillage(s: GameState, n: Neighbour, layout: VillageLayout, season: 
 
 const isIn = (p: Obb, o: Obb) => p !== o && Math.hypot(p.x - o.x, p.y - o.y) < 0.01;
 
+/** The height a piece stands at: the highest ground under `on`, or under the walls of a house, which reach past its box. */
+export const pieceStandsAt = (map: GameState['map'], p: VillagePiece, on: Obb): number => decorationGround(map, p.kind === 'house' ? solidBox({ ...p, kind: 'house' }) : on).high;
+
 /** One piece, standing on the highest ground under `on`, with a footing down to the lowest. */
 function draw(s: GameState, n: Neighbour, p: VillagePiece, on: Obb, season: Season): THREE.Group {
   const isBed = p.kind === 'flowerBed';
   const isProp = isBed || p.kind in PROP_SIZES;
-  const { low, high } = decorationGround(s.map, on);
+  const { low } = decorationGround(s.map, on);
+  const high = pieceStandsAt(s.map, p, on);
   const model = isBed ? gardenBed(p.id, season) : isProp ? villageProp(p.kind as PropKind, p.id, season) : p.kind === 'churchyard' ? churchyard(p.w, p.h, n.culture, season) : p.kind === 'villageSign' ? buildVillageSign(n.name, SIGNS[n.size]) : building(s, n, p, season, high);
   delete model.userData.buildingId;
   model.position.set(p.x, isProp ? Math.min(...obbCorners(p).map(([x, y]) => terrainHeight(s.map, x, y)), terrainHeight(s.map, p.x, p.y)) : high, p.y);
@@ -104,7 +109,8 @@ function draw(s: GameState, n: Neighbour, p: VillagePiece, on: Obb, season: Seas
   // The scale is the building's own, so its footing is measured in it.
   const k = model.scale.x;
   const drop = Math.ceil((high - low) / 0.02) * 0.02;
-  if (!isProp && on === p && p.kind !== 'villageSign' && drop > 0.02) {
+  // A house's own foundation reaches down as far as it has to.
+  if (!isProp && on === p && p.kind !== 'villageSign' && p.kind !== 'house' && drop > 0.02) {
     const colour = EARTHY.has(p.kind) ? mat(season === 'winter' ? '#dfe3e6' : '#7d6a45') : mat('#8d857a', { map: 'stone' });
     const footing = new THREE.Mesh(box(+(p.w / k).toFixed(3), +(drop / k).toFixed(3), +(p.h / k).toFixed(3)), colour);
     footing.position.y = -drop / k / 2 - 0.004;
@@ -124,6 +130,7 @@ function building(s: GameState, n: Neighbour, p: VillagePiece, season: Season, s
     decor: p.decor?.length ? { culture: n.culture, kinds: p.decor } : undefined,
     stitchers: n.culture,
     standsAt,
+    plotDepth: p.plotDepth,
   };
   return buildingModelUnmerged(s, b, look);
 }
