@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { GameMap } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { fogGrid } from '../sim/fog';
-import { terrainHeight } from '../sim/terrain';
+import { surfaceHeight } from '../sim/terrain';
 
 /** One byte per fog cell: 255 where the ground has been seen, 0 where it has not. */
 export function fogMask(s: Pick<GameState, 'explored'>): Uint8Array {
@@ -97,7 +97,7 @@ export function buildFog(map: GameMap, s: Pick<GameState, 'explored'>): FogLayer
     for (let i = 0; i < pos.count; i++) {
       const x = Math.min(map.width, Math.max(0, pos.getX(i)));
       const z = Math.min(map.height, Math.max(0, pos.getZ(i)));
-      pos.setY(i, terrainHeight(map, x, z) + lift);
+      pos.setY(i, surfaceHeight(map, x, z) + lift);
     }
     geometries.push(geo);
     const mesh = new THREE.Mesh(geo, material);

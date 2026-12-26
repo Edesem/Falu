@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameMap } from '../sim/map';
-import { terrainHeight } from '../sim/terrain';
+import { surfaceHeight } from '../sim/terrain';
 import { markOverlay } from './aoLayer';
 
 const AROUND = 96;
@@ -36,7 +36,7 @@ function lay(mesh: THREE.Mesh, map: GameMap, at: { x: number; y: number }, from:
       const turn = (a / AROUND) * Math.PI * 2;
       const x = at.x + Math.cos(turn) * d;
       const z = at.y + Math.sin(turn) * d;
-      position.setXYZ(r * (AROUND + 1) + a, x, terrainHeight(map, x, z) + LIFT, z);
+      position.setXYZ(r * (AROUND + 1) + a, x, surfaceHeight(map, x, z) + LIFT, z);
     }
   }
   position.needsUpdate = true;

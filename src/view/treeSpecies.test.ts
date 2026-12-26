@@ -224,7 +224,7 @@ describe('species by elevation', () => {
 
   // Compared with each other, not with fixed shares, so retuning the terrain or the tree line does not break them.
   it('only ever turns oak to spruce as the land rises, never back', () => {
-    const map = generateMap(5);
+    const map = { ...generateMap(5), streams: [], regions: [] }; // by the water the land is held down to it, however high the rest
     const raised = (by: number) => ({ ...map, heights: map.heights!.map(() => by) });
     const steps = [0, 0.5, 1, 1.5, 2, 2.5, 4].map(raised);
     for (let x = 4; x < map.width; x += 7) {

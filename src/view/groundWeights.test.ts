@@ -293,7 +293,7 @@ describe('groundWeights along rivers and creeks', () => {
     const s = createInitialState(2, 'T', 'bare', WITH_LAKE);
     s.map.streams = [
       { kind: 'river', points: [[60, 40], [60, 50], [60, 60]], widths: [2, 2, 2], levels: [0, 0, 0] },
-      { kind: 'creek', points: [[80, 40], [80, 50], [80, 60]], widths: [0.5, 0.5, 0.5], levels: [0, 0, 0] },
+      { kind: 'creek', points: [[80, 40], [80, 50], [80, 60]], widths: [1.2, 1.2, 1.2], levels: [0, 0, 0] },
     ];
     s.nodes = [];
     s.map.paths = [];

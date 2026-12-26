@@ -74,7 +74,7 @@ import { placeShadowLight, ShadowFocus } from './shadowFocus';
 import { makeMoon } from './moon';
 import { buildSurroundings, LOOKS, skyTexture, surroundScale } from './ground';
 import { bakeSkyEnv } from './seasonEnv';
-import { groundMaterial, loadGroundTextures } from './groundMaterial';
+import { groundMaterial, loadGroundTextures, loadRepeating } from './groundMaterial';
 import { createGroundWeights, syncGroundWeights } from './groundWeights';
 import { hash2 } from './noise';
 import type { Walker } from './grassBend';
@@ -89,7 +89,9 @@ import { MARK_HEIGHT, markSprite, placeKey, placeModel } from './places';
 import { placeMark, type Mark } from '../sim/places';
 import { buildPond, buildRocks, buildTrees } from './nature';
 import { buildVineyardSlopes } from './vineyardSlopes';
-import { buildCrossings, buildStreams } from './streams';
+import { buildCrossings } from './streams';
+import { buildWater } from './waterSurface';
+import { RIVER_BED } from './water';
 import { outlineTargets, SelectionOutline } from './selectionOutline';
 import { groundKey, outlineGeometry } from './fieldOutline';
 import { addCorner, dragRectangle, dropHover, fieldKey, fieldTool, finishDraft, hoverDraft, hoverMoved, snapPoint, stepBack, undoCorner, type FieldTool } from './fieldDraft';
@@ -101,7 +103,7 @@ import { disposeScene } from './disposeScene';
 import { FestivalDecorations } from './festivalDecor';
 import { isShared, markShared } from './materials';
 import { buildGroundMesh, footingHeight, groundPointAt, seat, updateGroundHeights } from './terrain';
-import { terrainHeight } from '../sim/terrain';
+import { surfaceHeight, terrainHeight } from '../sim/terrain';
 import { pick, type Picked, selectionFor } from './picking';
 import { allBadges, badgeText, houseBadges, villageBadges } from './nameBadge';
 import { HOUSE_STYLE, NameOverlay, NameSprites } from './nameSprites';
@@ -325,8 +327,7 @@ export function VillageView() {
           skyTex.needsUpdate = true;
         }
         (scene.fog as THREE.Fog | null)?.color.set(sky.fog);
-        pond.setSky(sky.horizon);
-        streamsView.setSky(sky.horizon);
+        water.setSky(sky.horizon);
       }
       fog.setLook(sky.fog, 1 - 0.5 * d.night);
       // By night the moon takes over the shadow-casting light; both fade out near the horizon.
@@ -360,7 +361,7 @@ export function VillageView() {
     const controls = new OrbitControls(camera, renderer.domElement);
     // Open on the family's house, wherever the village lies.
     const look0 = startTarget(store.state);
-    controls.target.set(look0.x, terrainHeight(store.state.map, look0.x, look0.z), look0.z);
+    controls.target.set(look0.x, surfaceHeight(store.state.map, look0.x, look0.z), look0.z);
     camera.position.set(look0.x + START_CAMERA_OFFSET.x, controls.target.y + START_CAMERA_OFFSET.y, look0.z + START_CAMERA_OFFSET.z);
     controls.minDistance = CAMERA_MIN_DISTANCE;
     controls.maxDistance = CAMERA_MAX_DISTANCE;
@@ -393,7 +394,8 @@ export function VillageView() {
     // The painted ground of the map, and the hills and mountains around it.
     const map = store.state.map;
     const groundWeights = createGroundWeights(map);
-    const groundMat = groundMaterial(groundWeights, map, loadGroundTextures(renderer.capabilities.getMaxAnisotropy()));
+    const groundTextures = loadGroundTextures(renderer.capabilities.getMaxAnisotropy());
+    const groundMat = groundMaterial(groundWeights, map, groundTextures);
     const ground = buildGroundMesh(map, groundMat.material);
     const surroundings = buildSurroundings(map, groundMat.material);
     const trees = buildTrees(store.state, { holdToyTrees: true });
@@ -416,7 +418,7 @@ export function VillageView() {
         if (!closed) warmUpPreviews();
       });
     const pond = buildPond(map);
-    const streamsView = buildStreams(map);
+    const water = buildWater(map, loadRepeating(RIVER_BED, renderer.capabilities.getMaxAnisotropy()));
     const crossings = buildCrossings();
     const plannedPaths = buildPlannedPaths();
     const fog = buildFog(map, store.state);
@@ -428,7 +430,7 @@ export function VillageView() {
     const carts = new DepartingCarts();
     const paradeCart = new ParadeCart(scene);
     const geese = new Geese();
-    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, vineSlopes.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, plannedPaths.group, smoke.group, weather.points, birds.group, camps.group, carts.group, geese.group, fog.group);
+    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, vineSlopes.group, buildRocks(store.state), pond.group, water.group, crossings.group, plannedPaths.group, smoke.group, weather.points, birds.group, camps.group, carts.group, geese.group, fog.group);
 
     // The containers sit at the origin and never move; what they hold keeps its own flags.
     const dynamic = freeze(new THREE.Group());
@@ -658,7 +660,7 @@ export function VillageView() {
         trees.recolor(now);
         vineSlopes.setSeason(now);
         pond.setSeason(now);
-        streamsView.setSeason(now);
+        water.setSeason(now);
         weather.setSeason(now);
         birds.setSeason(now);
       }
@@ -1469,7 +1471,7 @@ export function VillageView() {
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const lookAt = (x: number, z: number) => {
       // Keeping the camera's angle and distance.
-      const y = terrainHeight(store.state.map, x, z);
+      const y = surfaceHeight(store.state.map, x, z);
       camera.position.add(new THREE.Vector3(x - controls.target.x, y - controls.target.y, z - controls.target.z));
       controls.target.set(x, y, z);
     };
@@ -1671,7 +1673,7 @@ export function VillageView() {
       const before = controls.target.clone();
       controls.target.x = THREE.MathUtils.clamp(controls.target.x, 0, width);
       controls.target.z = THREE.MathUtils.clamp(controls.target.z, 0, height);
-      controls.target.y = terrainHeight(s.map, controls.target.x, controls.target.z);
+      controls.target.y = surfaceHeight(s.map, controls.target.x, controls.target.z);
       // Clamping moves the camera with its target, so the view slides along the edge instead of tilting.
       camera.position.add(controls.target.clone().sub(before));
       controls.update();

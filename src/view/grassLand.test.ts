@@ -2,6 +2,7 @@ import { WITH_LAKE } from '../sim/testing/lakeGame';
 import balance from '../sim/balance.json';
 import { GREEN, onGreen } from '../sim/greenLayout';
 import { createInitialState } from '../sim/state';
+import { watersNear } from '../sim/channel';
 import { terrainHeight } from '../sim/terrain';
 import { grassDirtyBoxes, grassFeatures } from './grass';
 import { CLEAR_PER_UNIT, GrassLand, LAND_PER_UNIT } from './grassLand';
@@ -29,14 +30,19 @@ describe('the land the grass grows on', () => {
     const hilly = createInitialState(1, 'x', 'bare', { terrain: 'hilly' });
     const l = new GrassLand(hilly);
     let worst = 0;
+    let bank = 0;
     // Halfway between texels, where blending the four round it is farthest off.
     for (let z = 0.25; z < hilly.map.height; z += 1.5)
       for (let x = 0.25; x < hilly.map.width; x += 1.5) {
         let y = 0;
         for (const dx of [-0.25, 0.25]) for (const dz of [-0.25, 0.25]) y += landAt(l, x + dx, z + dz).height / 4;
-        worst = Math.max(worst, Math.abs(y - terrainHeight(hilly.map, x, z)));
+        const off = Math.abs(y - terrainHeight(hilly.map, x, z));
+        if (watersNear(hilly.map, x, z).length) bank = Math.max(bank, off);
+        else worst = Math.max(worst, off);
       }
     expect(worst).toBeLessThan(0.03);
+    // A stream's bank is steep, and the drawn ground cuts its corners at the same points.
+    expect(bank).toBeLessThan(0.15);
   });
 
   it('grows no grass under buildings or round tree trunks', () => {

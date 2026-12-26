@@ -12,7 +12,6 @@ import { plantedModel } from './plantedTrees';
 import { buildSurroundings } from './ground';
 import { inRegion } from '../sim/world';
 import { buildPond } from './nature';
-import { compile } from './shaderTestUtil';
 import { buildingModel } from './buildings';
 
 // jsdom has no 2D canvas: the textures fall back to plain ones.
@@ -152,28 +151,15 @@ function lakeWorlds(n: number): GameState[] {
 }
 
 describe('the lake', () => {
-  it('has a water mesh with vertices for every seed', () => {
-    for (const s of lakeWorlds(20)) {
-      const water = buildPond(s.map).group.getObjectByName('water') as THREE.Mesh;
-      expect(water.geometry.getAttribute('position').count).toBeGreaterThan(0);
-    }
-  }, 60_000);
-
-  it('lies at the water level over the map’s lake polygon', () => {
+  it('floats every lily pad inside its shore, at the water level', () => {
     for (const s of lakeWorlds(3)) {
       const pond = buildPond(s.map);
       pond.group.updateMatrixWorld(true);
-      const water = pond.group.getObjectByName('water')!;
-      const p = water.getWorldPosition(new THREE.Vector3());
-      expect(p.y).toBeGreaterThanOrEqual(s.map.waterLevel!);
-      expect(p.y).toBeLessThan(s.map.waterLevel! + 0.05);
-      // The water covers every vertex of the lake polygon, and every lily pad floats inside it.
-      const box = new THREE.Box3().setFromObject(water).expandByScalar(1e-4);
-      for (const [x, z] of s.map.regions.find((r) => r.kind === 'pond')!.points)
-        expect(box.containsPoint(new THREE.Vector3(x, box.min.y, z))).toBe(true);
       for (const pad of pond.group.getObjectByName('pads')!.children) {
         const at = pad.getWorldPosition(new THREE.Vector3());
         expect(inRegion(s.map, 'pond', at.x, at.z)).toBe(true);
+        expect(at.y).toBeGreaterThan(s.map.waterLevel!);
+        expect(at.y).toBeLessThan(s.map.waterLevel! + 0.08);
       }
     }
   });
@@ -204,17 +190,6 @@ describe('buildings on rolling land', () => {
   });
 });
 
-describe('the lake', () => {
-  it('is drawn with the water material and follows the sky', () => {
-    const pond = buildPond(lakeWorlds(1)[0].map);
-    const water = pond.group.getObjectByName('water') as THREE.Mesh;
-    const shader = compile(water.material as THREE.Material);
-    expect(shader.fragmentShader).toContain('faluWaves(');
-    pond.setSky('#123456');
-    expect(shader.uniforms.faluWaterSky.value.getHex()).toBe(0x123456);
-  });
-});
-
 describe('the lake\'s jetty, boat and lily pads', () => {
   it('receive shadows on every part with a sunlit rim, so the rim stays out of shade', () => {
     const pond = buildPond(lakeWorlds(1)[0].map);
@@ -222,13 +197,6 @@ describe('the lake\'s jetty, boat and lily pads', () => {
       const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
       if (m?.defines && 'FALU_RIM' in m.defines) expect(o.receiveShadow, o.type).toBe(true);
     });
-  });
-});
-
-describe('the lake surface', () => {
-  it('is in the occlusion\'s depth, so its pixels find their own flat surface there and not the lakebed', () => {
-    const water = buildPond(lakeWorlds(1)[0].map).group.getObjectByName('water')!;
-    expect(water.layers.isEnabled(0)).toBe(true);
   });
 });
 

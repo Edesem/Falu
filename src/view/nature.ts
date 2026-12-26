@@ -11,7 +11,6 @@ import { bankPoint } from '../sim/world';
 import { mat } from './materials';
 import { freeze } from './staticMatrix';
 import { withRim } from './rimLight';
-import { waterMaterial } from './water';
 import { fbm, hash2, stream } from './noise';
 import { densityAt, forestDensity, wildTrees } from './forestDensity';
 import { treeStage, type TreeStage } from '../sim/nodes';
@@ -701,36 +700,11 @@ export function buildRocks(s: GameState): THREE.InstancedMesh {
   return freeze(rocks);
 }
 
-/**
- * The water's alpha: the lake polygon filled white and blurred, so the water fades out toward its edge. The mask covers
- * the polygon's bounding box, which the water mesh's UVs map onto.
- */
-function shoreMask(points: [number, number][], x0: number, z0: number, w: number, h: number): THREE.CanvasTexture | null {
-  if (typeof document === 'undefined') return null;
-  const PX = 16;
-  const c = document.createElement('canvas');
-  c.width = Math.ceil(w * PX);
-  c.height = Math.ceil(h * PX);
-  const ctx = c.getContext('2d');
-  if (!ctx) return null;
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.filter = `blur(${PX * 0.18}px)`;
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  points.forEach(([x, z], i) => (i ? ctx.lineTo((x - x0) * PX, (z - z0) * PX) : ctx.moveTo((x - x0) * PX, (z - z0) * PX)));
-  ctx.closePath();
-  ctx.fill();
-  return new THREE.CanvasTexture(c);
-}
-
-/** The village lake, shaped by the map's lake polygon: rippling water in summer, ice in winter, with lily pads and a jetty. */
+/** What is on the village lake: lily pads, and a jetty with its boat. The water itself is `waterSurface.ts`. */
 export function buildPond(map: GameMap): {
   group: THREE.Group;
   setSeason: (s: Season) => void;
   animate: (t: number) => void;
-  /** The sky colour the water mirrors. */
-  setSky: (c: THREE.ColorRepresentation) => void;
   /** Whether the boat is out and rocking, so its shadow moves with real time. */
   rocking: () => boolean;
 } {
@@ -738,27 +712,13 @@ export function buildPond(map: GameMap): {
   const level = map.waterLevel ?? 0;
   const group = new THREE.Group();
   group.position.y = level;
-  if (!poly) return { group, setSeason: () => {}, animate: () => {}, setSky: () => {}, rocking: () => false };
+  if (!poly) return { group, setSeason: () => {}, animate: () => {}, rocking: () => false };
   const points = poly.points;
 
   const x0 = Math.min(...points.map((p) => p[0]));
   const z0 = Math.min(...points.map((p) => p[1]));
   const w = Math.max(...points.map((p) => p[0])) - x0;
   const h = Math.max(...points.map((p) => p[1])) - z0;
-  const mask = shoreMask(points, x0, z0, w, h);
-  // The shape lies in the XY plane and the mesh is laid flat, which sends shape y to world -z.
-  const geometry = new THREE.ShapeGeometry(new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z))));
-  const pos = geometry.getAttribute('position');
-  const uv = geometry.getAttribute('uv');
-  for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - x0) / w, (pos.getY(i) + z0 + h) / h);
-  const surface = waterMaterial();
-  surface.material.alphaMap = mask;
-  const water = new THREE.Mesh(geometry, surface.material);
-  water.name = 'water';
-  water.rotation.x = -Math.PI / 2;
-  water.position.set(0, 0.02, 0);
-  water.receiveShadow = true;
-  group.add(water);
 
   const pads = new THREE.Group();
   pads.name = 'pads';
@@ -795,7 +755,8 @@ export function buildPond(map: GameMap): {
   });
   const [bx, bz] = bankPoint(poly, near, 0.3);
   const [vx, vz] = points[near];
-  jetty.position.set(bx, 0, bz);
+  // The bank stands above the water: the boards start level with it and the posts go down to the bed.
+  jetty.position.set(bx, Math.max(0, terrainHeight(map, bx, bz) - level - 0.04), bz);
   jetty.rotation.y = -Math.atan2(vz - bz, vx - bx);
   for (let i = 0; i < 5; i++) {
     const plank = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 0.4), mat('#8a6a45', { map: 'planks' }));
@@ -804,14 +765,14 @@ export function buildPond(map: GameMap): {
     jetty.add(plank);
   }
   for (const x of [0, 0.7]) for (const z of [-0.18, 0.18]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 6), mat('#5a4030'));
-    post.position.set(x, 0.03, z);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), mat('#5a4030'));
+    post.position.set(x, -0.34, z);
     post.receiveShadow = true;
     jetty.add(post);
   }
   const boat = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('#7a5232', { map: 'planks', side: THREE.DoubleSide }));
   boat.scale.set(0.4, 0.22, 0.16);
-  boat.position.set(0.95, 0.05, 0.35);
+  boat.position.set(1.15, 0.05 - jetty.position.y, 0.42);
   boat.castShadow = boat.receiveShadow = true;
   jetty.add(boat);
   group.add(jetty);
@@ -825,12 +786,11 @@ export function buildPond(map: GameMap): {
     frozen = s === 'winter';
     pads.visible = !frozen && s !== 'autumn';
     boat.visible = !frozen;
-    surface.setSeason(s);
   };
   const animate = (t: number) => {
     if (frozen) return;
     pads.position.y = Math.sin(t * 1.3) * 0.002;
     boat.rotation.z = Math.sin(t * 0.9) * 0.05;
   };
-  return { group, setSeason, animate, setSky: surface.setSky, rocking: () => !frozen };
+  return { group, setSeason, animate, rocking: () => !frozen };
 }

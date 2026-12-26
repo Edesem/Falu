@@ -27,16 +27,18 @@ export interface GroundTextures {
   flowers2: THREE.Texture;
 }
 
+/** Loads one repeating colour texture. */
+export function loadRepeating(path: string, anisotropy: number, base = import.meta.env.BASE_URL): THREE.Texture {
+  const t = new THREE.TextureLoader().load(base + path);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = anisotropy;
+  return t;
+}
+
 /** Loads the repeating textures (they appear on the ground as soon as each arrives). */
 export function loadGroundTextures(anisotropy: number, base = import.meta.env.BASE_URL): GroundTextures {
-  const loader = new THREE.TextureLoader();
-  const load = (path: string) => {
-    const t = loader.load(base + path);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = anisotropy;
-    return t;
-  };
+  const load = (path: string) => loadRepeating(path, anisotropy, base);
   return {
     grass: load(GROUND_TEXTURES.grass), dirt: load(GROUND_TEXTURES.dirt), forest: load(GROUND_TEXTURES.forest), flowers: load(GROUND_TEXTURES.flowers),
     grassDry: load(GROUND_TEXTURES.grassDry),
