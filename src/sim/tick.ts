@@ -16,7 +16,7 @@ import { winterEvening } from './fono';
 import { growSaplings } from './nodes';
 import { growGeese } from './geese';
 import { campTonight, wakeInCamps } from './positions';
-import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
+import { dailyGathering, nightStartOf, runOrders, startDay, stepWork, idleSurplusWorkers } from './orders';
 import { arriveAtPlaces, dailyPlaces, noticePlaces } from './places';
 import { startSeason } from './seasons';
 import { regionalDay } from './regional';
@@ -140,7 +140,8 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
 
   forgetUsedPurchases(state);
   state.day += 1;
-  joinGrown(state);
+  // Two grown plantings that become one can take fewer workers than both did.
+  for (const kind of joinGrown(state)) idleSurplusWorkers(state, kind);
   tellWornHouses(state);
   startDay(state);
   noticeNeighbours(state); // before the season and the market, so a village found on the day's last walk is judged and can trade at once

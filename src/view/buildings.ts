@@ -909,7 +909,7 @@ function drawnVineyard(g: THREE.Group, b: Building, look: BuildingLook, fill: nu
   const leaf = VINE_LEAVES[look.season];
   many(g, box(0.34, 0.01, 0.16), mat(VINE_EARTH[look.season]), planted.map(({ x, z }) => [x, ground(x, z) + 0.008, z]));
   many(vines, box(0.016, stakeH, 0.016), mat('#7a5a38'), planted.map(({ x, z }) => [x, ground(x, z) + stakeH / 2, z]));
-  if (!look.young) many(vines, box(0.2, 0.008, 0.008), mat('#6b5238'), planted.map(({ x, z }) => [x, ground(x, z) + stakeH * 0.8, z]));
+  if (!look.young) many(vines, box(0.32, 0.008, 0.008), mat('#6b5238'), planted.map(({ x, z }) => [x, ground(x, z) + stakeH * 0.8, z]));
   if (!leaf) return;
   const r = look.young ? 0.04 : 0.085;
   many(vines, geo(`vine${r}`, () => new THREE.IcosahedronGeometry(r, 0)), mat(leaf, { rough: 0.9 }), planted.map(({ x, z }) => [x, ground(x, z) + stakeH - r * 0.6, z]));

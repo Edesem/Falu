@@ -1,4 +1,5 @@
 import { cancelSite, moveBuilding, placeBuilding, removeDecoration, removePlot, rotateBuilding, startPlot } from './building';
+import { DRAWN_NAMES, isDrawn } from './fieldShape';
 import { enterFair, withdrawFair } from './regionalFair';
 import { answerEvent, isLent } from './events';
 import { recallHelpers, sendHelpers } from './helpers';
@@ -206,9 +207,12 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'drawField':
       return drawField(state, cmd.points, cmd.kind);
     case 'cutField':
-      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => cutField(state, cmd.points, cmd.kind), 'the field');
-    case 'removeField':
-      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => removeField(state, cmd.buildingId), 'the field');
+      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => cutField(state, cmd.points, cmd.kind), `the ${DRAWN_NAMES[cmd.kind ?? 'field']}`);
+    case 'removeField': {
+      const kind = state.buildings.find((b) => b.id === cmd.buildingId)?.kind;
+      const what = `the ${kind && isDrawn(kind) ? DRAWN_NAMES[kind] : 'field'}`;
+      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => removeField(state, cmd.buildingId), what);
+    }
     case 'removeDecoration':
       return removeDecoration(state, cmd.buildingId);
     case 'cancelSite':

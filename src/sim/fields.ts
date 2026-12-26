@@ -67,11 +67,11 @@ export function isMature(state: GameState, b: Building): boolean {
   return b.done && (b.built === undefined || state.day - b.built.day >= matureDays(b));
 }
 
-/** Young vines or trees join only others planted within a year of them: added to old ones, they would pass for old. */
+/** Young vines or trees join only others planted within a season of them, so that an addition costs the first little time. */
 function sameAge(s: GameState, a: Building, b: Building): boolean {
   if (a.kind !== 'vineyard' && a.kind !== 'orchard') return true;
   if (isMature(s, a) !== isMature(s, b)) return false;
-  return isMature(s, a) || Math.abs(a.built!.day - b.built!.day) < YEAR_DAYS;
+  return isMature(s, a) || Math.abs(a.built!.day - b.built!.day) <= balance.daysPerSeason;
 }
 
 /** Field land sown in all, in standard fields; a save from before this was counted starts at its fields built. */
@@ -123,9 +123,14 @@ export function mergeField(s: GameState, b: Building): void {
   s.built[kind] = Math.max(s.built[kind] ?? 0, kind === 'field' ? whole : Math.max(1, whole));
 }
 
-/** Plantings that have grown up beside old ones become one with them; asked once a day. */
-export function joinGrown(s: GameState): void {
+/** Plantings that have grown up beside old ones become one with them; asked once a day. The kinds that joined. */
+export function joinGrown(s: GameState): Set<DrawnKind> {
+  const joined = new Set<DrawnKind>();
   for (const b of [...s.buildings]) {
-    if ((b.kind === 'vineyard' || b.kind === 'orchard') && b.built && s.buildings.includes(b) && isMature(s, b)) join(s, b);
+    if ((b.kind !== 'vineyard' && b.kind !== 'orchard') || !b.built || !s.buildings.includes(b) || !isMature(s, b)) continue;
+    const before = s.buildings.length;
+    join(s, b);
+    if (s.buildings.length < before) joined.add(b.kind);
   }
+  return joined;
 }

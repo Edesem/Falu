@@ -187,3 +187,27 @@ describe('the deed of having built one', () => {
     expect(deedProgress(s, node).every((p) => p.have >= p.need)).toBe(true);
   });
 });
+
+describe('workers when grown plantings join', () => {
+  it('lets go those the joined one has no place for', () => {
+    const s = world();
+    make(s, 'vineyard', rect(10, 10, 4.5, 1.5));
+    old(of(s, 'vineyard')[0]);
+    make(s, 'vineyard', rect(14.5, 10, 4.5, 1.5));
+    s.villagers.push({ ...s.villagers[0], id: s.nextId++ });
+    employ(s, 'vintner', 4);
+    expect(working(s, 'vintner')).toBe(4);
+    s.day += balance.vineyard.matureYears * YEAR_DAYS;
+    advanceDay(s);
+    expect(of(s, 'vineyard')).toHaveLength(1);
+    expect(working(s, 'vintner')).toBe(3);
+  });
+});
+
+it('a planting added more than a season later does not put back the first', () => {
+  const s = world();
+  make(s, 'orchard', rect(10, 10, 3, 3));
+  s.day += balance.daysPerSeason + 1;
+  make(s, 'orchard', rect(13, 10, 3, 3));
+  expect(of(s, 'orchard')).toHaveLength(2);
+});
