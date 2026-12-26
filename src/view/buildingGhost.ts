@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { calendarOf, type Season } from '../sim/calendar';
 import { BUILDING_SPECS, DEFAULT_HOUSE, type Building, type BuildingKind, type HouseOptions } from '../sim/map';
-import type { Obb } from '../sim/geom';
+import { localToWorld, type Obb } from '../sim/geom';
 import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { markOverlay } from './aoLayer';
@@ -72,8 +72,10 @@ export function disposeGhost(ghost: THREE.Object3D): void {
   });
 }
 
-/** Where the ghost stands for a box: the ground at its centre (the highest under it for a decoration), turned as three.js turns. */
+/** Where the ghost stands for a box: the ground at its centre (the highest under it for a decoration, the banks for a bridge), turned as three.js turns. */
 export function ghostPose(s: GameState, kind: BuildingKind, box: Obb): { x: number; y: number; z: number; rotY: number } {
-  const y = BUILDING_SPECS[kind].decoration ? decorationGround(s.map, box).high : terrainHeight(s.map, box.x, box.y);
+  // A bridge lies from bank to bank: the ground under its middle is the river bed.
+  const bank = (side: number) => terrainHeight(s.map, ...localToWorld(box, (side * box.w) / 2, 0));
+  const y = kind === 'bridge' ? (bank(-1) + bank(1)) / 2 : BUILDING_SPECS[kind].decoration ? decorationGround(s.map, box).high : terrainHeight(s.map, box.x, box.y);
   return { x: box.x, y, z: box.y, rotY: -box.rot };
 }

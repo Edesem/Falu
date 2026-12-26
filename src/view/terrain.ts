@@ -58,14 +58,16 @@ export function footingHeight(map: GameMap, x: number, z: number, radius = TRUNK
   return low;
 }
 
-/** How near the water the ends of a bridge can lie: further off there is only the ground to stand on. */
+/** How near the water the stones of a ford can lie: further off there is only the ground to stand on. */
 const DECK_REACH = 1.2;
 
 /** Stands an object on the land under its x and z (or on the bridge or ford there), `lift` above it. A frozen object's matrices follow. */
 export function seat(map: GameMap, obj: THREE.Object3D, lift = 0): void {
   const { x, z } = obj.position;
-  // Looked up for everyone, every frame: the bridges only matter beside a stream.
-  const byStream = !!map.streams?.length && map.paths.length > 0 && watersNear(map, x, z, DECK_REACH).some((w) => w.on);
-  obj.position.y = (byStream ? standHeight(map, crossingsOf(map), x, z) : terrainHeight(map, x, z)) + lift;
+  // Looked up for everyone, every frame: the fords only matter beside a stream.
+  const byFord = !!map.streams?.length && map.paths.length > 0 && watersNear(map, x, z, DECK_REACH).some((w) => w.on);
+  // A bridge can be built out well past the water.
+  const over = byFord || map.bridges?.some((d) => Math.hypot(x - d.x, z - d.y) < d.w / 2 + d.h);
+  obj.position.y = (over ? standHeight(map, crossingsOf(map), x, z) : terrainHeight(map, x, z)) + lift;
   refreeze(obj);
 }

@@ -32,6 +32,7 @@ import { greenScale } from '../sim/greenLayout';
 import { mergeStatic } from './mergeStatic';
 import { freeze } from './staticMatrix';
 import { terrainHeight } from '../sim/terrain';
+import { buildBridge } from './bridgeModel';
 import { buildMill } from './mill';
 import { buildChurch } from './churches';
 import { DARK_WOOD, SNOW, gableRoof, hippedRoof, roofMaterial, tint, trapezium } from './roofs';
@@ -1274,7 +1275,7 @@ export function towerKey(tower: Building['tower']): string {
 
 export function buildingKey(b: Building, look: BuildingLook): string {
   const f = b.done ? 1 : Math.floor((b.progress / b.required) * 20) / 20;
-  return [b.kind, b.rot, shapeHash(b.shape), f, look.season, look.familyColor, look.inhabited, look.festive, b.takeDown !== undefined, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house, houseStyleFor(look.home)) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : '', b.kind === 'embroideryWorkshop' ? (look.stitchers ?? '') : '', b.kind === 'green' && treeLibraryLoaded() ? 'linden' : ''].join('|');
+  return [b.kind, b.rot, b.kind === 'bridge' ? `${b.w}x${b.h}` : '', shapeHash(b.shape), f, look.season, look.familyColor, look.inhabited, look.festive, b.takeDown !== undefined, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house, houseStyleFor(look.home)) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : '', b.kind === 'embroideryWorkshop' ? (look.stitchers ?? '') : '', b.kind === 'green' && treeLibraryLoaded() ? 'linden' : ''].join('|');
 }
 
 /** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */
@@ -1351,6 +1352,10 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   g.userData = { buildingId: b.id };
   // An old building being taken down is its building site run backwards.
   if (b.takeDown !== undefined) b = { ...b, progress: b.required - b.progress };
+  if (b.kind === 'bridge') {
+    buildBridge(g, s, b);
+    return g;
+  }
   const fill = b.done ? 1 : Math.min(1, b.progress / b.required);
   const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green' || b.kind === 'vineyard' || b.kind === 'fishPond' || b.kind === 'orchard';
   if (patch) {

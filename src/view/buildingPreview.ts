@@ -3,6 +3,7 @@ import { BUILDABLE_KINDS, BUILDING_SPECS, DEFAULT_HOUSE, type Building, type Bui
 import { isChurch } from '../sim/churches';
 import { createInitialState, type GameState } from '../sim/state';
 import { buildingModelUnmerged } from './buildings';
+import { BRIDGE_PICTURE } from './bridgeModel';
 import { whenIdle } from './idle';
 import type { SignLook } from './villageSign';
 import { disposeInstances } from './disposeInstances';
@@ -20,6 +21,9 @@ const FACES_BACK: ReadonlySet<BuildingKind> = new Set(['bench', 'noticeBoard']);
 
 /** How far a model is turned for its picture. Fronts face local -z, away from the camera, so most are turned nearly round. */
 export const previewTurn = (kind: BuildingKind) => Math.PI * (FACES_BACK.has(kind) ? 0.12 : 1.36);
+
+/** The size of the bridge in its picture. */
+const BRIDGE_SHOWN = [3.4, 1.4] as const;
 
 const cache = new Map<string, string | null>();
 let renderer: THREE.WebGLRenderer | null | undefined;
@@ -107,7 +111,8 @@ async function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook, s
     // The sign carries the player's own village name and tier; everything else looks the same in any village.
     const s = sign ? { ...world, villageName: sign.name, progression: { ...world.progression, tier: sign.tier } } : world;
     // A finished building made on the spot, never added to the world, so nothing is left behind.
-    const [w, h] = BUILDING_SPECS[kind].size;
+    // A bridge's picture is of a short one, so its rails and piers can be made out.
+    const [w, h] = kind === 'bridge' ? BRIDGE_SHOWN : BUILDING_SPECS[kind].size;
     const b: Building = { id: -1, kind, x: 0, y: 0, rot: 0, w, h, required: 1, progress: 1, done: true, house: kind === 'house' ? { ...DEFAULT_HOUSE, ...house } : undefined };
     const model = buildingModelUnmerged(s, b, { season: 'summer', inhabited: false, festive: false, familyColor: '#b3213b', home: saxon && kind === 'house' ? { culture: 'saxon' } : undefined });
     model.position.set(0, 0, 0);
@@ -118,7 +123,8 @@ async function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook, s
     scene.add(model);
     const ground = new THREE.Mesh(new THREE.CircleGeometry(church ? 5 : 2.6, 40), new THREE.MeshStandardMaterial({ color: '#8fa666', roughness: 1 }));
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.01;
+    ground.position.y = kind === 'bridge' ? -BRIDGE_PICTURE.depth : -0.01;
+    if (kind === 'bridge') (ground.material as THREE.MeshStandardMaterial).color.set('#5f8a94');
     scene.add(ground);
     scene.add(new THREE.HemisphereLight('#fff4dc', '#6b7a52', 1.5));
     const sun = new THREE.DirectionalLight('#fff0cf', 2.4);

@@ -17,10 +17,10 @@ function inflated(o: Obb, by: number): Obb {
   return { ...o, w: o.w + 2 * by, h: o.h + 2 * by };
 }
 
-export type RemoveCommand = Extract<Command, { type: 'removePath' | 'removePlot' | 'cancelSite' | 'removeDecoration' | 'clearBush' }>;
+export type RemoveCommand = Extract<Command, { type: 'removePath' | 'removePlot' | 'cancelSite' | 'removeDecoration' | 'clearBush' | 'removeBridge' }>;
 
 /**
- * What the Remove tool would take away at a ground point: an unfinished site first, then a finished decoration, then a berry bush, then a plot, then a path.
+ * What the Remove tool would take away at a ground point: an unfinished site first, then a finished decoration, then a berry bush, then a plot, then a path, then a bridge (a path over it has to go first).
  * It reads the sim's geometry (boxes and the path's centre line), so it works at any rotation and curve.
  */
 export function removeTarget(state: GameState, x: number, y: number): RemoveCommand | null {
@@ -38,7 +38,9 @@ export function removeTarget(state: GameState, x: number, y: number): RemoveComm
     const dist = nearestOnPolyline(pathSamples(path), p).dist - path.width / 2;
     if (dist <= PATH_SLACK && (!best || dist < best.dist)) best = { id: path.id, dist };
   }
-  return best ? { type: 'removePath', pathId: best.id } : null;
+  if (best) return { type: 'removePath', pathId: best.id };
+  const bridge = state.buildings.find((b) => b.kind === 'bridge' && b.done && pointInObb(p, buildingObb(b)));
+  return bridge ? { type: 'removeBridge', buildingId: bridge.id } : null;
 }
 
 /**

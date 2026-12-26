@@ -1,4 +1,5 @@
 import balance from '../sim/balance.json';
+import { planBridge } from '../sim/bridges';
 import { plantProblem } from '../sim/nodes';
 import { moveProblem, placementProblem, planPlot, resolvePose } from '../sim/building';
 import type { Obb } from '../sim/geom';
@@ -24,6 +25,7 @@ const SHOWS_REACH: readonly BuildingKind[] = ['woodcutterHut', 'quarry'];
 
 /** What a placing tool shows under the pointer at a ground point (floats); null for tools that place no box. */
 export function toolPreview(state: GameState, tool: Tool, x: number, y: number): ToolPreview | null {
+  if (tool.type === 'building' && tool.kind === 'bridge') return { ...planBridge(state, x, y, tool.rot, tool.bridge), ghost: null };
   if (tool.type === 'building') {
     const standing = state.buildings.find((b) => b.id === tool.moving);
     const [w, h] = standing ? [standing.w, standing.h] : BUILDING_SPECS[tool.kind].size;
