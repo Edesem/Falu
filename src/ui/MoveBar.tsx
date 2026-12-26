@@ -1,6 +1,8 @@
-import { moveCost } from '../sim/building';
+import { bridgeCost, steppedSize } from '../sim/bridges';
+import { canAfford, moveCost } from '../sim/building';
 import { BUILDING_SPECS } from '../sim/map';
 import { toolPreview } from '../view/toolPreview';
+import { BRIDGE_STEPS, bridgeSizeText } from './bridgeSize';
 import { isTouchFirst } from './device';
 import { BUILDING_LABELS, fmtCost } from './labels';
 import { placeBuildingTool } from './placing';
@@ -18,7 +20,9 @@ export function MoveBar() {
   const name = BUILDING_LABELS[tool.kind].toLowerCase();
   const { at } = tool;
   if (at) {
-    const problem = toolPreview(store.state, tool, at.x, at.y)?.problem;
+    const preview = toolPreview(store.state, tool, at.x, at.y);
+    const price = tool.kind === 'bridge' && preview ? bridgeCost(store.state, preview.box) : null;
+    const problem = preview?.problem ?? (price && !canAfford(store.state, price) ? `Not enough materials: ${fmtCost(price)}` : null);
     const place = () => {
       const err = placeBuildingTool(store, tool, at.x, at.y);
       notify(err);
@@ -28,7 +32,17 @@ export function MoveBar() {
     const turns = BUILDING_SPECS[tool.kind].rule !== 'plot';
     return (
       <div className="move-bar" role="status">
-        <span>{problem ?? (turns ? `Turn the ${name}, then press Place` : `Press Place to put the ${name} here`)}</span>
+        <span>{problem ?? (price ? `${bridgeSizeText(preview!.box)}: ${fmtCost(price)}` : turns ? `Turn the ${name}, then press Place` : `Press Place to put the ${name} here`)}</span>
+        {tool.kind === 'bridge' &&
+          BRIDGE_STEPS.map(([label, steps]) => {
+            const next = steppedSize(tool.bridge ?? {}, steps);
+            const now = steppedSize(tool.bridge ?? {}, {});
+            return (
+              <button key={label} className="small" disabled={next.width === now.width && next.longer === now.longer} onClick={() => setTool({ ...tool, bridge: next })}>
+                {label}
+              </button>
+            );
+          })}
         {turns && (
           <>
             <button className="small" onClick={() => rotateTool(-1)}>

@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import start from './start.json';
+import { bridgeOldPaths } from './bridges';
 import { effectiveBuildingCost } from './cultures';
 import { leaveWorkOn } from './dayHours';
 import { addOutcrops, generateNodes, isSapling, isUsedUp, type GameNode } from './nodes';
@@ -24,7 +25,7 @@ import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation
 import { treeTraits } from './treeSpecies';
 
 const FORMAT = 'falu-save';
-const VERSION = 16;
+const VERSION = 17;
 /** What a version 4 save is given: everything that was ever locked except the quarry and the gatherer's hut, which are earned. */
 const V4_UNLOCKED = ['woodcutterHut', 'street', 'storehouse'];
 /** What a full tree held before version 8. */
@@ -277,6 +278,8 @@ export function deserialize(json: string): GameState {
   clearVillageGround(state);
   // Before version 15 houses did not age: every one is taken as sound on the day the save is loaded.
   if (data.version < 15) for (const b of state.buildings) if (b.kind === 'house' && b.done) b.repairedOn = state.day;
+  // Before version 17 a path made its own bridge over a river.
+  if (data.version < 17) bridgeOldPaths(state);
   dropUnknownGoals(state);
   // Before version 13 the planting goal counted every planted tree; now only those planted since it began.
   if (data.version < 13) for (const g of state.goals.active) if (g.id === 'plantTrees') g.baseline = 0;

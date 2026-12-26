@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { calendarOf, type Season } from '../sim/calendar';
 import { BUILDING_SPECS, DEFAULT_HOUSE, type Building, type BuildingKind, type HouseOptions } from '../sim/map';
-import type { Obb } from '../sim/geom';
+import { localToWorld, type Obb } from '../sim/geom';
 import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { markOverlay } from './aoLayer';
@@ -13,6 +13,9 @@ import { isShared, markShared } from './materials';
 
 /** How solid the see-through building looks while placing: enough to read its shape, not enough to hide the ground. */
 export const GHOST_OPACITY = 0.5;
+
+/** The preview is drawn after the water (order 0), which is one see-through sheet and would hide what lies over it. */
+export const GHOST_ORDER = 1;
 
 /** Same key = same look, so the view builds a ghost once and moves it with the pointer. */
 export function ghostKey(kind: BuildingKind, house: HouseOptions | undefined, season: Season, sign?: SignLook, tower?: Building['tower'], stitchers?: string, saxon?: boolean): string {
@@ -55,6 +58,7 @@ export function buildGhost(s: GameState, kind: BuildingKind, house?: HouseOption
     markOverlay(o);
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
+    mesh.renderOrder = GHOST_ORDER;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(ghostMaterial) : ghostMaterial(mesh.material);
@@ -72,8 +76,20 @@ export function disposeGhost(ghost: THREE.Object3D): void {
   });
 }
 
-/** Where the ghost stands for a box: the ground at its centre (the highest under it for a decoration), turned as three.js turns. */
+/** The length bridges' ghosts are made at, in steps of this, and stretched from there: a river's width changes all along it. */
+const BRIDGE_STEP = 0.5;
+
+/** The size to build the ghost of a box at, and how far to stretch it along its width to fill the box. */
+export function ghostSize(kind: BuildingKind, box: Obb): { size: [number, number]; stretch: number } {
+  if (kind !== 'bridge') return { size: [box.w, box.h], stretch: 1 };
+  const w = Math.max(1, Math.round(box.w / BRIDGE_STEP)) * BRIDGE_STEP;
+  return { size: [w, box.h], stretch: box.w / w };
+}
+
+/** Where the ghost stands for a box: the ground at its centre (the highest under it for a decoration, the banks for a bridge), turned as three.js turns. */
 export function ghostPose(s: GameState, kind: BuildingKind, box: Obb): { x: number; y: number; z: number; rotY: number } {
-  const y = BUILDING_SPECS[kind].decoration ? decorationGround(s.map, box).high : terrainHeight(s.map, box.x, box.y);
+  // A bridge lies from bank to bank: the ground under its middle is the river bed.
+  const bank = (side: number) => terrainHeight(s.map, ...localToWorld(box, (side * box.w) / 2, 0));
+  const y = kind === 'bridge' ? (bank(-1) + bank(1)) / 2 : BUILDING_SPECS[kind].decoration ? decorationGround(s.map, box).high : terrainHeight(s.map, box.x, box.y);
   return { x: box.x, y, z: box.y, rotY: -box.rot };
 }

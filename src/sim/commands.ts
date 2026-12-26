@@ -1,4 +1,5 @@
 import { cancelSite, moveBuilding, placeBuilding, removeDecoration, removePlot, rotateBuilding, startPlot } from './building';
+import { placeBridge, removeBridge, resizeBridge, type BridgeSize } from './bridges';
 import { DRAWN_NAMES, isDrawn } from './fieldShape';
 import { enterFair, withdrawFair } from './regionalFair';
 import { answerEvent, isLent } from './events';
@@ -48,6 +49,11 @@ export type Command =
   | { type: 'moveSheep'; id: number; x: number; y: number }
   | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; rot: number; house?: HouseOptions }
   | { type: 'cancelSite'; buildingId: number }
+  /** Starts a bridge over the river nearest the point; `rot` is its turn from square across. */
+  | ({ type: 'placeBridge'; x: number; y: number; rot: number } & BridgeSize)
+  /** Makes a bridge longer or wider by whole steps (negative is shorter, narrower). */
+  | { type: 'resizeBridge'; buildingId: number; longer?: number; wider?: number }
+  | { type: 'removeBridge'; buildingId: number }
   /** Draws a new field (or vineyard, orchard or reed bed: `kind`), or adds to the ones it touches. */
   | { type: 'drawField'; kind?: DrawnKind; points: [number, number][] }
   /** Takes a drawn shape out of every field under it. */
@@ -200,6 +206,12 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return moveSheep(state, cmd.id, cmd.x, cmd.y);
     case 'placeBuilding':
       return placeBuilding(state, cmd.kind, cmd.x, cmd.y, cmd.rot, cmd.house);
+    case 'placeBridge':
+      return placeBridge(state, cmd.x, cmd.y, cmd.rot, cmd);
+    case 'resizeBridge':
+      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => resizeBridge(state, cmd.buildingId, cmd), 'the bridge');
+    case 'removeBridge':
+      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => removeBridge(state, cmd.buildingId, (v) => villagerPosition(state, v, state.dayClock, true)), 'the bridge');
     case 'moveBuilding':
       return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => moveBuilding(state, cmd.buildingId, cmd.x, cmd.y, cmd.rot), 'the moved building');
     case 'rotateBuilding':

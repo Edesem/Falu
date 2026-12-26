@@ -90,8 +90,8 @@ export function rumourText(s: GameState, p: Place): string {
   return `${placeDef(p.kind)?.rumour ?? ''} Look ${bearing(centre, [p.x, p.y])}, ${far} from home.`;
 }
 
-/** The newest path drawn: when it changes, somewhere that was cut off is worth another look. So it is each new season, in case the forest was cleared. */
-const lastPath = (s: GameState) => s.map.paths.at(-1)?.id ?? 0;
+/** The newest path drawn and the bridge last finished: when they change, somewhere that was cut off is worth another look. So it is each new season, in case the forest was cleared. */
+const lastPath = (s: GameState) => (s.map.paths.at(-1)?.id ?? 0) + 1e6 * (s.map.bridges?.at(-1)?.ownerId ?? 0);
 
 /** Whether there is a way there from the village. Slow when there is not, so ask as seldom as possible. */
 function canWalkTo(s: GameState, at: [number, number]): boolean {
@@ -106,7 +106,7 @@ function nextUnheard(s: GameState): Place | undefined {
     .filter((q) => !isKnown(q))
     .sort((a, b) => distance(centre, a) - distance(centre, b))
     .find((p) => {
-      // Across water with no bridge yet: no use hearing of it. Looking for a way that is not there is slow, so once per path drawn and season.
+      // Across water with no bridge yet: no use hearing of it. Looking for a way that is not there is slow, so once per path drawn, bridge built and season.
       if (p.cutOff === lastPath(s)) return false;
       if (canWalkTo(s, [p.x, p.y])) return true;
       p.cutOff = lastPath(s);

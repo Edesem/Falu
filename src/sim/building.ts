@@ -4,6 +4,7 @@ import { plotOfJob, plotPlaces } from './fields';
 import { boxHitsShape, cutShape, DRAWN_NAMES, isDrawn, ringsOf, shapeArea, boxRound, buildingHitsBox, buildingHitsCircle, segmentShapeDistance, shapeDistance, shapeSamples, type Shape } from './fieldShape';
 import { exploredBounds, isExplored } from './fog';
 import balance from './balance.json';
+import { placeBridge, planBridge } from './bridges';
 import { buildSpeedFor, effectiveBuildingCost } from './cultures';
 import {
   aabbOfObb,
@@ -190,18 +191,19 @@ function distanceToPond(state: GameState, o: Obb): number {
 }
 
 /** Why a box may not stand here, whatever it is for: off the map, in the lake, or in the way of something. */
-function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site', walls?: [number, number]): string | null {
+export function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site', walls?: [number, number]): string | null {
   const corners = obbCorners(o);
   const { width, height } = state.map;
   if (corners.some(([x, y]) => x < 0 || y < 0 || x > width || y > height)) return 'Must stay on the map';
   if (corners.some(([x, y]) => !isExplored(state, x, y))) return 'Unexplored ground: send someone to look first';
-  if (inWater(state, o)) return 'Cannot build on the water';
+  if (rule !== 'overRiver' && inWater(state, o)) return 'Cannot build on the water';
   for (const b of state.buildings) {
     if (buildingHitsBox(b, o, PL.gap)) return rule === 'plot' ? 'This plot is already built on' : 'Needs free open land';
   }
   // A house goes inside its own plot, so plots only get in the way of everything else.
   if (rule !== 'plot') for (const p of state.plots) if (obbOverlap(o, p, PL.gap)) return 'A house plot is in the way';
-  for (const path of state.map.paths) {
+  // A path may lead right up to a bridge.
+  if (rule !== 'overRiver') for (const path of state.map.paths) {
     if (obbPolylineDistance(o, pathSamples(path)) < path.width / 2 + PL.pathClearance - TOLERANCE) return 'Too close to the path';
   }
   for (const p of state.places) if (obbCircleOverlap(o, [p.x, p.y], balance.places.radius)) return `The ${placeDef(p.kind)?.name.toLowerCase()} is in the way`;
@@ -292,13 +294,14 @@ export const groundProblem = (state: GameState, o: Obb): string | null => sitePr
 /** Why nothing new can be put at a spot the water cuts off from the village's barn, or null: nobody could walk there to work. */
 export function cutOffProblem(state: GameState, x: number, y: number): string | null {
   const hall = state.buildings.find((b) => b.kind === 'villageHall');
-  return !hall || landJoins(state.map, crossingsOf(state.map), [hall.x, hall.y], [x, y]) ? null : 'No way across the water: lay a path over it first, to make a bridge';
+  return !hall || landJoins(state.map, crossingsOf(state.map), [hall.x, hall.y], [x, y]) ? null : 'No way across the water: build a bridge over it first';
 }
 
 /** Returns null if the building can stand at the pose, otherwise the reason it can't. */
 export function placementProblem(state: GameState, kind: BuildingKind, pose: Pose): string | null {
   const locked = lockProblem(state, kind);
   if (locked) return locked;
+  if (kind === 'bridge') return planBridge(state, pose.x, pose.y, pose.rot).problem;
   const spec = BUILDING_SPECS[kind];
   const o = poseObb(kind, pose);
   return siteProblem(state, o, spec.rule, spec.walls) ?? ruleProblem(state, kind, pose) ?? cutOffProblem(state, pose.x, pose.y);
@@ -312,6 +315,7 @@ function ruleProblem(state: GameState, kind: BuildingKind, pose: Pose, o: Obb = 
   switch (spec.rule) {
     case 'open':
     case 'onStone':
+    case 'overRiver':
     case 'amongTrees':
       return null;
     case 'onClay': {
@@ -413,6 +417,13 @@ function searchBounds(state: GameState, kind: BuildingKind): Aabb {
 function* candidatePoses(state: GameState, kind: BuildingKind, step: number = PL.lattice): Generator<Pose | null> {
   if (BUILDING_SPECS[kind].rule === 'plot') {
     for (const plot of state.plots) yield plotHousePose(plot, kind);
+    return;
+  }
+  if (kind === 'bridge') {
+    for (const river of state.map.streams ?? []) {
+      if (river.kind !== 'river') continue;
+      for (let i = 0; i < river.points.length; i += 2) yield isExplored(state, ...river.points[i]) ? { x: river.points[i][0], y: river.points[i][1], rot: 0 } : null;
+    }
     return;
   }
   const near = searchBounds(state, kind);
@@ -569,19 +580,20 @@ export function addBuilding(
   state: GameState,
   kind: BuildingKind,
   pose: Pose,
-  opts: { done?: boolean; familyId?: number; house?: HouseOptions; paid?: Partial<Resources> } = {},
+  opts: { done?: boolean; familyId?: number; house?: HouseOptions; paid?: Partial<Resources>; /** For a bridge, which is as big as its river asks for: its size and the work it takes. */ size?: [number, number]; points?: number } = {},
 ): Building {
   const spec = BUILDING_SPECS[kind];
   const house = kind === 'house' ? { ...(opts.house ?? DEFAULT_HOUSE) } : undefined;
-  const required = buildPointsFor(kind, house);
+  const required = opts.points ?? buildPointsFor(kind, house);
+  const size = opts.size ?? spec.size;
   const b: Building = {
     id: state.nextId++,
     kind,
     x: pose.x,
     y: pose.y,
     rot: pose.rot,
-    w: spec.size[0],
-    h: spec.size[1],
+    w: size[0],
+    h: size[1],
     required,
     progress: opts.done ? required : 0,
     done: !!opts.done,
@@ -593,7 +605,7 @@ export function addBuilding(
   const cleared = clearBareBushes(state, buildingObb(b));
   // A site that is called off puts them back; a finished building keeps the ground it cleared.
   if (!b.done && cleared.length) b.cleared = cleared;
-  if (!spec.decoration) addPad(state, b);
+  if (!spec.decoration && kind !== 'bridge') addPad(state, b);
   return b;
 }
 
@@ -608,6 +620,7 @@ export function placeBuilding(
 ): string | null {
   const locked = lockProblem(state, kind);
   if (locked) return locked;
+  if (kind === 'bridge') return placeBridge(state, x, y, rot);
   const pose = resolvePose(state, kind, x, y, rot);
   const problem = placementProblem(state, kind, pose);
   if (problem) return problem;
@@ -639,6 +652,7 @@ export function moveProblem(state: GameState, buildingId: number, pose: Pose): s
   if (!b) return 'No such building';
   if (!b.done || BUILDING_SPECS[b.kind].founding) return 'That cannot be moved';
   if (isDrawn(b.kind)) return redraw(b.kind);
+  if (b.kind === 'bridge') return 'A bridge cannot be moved: remove it and build another';
   if (!BUILDING_SPECS[b.kind].movable) {
     if (b.upgrade || (b.tower && b.tower.builtOn === undefined)) return 'Wait until the work on it is done';
     if (b.x === pose.x && b.y === pose.y && b.rot === pose.rot) return 'It already stands there';
@@ -753,6 +767,7 @@ export function rotateBuilding(state: GameState, buildingId: number, steps: numb
   if (!b.done) return 'Only a finished building can be turned';
   if (b.kind === 'house') return 'A house faces the street, so it cannot be turned';
   if (isDrawn(b.kind)) return redraw(b.kind);
+  if (b.kind === 'bridge') return 'A bridge lies across its river, so it cannot be turned';
   // Kept finer than a pointer pose, so a full circle of presses comes back to the start.
   const rot = Math.round(((b.rot + (steps * PL.rotationStep * Math.PI) / 180) % (2 * Math.PI)) * 1e6) / 1e6;
   const pose = { x: b.x, y: b.y, rot };

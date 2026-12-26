@@ -167,8 +167,14 @@ export function effectiveBuildingCost(state: GameState, kind: BuildingKind, hous
   }
   const perks = activePerks(state);
   if (kind === 'house' && perks.romaBricks && cost.clay) cost.clay = Math.round(cost.clay * (1 - C.romaBrickClayDiscount));
-  if (perks.saxonBuild) {
-    for (const r of Object.keys(cost) as (keyof Resources)[]) cost[r] = Math.round(cost[r]! * (1 - perks.saxonBuild));
+  return perkedCost(state, cost);
+}
+
+/** A price less what the cultures' perks take off every building. */
+export function perkedCost(state: GameState, cost: Partial<Resources>): Partial<Resources> {
+  const { saxonBuild } = activePerks(state);
+  if (saxonBuild) {
+    for (const r of Object.keys(cost) as (keyof Resources)[]) cost[r] = Math.round(cost[r]! * (1 - saxonBuild));
   }
   return cost;
 }

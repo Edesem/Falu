@@ -19,6 +19,17 @@ describe('toolPreview', () => {
     expect(p.ghost).toBeNull();
   });
 
+  it('shows a bridge from bank to bank over the river, at the size chosen', () => {
+    const s = bareWorld();
+    const points = Array.from({ length: 81 }, (_, i): [number, number] => [40, i / 2]);
+    s.map.streams = [{ kind: 'river', points, widths: points.map(() => 5), levels: points.map(() => -0.2) }];
+    const p = toolPreview(s, { type: 'building', kind: 'bridge', rot: 0, bridge: { width: 1.8, longer: 0.5 } }, 41, 20)!;
+    expect(p.problem).toBeNull();
+    expect(p.box.h).toBeCloseTo(1.8);
+    expect(p.box.w).toBeGreaterThan(5);
+    expect(toolPreview(s, { type: 'building', kind: 'bridge', rot: 0 }, 15, 8)!.problem).toMatch(/over a river/);
+  });
+
   it('gives the refusal as the reason when the box overlaps something', () => {
     const s = bareWorld();
     addBuilding(s, 'storehouse', { x: 15, y: 8, rot: 0 }, { done: true });

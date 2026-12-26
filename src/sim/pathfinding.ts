@@ -7,6 +7,7 @@ import { turnKey, type Building, type GameMap, type Plot } from './map';
 import type { GameNode } from './nodes';
 import { anyStandingWithin, standingWithin } from './nodeIndex';
 import { pathCrossings, type Crossing } from './crossings';
+import { bridgesKey } from './decks';
 import { greenDressOn, greenSolids } from './greenLayout';
 import { isDrawn } from './fieldShape';
 import { inSolid, solidBox, WALK_OVER } from './solid';
@@ -25,7 +26,7 @@ export type { Pt };
  * lattice of cells would also find a short way, but it would pay for every cell of the map, bend in 45 degree steps, and need the
  * tile logic this game avoids; A* is Dijkstra with a "which way is the goal" hint, so it looks at far fewer places.
  *
- * Water is handled by sampling along each candidate line, and a bridge or ford (where a street runs through a stream) is open to walk.
+ * Water is handled by sampling along each candidate line, and a bridge or ford (where a street runs through a creek) is open to walk.
  */
 
 /** How far a walker keeps from the edge of anything solid. */
@@ -242,11 +243,11 @@ function streetsSignature(map: GameMap): string {
   return `${map.paths.length}:${map.paths.reduce((t, p) => t + p.id + p.points.reduce((u, q) => u + q[0] * 7 + q[1], 0), 0).toFixed(3)}`;
 }
 
-/** Streets that run through a stream, found once per map and kept until the map's streets or streams change. */
+/** The bridges, and the streets that run through a creek, found once per map and kept until its bridges, streets or streams change. */
 const crossingCache = new WeakMap<GameMap, { sig: string; list: Crossing[] }>();
 export function crossingsOf(map: GameMap): Crossing[] {
-  if (!(map.streams ?? []).length || !map.paths.length) return [];
-  const sig = `${streetsSignature(map)}:${map.streams!.length}:${map.paths.map((p) => Math.floor(p.built ?? -1)).join()}`;
+  if (!(map.streams ?? []).length || !(map.paths.length || map.bridges?.length)) return [];
+  const sig = `${bridgesKey(map)}:${streetsSignature(map)}:${map.streams!.length}:${map.paths.map((p) => Math.floor(p.built ?? -1)).join()}`;
   let c = crossingCache.get(map);
   if (!c || c.sig !== sig) crossingCache.set(map, (c = { sig, list: pathCrossings(map) }));
   return c.list;

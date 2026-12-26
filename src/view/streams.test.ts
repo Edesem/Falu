@@ -5,6 +5,7 @@ import { bareWorld } from '../sim/testing/testPose';
 import { drawPath } from '../sim/paths';
 import { crossingsOf } from '../sim/pathfinding';
 import { standHeight } from '../sim/crossings';
+import { finishedBridge } from '../sim/testing/bridge';
 import { terrainHeight } from '../sim/terrain';
 import { buildCrossings } from './streams';
 import { seat } from './terrain';
@@ -16,18 +17,16 @@ const straight = (kind: Stream['kind'], [x0, y0]: [number, number], [x1, y1]: [n
 };
 
 describe('buildCrossings', () => {
-  it('puts a plank bridge over a river and stepping stones across a creek where streets cross them', () => {
+  it('puts stepping stones across a creek where a street crosses it, and leaves the bridges to the buildings', () => {
     const s = bareWorld();
     s.map.streams = [straight('river', [40, 0], [40, 40], 2), straight('creek', [20, 50], [60, 50], 0.6)];
+    finishedBridge(s, 40, 20);
     drawPath(s, [[35, 20], [45, 20]]);
     drawPath(s, [[30, 46], [30, 54]]);
     const view = buildCrossings();
     view.update(s.map);
-    expect(view.group.getObjectByName('bridge')).toBeTruthy();
-    expect(view.group.getObjectByName('ford')).toBeTruthy();
-    const bridge = view.group.getObjectByName('bridge')!;
-    expect(bridge.position.x).toBeCloseTo(40, 0);
-    expect(new THREE.Box3().setFromObject(bridge).max.y).toBeGreaterThan(0.5);
+    expect(view.group.children.map((c) => c.name)).toEqual(['ford']);
+    expect(view.group.getObjectByName('ford')!.position.x).toBeCloseTo(30, 0);
     const before = view.group.children.length;
     view.update(s.map);
     expect(view.group.children.length).toBe(before);
@@ -46,7 +45,7 @@ describe('a bridge over a wide, deep river', () => {
   const world = () => {
     const s = bareWorld();
     s.map.streams = [straight('river', [40, 0], [40, 40], 6, -0.2)];
-    drawPath(s, [[33, 20], [47, 20]]);
+    finishedBridge(s, 40, 20);
     return s;
   };
 
@@ -65,6 +64,17 @@ describe('a bridge over a wide, deep river', () => {
     expect(standHeight(s.map, crossingsOf(s.map), 40, 23)).toBe(terrainHeight(s.map, 40, 23));
   });
 
+  it('carries people out to the end of a bridge built well past the water', () => {
+    const s = bareWorld();
+    s.map.streams = [straight('river', [40, 0], [40, 40], 6, -0.2)];
+    const b = finishedBridge(s, 40, 20, { longer: 3 });
+    const x = 40 + b.w / 2 - 0.4;
+    const o = new THREE.Object3D();
+    o.position.set(x, 0, 20);
+    seat(s.map, o);
+    expect(o.position.y).toBeGreaterThan(terrainHeight(s.map, x, 20) + 0.05);
+  });
+
   it('seats people on its deck, not on the river bed', () => {
     const s = world();
     const o = new THREE.Object3D();
@@ -72,13 +82,5 @@ describe('a bridge over a wide, deep river', () => {
     seat(s.map, o);
     expect(o.position.y).toBeGreaterThan(0);
     expect(terrainHeight(s.map, 40, 20)).toBeLessThan(-0.8);
-  });
-
-  it('stands on piers that reach the bed', () => {
-    const s = world();
-    const view = buildCrossings();
-    view.update(s.map);
-    const box = new THREE.Box3().setFromObject(view.group.getObjectByName('bridge')!);
-    expect(box.min.y).toBeLessThan(terrainHeight(s.map, 40, 20) + 0.1);
   });
 });

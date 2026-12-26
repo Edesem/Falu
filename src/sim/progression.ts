@@ -32,6 +32,7 @@ export const UNLOCK_NAMES: Record<Unlockable, string> = {
   vineyard: 'vineyard',
   goosePen: 'goose pen',
   pressHouse: 'press house',
+  bridge: 'bridge',
   well: 'well',
   mill: 'mill',
   bakery: 'bakery',

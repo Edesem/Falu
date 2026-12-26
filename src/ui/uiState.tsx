@@ -2,6 +2,7 @@ import type { FieldTool } from '../view/fieldDraft';
 import { BUILD_CATEGORIES } from './buildCategories';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import balance from '../sim/balance.json';
+import type { BridgeSize } from '../sim/bridges';
 import type { BuildingKind, HouseOptions } from '../sim/map';
 import { nextBrushWidth, type PathDraft } from '../sim/pathBrush';
 import { defaultPhoto, type PhotoSettings } from './photoSettings';
@@ -15,7 +16,7 @@ export type Tool =
   /** Drawing fields, or cutting parts of them away; it carries the drawing until it is done. */
   | FieldTool
   /** `rot` is the turn the player has dialled in, in radians, clockwise on the map. */
-  | { type: 'building'; kind: BuildingKind; rot: number; house?: HouseOptions; /** The id of the building being moved; unset when putting up a new one. */ moving?: number; /** Where a tap stood the preview, waiting to be turned and placed. */ at?: { x: number; y: number } };
+  | { type: 'building'; kind: BuildingKind; rot: number; house?: HouseOptions; /** The id of the building being moved; unset when putting up a new one. */ moving?: number; /** The size chosen for a bridge. */ bridge?: BridgeSize; /** Where a tap stood the preview, waiting to be turned and placed. */ at?: { x: number; y: number } };
 
 const ROTATION_STEP = (balance.placement.rotationStep * Math.PI) / 180;
 

@@ -5,6 +5,7 @@ import { barnDoor, houseDoor, type Spot } from './doors';
 import { lookRound } from './fog';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
+import { layDeck } from './decks';
 import { builderSite } from './houseUpgrades';
 import { applyBuilderWork, storageCap } from './building';
 import { buildSpeedFor, recoveryBonus, craftBonus } from './cultures';
@@ -1069,6 +1070,7 @@ export function markBuilt(s: GameState, b: Building | Plot): void {
     delete b.crew;
     return;
   }
+  if (b.kind === 'bridge') layDeck(s.map, b);
   signOff(s, b);
   // Drawn ground joins what it touches, and counts by its land.
   // Two that become one can take fewer workers than both did.

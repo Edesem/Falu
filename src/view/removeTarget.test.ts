@@ -1,6 +1,9 @@
 import { addBuilding, markPlot } from '../sim/building';
 import type { GameNode } from '../sim/nodes';
 import { createFullVillage } from '../sim/state';
+import { drawPath } from '../sim/paths';
+import { finishedBridge } from '../sim/testing/bridge';
+import { bareWorld } from '../sim/testing/testPose';
 import { removeSpot, removeTarget } from './removeTarget';
 
 describe('removeTarget', () => {
@@ -32,6 +35,17 @@ describe('removeTarget', () => {
     // Outside the turned box, though inside its unturned bounding square.
     const corner = site.w / 2 - 0.02;
     expect(removeTarget(s, 20 + corner, 20 + corner)).toBeNull();
+  });
+
+  it('picks a path on a bridge before the bridge, which cannot go first', () => {
+    const s = bareWorld();
+    const points = Array.from({ length: 81 }, (_, i): [number, number] => [40, i / 2]);
+    s.map.streams = [{ kind: 'river', points, widths: points.map(() => 5), levels: points.map(() => -0.2) }];
+    const b = finishedBridge(s, 40, 20);
+    expect(drawPath(s, [[34, 20], [46, 20]])).toBeNull();
+    expect(removeTarget(s, 40, 20)).toEqual({ type: 'removePath', pathId: s.map.paths[0].id });
+    s.map.paths = [];
+    expect(removeTarget(s, 40, 20)).toEqual({ type: 'removeBridge', buildingId: b.id });
   });
 
   it('finds nothing in open country', () => {

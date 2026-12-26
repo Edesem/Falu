@@ -40,7 +40,7 @@ import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
 import { applyCameraView, applyFigureViews, cameraView, figureViews } from './viewSnapshot';
 import { createReachRing } from './reachRing';
-import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
+import { buildGhost, disposeGhost, ghostKey, GHOST_ORDER, ghostPose, ghostSize } from './buildingGhost';
 import { isMature } from '../sim/vintage';
 import { villageStitchers } from './embroideredGoods';
 import { disposeInstances } from './disposeInstances';
@@ -462,6 +462,7 @@ export function VillageView() {
     );
     markOverlay(hoverFill);
     markOverlay(hoverEdge);
+    hoverFill.renderOrder = hoverEdge.renderOrder = GHOST_ORDER;
     hover.add(hoverFill, hoverEdge);
     hover.visible = false;
     scene.add(hover);
@@ -1043,10 +1044,11 @@ export function VillageView() {
       if (tool.type === 'building') {
         const moving = store.state.buildings.find((b) => b.id === tool.moving);
         const tower = moving?.tower;
-        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier }, tower, tool.kind === 'embroideryWorkshop' ? villageStitchers(store.state) : undefined, store.state.identity === 'saxon') + (moving ? `|${moving.w}` : '');
+        const { size, stretch } = ghostSize(tool.kind, preview.box);
+        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier }, tower, tool.kind === 'embroideryWorkshop' ? villageStitchers(store.state) : undefined, store.state.identity === 'saxon') + `|${size}`;
         if (buildingGhost?.key !== key) {
           clearBuildingGhost();
-          const made = { key, obj: buildGhost(store.state, tool.kind, tool.house, tower, moving && [moving.w, moving.h]) };
+          const made = { key, obj: buildGhost(store.state, tool.kind, tool.house, tower, size) };
           buildingGhost = made;
           // Drawing it before its shaders are ready would freeze the page: until then the footprint box stands alone.
           void prepare(made.obj).then(() => {
@@ -1056,6 +1058,7 @@ export function VillageView() {
         const pose = ghostPose(store.state, tool.kind, preview.box);
         buildingGhost.obj.position.set(pose.x, pose.y, pose.z);
         buildingGhost.obj.rotation.y = pose.rotY;
+        if (tool.kind === 'bridge') buildingGhost.obj.scale.x = stretch;
         buildingGhost.obj.visible = true;
       } else if (buildingGhost) {
         buildingGhost.obj.visible = false;

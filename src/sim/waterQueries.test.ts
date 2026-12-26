@@ -1,3 +1,4 @@
+import { finishedBridge } from './testing/bridge';
 import { drawPath } from './paths';
 import { placementProblem } from './building';
 import type { GameState } from './state';
@@ -76,15 +77,17 @@ describe('building by the water', () => {
 });
 
 describe('paths and streams', () => {
-  it('may cross a river or a creek, as a ford or a bridge', () => {
+  it('may cross a creek by a ford, and a river by a bridge', () => {
     const s = world();
+    expect(drawPath(s, [[35, 20], [45, 20]])).toMatch(/build a bridge/);
+    finishedBridge(s, 40, 20);
     expect(drawPath(s, [[35, 20], [45, 20]])).toBeNull();
     expect(drawPath(s, [[30, 46], [30, 54]])).toBeNull();
   });
 
-  it('may cross a wide river at a slant, but not at a shallow angle that runs along it', () => {
+  it('may cross a wide creek at a slant, but not at a shallow angle that runs along it', () => {
     const s = world();
-    s.map.streams = [straight('river', [40, 0], [40, 40], 2.4)];
+    s.map.streams = [straight('creek', [40, 0], [40, 40], 2.4)];
     const at = (deg: number): [[number, number], [number, number]] => [[34, 14], [46, 14 + 12 / Math.tan((deg * Math.PI) / 180)]];
     // 35 degrees to the river: about 4.2 units wet along the street, a crossing all the same.
     expect(drawPath(s, at(35))).toBeNull();
@@ -108,10 +111,10 @@ describe('paths and streams', () => {
     expect(s.map.paths).toHaveLength(0);
   });
 
-  it('may cross a river at a creek mouth, entering or leaving the water by the creek', () => {
+  it('may cross a creek at another’s mouth, entering or leaving the water by the creek', () => {
     const s = world();
-    s.map.streams = [straight('river', [40, 0], [40, 40], 2), straight('creek', [30, 20], [40, 20], 1)];
-    // Into the creek from its south bank, over the river, out on the far side: the creek's own line is never crossed.
+    s.map.streams = [straight('creek', [40, 0], [40, 40], 2), straight('creek', [30, 20], [40, 20], 1)];
+    // Into the creek from its south bank, over the other, out on the far side: the first one's own line is never crossed.
     expect(drawPath(s, [[36, 21], [44, 19.5]])).toBeNull();
     s.map.paths = [];
     expect(drawPath(s, [[44, 19.5], [36, 21]])).toBeNull();

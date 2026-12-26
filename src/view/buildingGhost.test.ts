@@ -6,7 +6,7 @@ import { createInitialState } from '../sim/state';
 import { isShared } from './materials';
 import { OVERLAY_LAYER } from './aoLayer';
 import { buildingModelUnmerged, fonoGlass } from './buildings';
-import { buildGhost, disposeGhost, ghostKey, ghostPose, GHOST_OPACITY } from './buildingGhost';
+import { buildGhost, disposeGhost, ghostKey, ghostPose, GHOST_OPACITY, GHOST_ORDER, ghostSize } from './buildingGhost';
 
 function meshes(root: THREE.Object3D): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
@@ -31,6 +31,11 @@ describe('buildGhost', () => {
         expect(mat.depthWrite).toBe(false);
       }
     }
+  });
+
+  it('is drawn after the water, which would hide a bridge being set out over it', () => {
+    for (const m of meshes(buildGhost(s, 'bridge'))) expect(m.renderOrder).toBe(GHOST_ORDER);
+    expect(GHOST_ORDER).toBeGreaterThan(0);
   });
 
   it('is drawn on the overlay layer and cannot be picked or cast shadows', () => {
@@ -176,5 +181,22 @@ describe('the ghost of a green from an older village', () => {
       return new THREE.Box3().setFromObject(ghost.getObjectByName('stage')!).getSize(new THREE.Vector3()).x;
     };
     expect(stage([2, 2]) / stage()).toBeCloseTo(2 / 3);
+  });
+});
+
+describe('the size of a ghost', () => {
+  const box = { x: 0, y: 0, rot: 0, w: 7.13, h: 1.8 };
+
+  it('is the size chosen for a bridge, stretched to the river it is held over', () => {
+    const { size, stretch } = ghostSize('bridge', box);
+    expect(size[1]).toBe(1.8);
+    expect(size[0] * stretch).toBeCloseTo(7.13);
+    // Nearly the same length is the same model, so moving the pointer along a river does not build one each time.
+    expect(ghostSize('bridge', { ...box, w: 7.2 }).size).toEqual(size);
+    expect(ghostSize('bridge', { ...box, w: 9 }).size).not.toEqual(size);
+  });
+
+  it('is the box of any other building, as it is', () => {
+    expect(ghostSize('storehouse', box)).toEqual({ size: [7.13, 1.8], stretch: 1 });
   });
 });

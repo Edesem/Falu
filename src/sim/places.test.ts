@@ -346,6 +346,21 @@ describe('rumours', () => {
     expect(cut.every((p, i) => isKnown(p) || p.cutOff !== looked[i])).toBe(true);
   });
 
+  it('look again at a cut-off place when one bridge has gone and another stands: as many as before', () => {
+    const s = fresh();
+    const far = s.places.find((p) => !isKnown(p))!;
+    ringRiver(s, far.x, far.y);
+    const deck = { ownerId: 501, x: 1, y: 1, rot: 0, w: 1, h: 1 };
+    s.map.bridges = [deck];
+    giveRumours(s, 99);
+    const cut = s.places.filter((p) => !isKnown(p));
+    expect(cut.length).toBeGreaterThan(0);
+    const looked = cut.map((p) => p.cutOff);
+    s.map.bridges = [{ ...deck, ownerId: 502 }];
+    giveRumours(s, 1);
+    expect(cut.every((p, i) => isKnown(p) || p.cutOff !== looked[i])).toBe(true);
+  });
+
   it('look again at a cut-off place when a new season starts, in case the forest was cleared', () => {
     const s = fresh();
     const known = openPlaces(s).map((p) => p.id);
