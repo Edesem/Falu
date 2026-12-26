@@ -101,7 +101,7 @@ export function placedSpinners(state: GameState, job: 'spinner' | 'woolSpinner' 
 
 /** The log line for a hut job whose last node in reach has just been used up. */
 const NOTHING_LEFT: Partial<Record<WorkJob, string>> = {
-  miner: 'The miners have nothing left in reach. Build a quarry by other rocks, or give them other work.',
+  miner: 'The miners have nothing left in reach. Build a quarry by other stones, or give them other work.',
   woodcutter: 'The woodcutters have nothing left in reach to cut. Plant saplings, build a hut by another wood, or give them other work.',
   gatherer: 'The gatherers have nothing left in reach to pick. Build a hut by other bushes, or give them other work.',
 };

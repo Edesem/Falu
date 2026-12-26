@@ -2,7 +2,7 @@ import { applyCommand } from './commands';
 import { placeBuilding, jobCapacity, storageCap } from './building';
 import { dailyProduction } from './jobs';
 import { homePoint } from './orders';
-import { findPose, poseFor } from './testing/testPose';
+import { poseFor } from './testing/testPose';
 import { deserialize, serialize } from './save';
 import { type GameState, type Villager } from './state';
 /** These tests place things anywhere on the map, so the fog is lifted. */
@@ -235,18 +235,14 @@ describe('outcrops', () => {
     expect(createInitialState(3).nodes.filter((n) => n.kind === 'outcrop')).toEqual(a);
   });
 
-  it('block building, and a quarry must stand next to one', () => {
+  it('block other buildings, but a quarry may stand right on one', () => {
     const s = fresh();
     unlockBuilding(s, 'quarry');
     s.resources.wood = 500;
     const o = s.nodes.find((n) => n.kind === 'outcrop')!;
-    expect(placeBuilding(s, 'quarry', o.x, o.y, 0)).toMatch(/in the way|map/);
-    expect(placeBuilding(s, 'quarry', 0, 0, 0)).not.toBeNull();
-    const next = findPose(s, 'quarry', { near: [o.x, o.y] });
-    if (next) {
-      expect(Math.hypot(next.x - o.x, next.y - o.y)).toBeLessThan(2.5);
-      expect(placeBuilding(s, 'quarry', next.x, next.y, next.rot)).toBeNull();
-    }
+    s.explored = s.explored.map(() => 1);
+    expect(placeBuilding(s, 'storehouse', o.x, o.y, 0)).not.toBeNull();
+    expect(placeBuilding(s, 'quarry', o.x, o.y, 0)).toBeNull();
   });
 });
 

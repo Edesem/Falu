@@ -12,7 +12,7 @@ import { reveal } from './fog';
 import { JOB_SPECS, noteNothingLeft, noteTaken, shareLeft, takenToday } from './jobs';
 import { NODE_JOBS, nodesInReach } from './nodeWork';
 import { takeFromNode, gatherable, type GameNode } from './nodes';
-import { wakesAt, yardOf, deposit, dropOffPoint, endRound, roundSpot, standingSpot, walkUnitsPerSecond, walkUnitsPerDay, wayTo, woodcutterDoor } from './orders';
+import { wakesAt, yardOf, deposit, dropOffPoint, endRound, roundSpot, clearStandingSpot, walkUnitsPerSecond, walkUnitsPerDay, wayTo, woodcutterDoor } from './orders';
 import { travelLength } from './roads';
 import { workplaceOf, type Point } from './positions';
 import type { Building } from './map';
@@ -66,7 +66,7 @@ function setOut(s: GameState, v: Villager, r: Round, from: Point): void {
       return head(s, v, r, from);
     }
     r.nodeId = node.id;
-    r.at = standingSpot(node, from, v.id);
+    r.at = clearStandingSpot(s, node, from, v.id);
   } else r.at = workplaceOf(s, v);
   r.from = from;
   r.leg = 'out';
