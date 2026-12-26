@@ -108,7 +108,7 @@ function Stock({ id, name, stock, delta }: { id: string; name: string; stock: nu
         {losing && (
           <small className="neg">
             {' '}
-            <span className="rate">
+            <span className={runway ? 'rate' : undefined}>
               {fmtDelta(delta)}
               {runway && ' · '}
             </span>

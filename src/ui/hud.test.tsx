@@ -418,6 +418,15 @@ describe('TopBar: resources and products apart', () => {
     expect(food.getAttribute('title')).toMatch(/\/day/);
   });
 
+  it('never lets a narrow screen drop the daily loss when there is no days-left text to stand in for it', () => {
+    const store = new GameStore();
+    store.state.resources.food = 0;
+    renderWith(<TopBar />, store);
+    const food = screen.getByTestId('res-food');
+    expect(food.textContent).toMatch(/\/day/);
+    expect(food.querySelector('.rate')).toBeNull();
+  });
+
   it('keeps idle villagers and the menu on the first row, above the stocks', () => {
     renderWith(<TopBar />);
     const menu = screen.getByRole('button', { name: 'Menu' });
