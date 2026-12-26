@@ -49,17 +49,34 @@ describe('fenceEdges', () => {
 });
 
 describe('plotFences', () => {
-  it('builds posts for the three non-front sides of each isolated plot, one post per third of a piece', () => {
+  it('builds pieces along the three non-front sides of each isolated plot', () => {
     const s = createFullVillage();
     s.plots = [plot(1, 10, 10), plot(2, 20, 10)];
-    const posts = plotFences(s).children[0] as THREE.InstancedMesh;
-    // Sides 3, 1.2 and 3 long make 3 + 1 + 3 pieces of three posts each, per plot.
-    expect(posts.count).toBe(2 * 7 * 3);
+    const pieces = plotFences(s).children[0] as THREE.InstancedMesh;
+    // Sides 3, 1.2 and 3 long make 3 + 1 + 3 pieces, per plot.
+    expect(pieces.count).toBe(2 * 7);
   });
 
   it('builds fewer where plots share a side', () => {
     const s = createFullVillage();
     s.plots = [plot(1, 10, 10), plot(2, 11.2, 10)];
-    expect((plotFences(s).children[0] as THREE.InstancedMesh).count).toBe((2 * 7 - 3) * 3);
+    expect((plotFences(s).children[0] as THREE.InstancedMesh).count).toBe(2 * 7 - 3);
+  });
+
+  it('is of the same weathered wood as the houses, and lies along the slope of the ground', () => {
+    const s = createFullVillage();
+    s.map.pads = [];
+    s.map.heights = Array.from({ length: (s.map.width + 1) * (s.map.height + 1) }, (_, i) => (i % (s.map.width + 1)) * 0.2);
+    s.plots = [plot(1, 10, 10)];
+    const fence = plotFences(s).children[0] as THREE.InstancedMesh;
+    expect((fence.material as THREE.Material).name).toBe('wood');
+    const m = new THREE.Matrix4();
+    // The back of the plot is its one side that runs along x, up the slope.
+    const rises = Array.from({ length: fence.count }, (_, i) => {
+      fence.getMatrixAt(i, m);
+      const e = m.elements;
+      return [Math.abs(e[1] / e[0]), Math.abs(e[0])];
+    });
+    expect(rises.some(([rise, along]) => along > 0.5 && Math.abs(rise - 0.2) < 0.05)).toBe(true);
   });
 });

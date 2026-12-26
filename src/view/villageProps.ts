@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import type { Season } from '../sim/calendar';
 import type { PropKind } from '../sim/neighbourLayout';
 import type { Culture } from '../sim/state';
+import { HouseMesh, paint } from './house/houseMesh';
+import { firewood } from './house/yard';
 import { box, cyl, geo, mat, part } from './materials';
 import { hash2 } from './noise';
 import { villageTree } from './plantedTrees';
@@ -39,14 +41,10 @@ const PROPS: Record<PropKind, Make> = {
     part(g, geo(`hayTop${tall}`, () => new THREE.ConeGeometry(0.31, tall - 0.3, 12)), season === 'winter' ? mat(SNOW) : hay, 0, 0.32 + (tall - 0.3) / 2, 0);
     part(g, cyl(0.012, 0.016, tall + 0.14, 5), mat(STAKE), 0, (tall + 0.14) / 2, 0);
   },
-  woodpile(g, _id, season) {
-    for (let row = 0; row < 3; row++)
-      for (let i = 0; i < 9 - row; i++) {
-        const x = -0.36 + i * 0.09 + row * 0.045;
-        part(g, cyl(0.042, 0.042, 0.26, 6), mat(i % 2 ? '#8a6844' : '#9a7650'), x, 0.042 + row * 0.074, 0, [Math.PI / 2, 0, 0]);
-        part(g, cyl(0.036, 0.036, 0.266, 6), mat('#d8b884'), x, 0.042 + row * 0.074, 0, [Math.PI / 2, 0, 0]);
-      }
-    if (season === 'winter') part(g, box(0.62, 0.02, 0.26), mat(SNOW), 0, 0.24, 0);
+  woodpile(g, id, season) {
+    const m = new HouseMesh(id);
+    m.placed([0, 0, -0.03], () => firewood(m, { long: 0.7, high: 0.26, tone: paint('#a59a8c', 1, 1.75), deep: 0.18, lid: hash2(id, 4) < 0.5 }));
+    m.finish(g, 1, season === 'winter');
   },
   /** A farm cart with ladder sides, sometimes with hay on. */
   cart(g, id, season) {

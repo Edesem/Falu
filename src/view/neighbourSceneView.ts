@@ -11,7 +11,6 @@ import { terrainHeight } from '../sim/terrain';
 import { buildingModelUnmerged, decorationGround, fenceRun, type BuildingLook } from './buildings';
 import { disposeInstances } from './disposeInstances';
 import { fenceEdges } from './fences';
-import { longHouseModel } from './longHouse';
 import { box, mat } from './materials';
 import { mergeStatic } from './mergeStatic';
 import { treeLibraryLoaded } from './plantedTrees';
@@ -45,7 +44,7 @@ export class NeighbourScenes {
     for (const { index, neighbour: n, layout } of found) {
       // Its corners tell of a site levelled at its edge; models that load later redraw it.
       const ground = [...layout.plots, ...layout.pieces].map((p) => terrainHeight(s.map, p.x, p.y).toFixed(3)).join();
-      const key = [season, n.name, n.culture, n.size, n.specialty, n.x, n.y, n.radius, !!longHouseModel(), treeLibraryLoaded(), ground].join('|');
+      const key = [season, n.name, n.culture, n.size, n.specialty, n.x, n.y, n.radius, treeLibraryLoaded(), ground].join('|');
       const old = this.drawn.get(index);
       if (old?.key === key) continue;
       if (old) this.drop(index, old);
@@ -79,7 +78,7 @@ function drawVillage(s: GameState, n: Neighbour, layout: VillageLayout, season: 
     }
   }
   const boxes = [...layout.plots, ...layout.fenced.map((o, i) => ({ ...o, id: -i - 1, pathId: 0 }))];
-  group.add(fenceRun(s.map, fenceEdges(boxes)));
+  group.add(fenceRun(s.map, fenceEdges(boxes), season === 'winter'));
   mergeStatic(group);
   return { group: freeze(group), chimneys };
 }
@@ -110,7 +109,7 @@ function draw(s: GameState, n: Neighbour, p: VillagePiece, on: Obb, season: Seas
 }
 
 function building(s: GameState, n: Neighbour, p: VillagePiece, season: Season): THREE.Group {
-  const b: Building = { id: p.id, kind: p.kind as BuildingKind, x: p.x, y: p.y, rot: p.rot, w: p.w, h: p.h, done: true, progress: 1, required: 1, house: p.house };
+  const b: Building = { id: p.id, kind: p.kind as BuildingKind, x: p.x, y: p.y, rot: p.rot, w: p.w, h: p.h, done: true, progress: 1, required: 1, house: p.house, plotWidth: p.plotWidth };
   const look: BuildingLook = {
     season,
     inhabited: true,

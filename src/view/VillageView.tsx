@@ -47,6 +47,7 @@ import { disposeInstances } from './disposeInstances';
 import { NeighbourPeople } from './neighbourPeople';
 import { NeighbourScenes } from './neighbourSceneView';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
+import { plotWidthAt } from '../sim/building';
 import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
 import { compileInBackground, warmUpBuildings } from './warmUp';
@@ -117,7 +118,7 @@ import { plantedKey, plantedModel, setPlantedTreeLibrary } from './plantedTrees'
 import { loadBushLibrary, loadTreeLibrary } from './ezTreeLibrary';
 import { startEzBushes, startEzTrees } from './ezTreeLoad';
 import { hallKey, loadHall, startHall } from './hallModel';
-import { loadLongHouse, startLongHouse } from './longHouse';
+import { housePicturesReady } from './house/surfaces';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { turnSails } from './mill';
 import { heardFrom, type Heard } from '../audio/hearing';
@@ -404,14 +405,11 @@ export function VillageView() {
     // The realistic EZ-Tree models are big, so they load after the first frame; the forest is left undrawn until then rather than showing the toy trees.
     const stopTreeLoad = startEzTrees(loadTreeLibrary(map.seed ?? 1), trees, () => refresh());
     const stopBushLoad = startEzBushes(loadBushLibrary(map.seed ?? 1), map.seed ?? 1, () => refresh());
-    // Houses with a porch and a thatched roof are drawn from a Blender model that loads after the first frame.
-    const longHouseLoad = loadLongHouse();
-    const stopLongHouseLoad = startLongHouse(longHouseLoad, () => refresh());
     const stopHallLoad = startHall(loadHall(), () => refresh());
     let closed = false;
     // Then, in idle moments, everything the player can build is made ready, so choosing and placing it never stalls. The
-    // house model comes first (or fails to), as it decides what a house looks like.
-    void longHouseLoad
+    // houses' pictures come first (or fail to), as the build menu shows them.
+    void housePicturesReady()
       .catch(() => undefined)
       .then(async () => {
         for (const tool of [hover, ghost, createReachRing().group, brush.group, buildCamp(), vineSlopes.group, geese.group, fieldShaders(), dressGreen('midsummer', {}), dressGreen('stMartin', {}), dressGreen('may', {})]) await prepare(tool);
@@ -439,6 +437,8 @@ export function VillageView() {
     const people = freeze(new THREE.Group());
     people.name = 'people';
     let fences = new THREE.Group();
+    /** Whether the fences lie under snow. */
+    let fencesFor: boolean | undefined;
     // The meadow grass reads the ground's weight maps and the fog mask on the GPU, so a path or a lifted fog needs no new grass.
     bindGrassMasks({ w1: groundMat.weightTextures.w1, w2: groundMat.weightTextures.w2, fog: fog.mask }, map);
     let meadow = new Meadow(store.state);
@@ -686,9 +686,12 @@ export function VillageView() {
           seat(s.map, obj, obj.userData.planted ? footingHeight(s.map, obj.position.x, obj.position.z) - terrainHeight(s.map, obj.position.x, obj.position.z) - 0.02 : 0);
         for (const { obj } of sheepMeshes.values()) seat(s.map, obj);
         for (const { obj } of placeMeshes.values()) seat(s.map, obj);
+      }
+      if (landChanged || fencesFor !== (now === 'winter')) {
+        fencesFor = now === 'winter';
         scene.remove(fences);
         disposeInstances(fences);
-        fences = plotFences(s);
+        fences = plotFences(s, now === 'winter');
         scene.add(fences);
       }
       if (landChanged || grassFor.state !== s || grassFor.season !== now) refreshGrass(s, now);
@@ -1045,10 +1048,12 @@ export function VillageView() {
         const moving = store.state.buildings.find((b) => b.id === tool.moving);
         const tower = moving?.tower;
         const { size, stretch } = ghostSize(tool.kind, preview.box);
-        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier }, tower, tool.kind === 'embroideryWorkshop' ? villageStitchers(store.state) : undefined, store.state.identity === 'saxon') + `|${size}`;
+        // A house is laid out by the plot it stands on, so over one its ghost is the very house that will be built.
+        const at = tool.kind === 'house' && plotWidthAt(store.state, preview.box) ? preview.box : undefined;
+        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier }, tower, tool.kind === 'embroideryWorkshop' ? villageStitchers(store.state) : undefined, store.state.identity === 'saxon') + `|${size}|${at ? `${at.x},${at.y}` : ''}`;
         if (buildingGhost?.key !== key) {
           clearBuildingGhost();
-          const made = { key, obj: buildGhost(store.state, tool.kind, tool.house, tower, size) };
+          const made = { key, obj: buildGhost(store.state, tool.kind, tool.house, tower, size, at) };
           buildingGhost = made;
           // Drawing it before its shaders are ready would freeze the page: until then the footprint box stands alone.
           void prepare(made.obj).then(() => {
@@ -1739,7 +1744,6 @@ export function VillageView() {
       stopTreeLoad();
       stopBushLoad();
       closed = true;
-      stopLongHouseLoad();
       stopHallLoad();
       setPlantedTreeLibrary(null);
       setBushLibrary(null, map.seed ?? 1);

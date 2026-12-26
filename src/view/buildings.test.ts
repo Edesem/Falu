@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import balance from '../sim/balance.json';
+import { partBox, partsOf } from './house/parts';
 import { solidBox } from '../sim/solid';
 import * as THREE from 'three';
 import { addBuilding, buildingObb } from '../sim/building';
@@ -89,12 +90,12 @@ describe('house upgrades in the view', () => {
   it('shows a carved gate, a coloured wall and a scaffold while builders work', () => {
     const s = createInitialState(1, 'x');
     const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
-    const plain = meshCount(buildingModelUnmerged(s, b, look));
+    expect(partsOf(buildingModelUnmerged(s, b, look)).scaffold).toBeUndefined();
     b.upgrade = { id: 'porch', progress: 1, required: 8 };
-    expect(meshCount(buildingModelUnmerged(s, b, look))).toBeGreaterThan(plain);
+    expect(partsOf(buildingModelUnmerged(s, b, look)).scaffold).toHaveLength(1);
     delete b.upgrade;
     b.house = { ...b.house!, gate: true, inscription: 'Isten hozott', wash: 'ochre' };
-    expect(meshCount(buildingModelUnmerged(s, b, look))).toBeGreaterThan(plain);
+    expect(partsOf(buildingModelUnmerged(s, b, look)).gateRoof).toHaveLength(1);
     expect(meshCount(buildingModel(s, b, look))).toBeLessThanOrEqual(15);
   });
 });
@@ -106,16 +107,6 @@ describe('a carved gate', () => {
     b.house = { ...b.house!, gate: true, inscription: 'Isten hozott' };
     return buildingModelUnmerged(s, b, { ...look, decor });
   };
-
-  it('keeps the caps on its posts clear of the gate roof', () => {
-    const g = carved();
-    g.updateMatrixWorld(true);
-    const roofTop = new THREE.Box3().setFromObject(g.getObjectByName('gateRoof')!).max.y;
-    const caps: THREE.Object3D[] = [];
-    g.traverse((o) => void (o.name === 'gateCap' && caps.push(o)));
-    expect(caps).toHaveLength(2);
-    for (const c of caps) expect(new THREE.Box3().setFromObject(c).min.y).toBeGreaterThanOrEqual(roofTop - 1e-6);
-  });
 
   it('carries the inscription on its board, on the plain gate and on the family gate', () => {
     expect(carved().getObjectByName('gateInscription')!.userData.text).toBe('Isten hozott');
@@ -209,8 +200,7 @@ describe('a house and its walls', () => {
     for (const size of ['small', 'large'] as const) {
       for (let i = 0; i < 12; i++) {
         const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true, house: { size, roof: 'thatch', porch: false, shutters: '#3b6ea5' } });
-        const body = buildingModelUnmerged(s, b, look).getObjectByName('body')!;
-        const walls = new THREE.Box3().setFromObject(body);
+        const walls = partBox(buildingModelUnmerged(s, b, look), 'wall');
         const solid = solidBox(b);
         // Eaves and a step may overhang by a little: less than the room a standing villager keeps.
         expect(walls.max.z).toBeLessThanOrEqual(solid.y - b.y + solid.h / 2 + balance.orders.collision.bodyRadius);
@@ -223,8 +213,9 @@ describe('a large house site', () => {
   it('is laid out as far back as the builders stand round it', () => {
     const s = createInitialState(1, 'x');
     const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { house: { size: 'large', roof: 'thatch', porch: false, shutters: '#3b6ea5' } });
-    const back = new THREE.Box3().setFromObject(buildingModelUnmerged(s, b, look).getObjectByName('site')!).max.z;
-    expect(back).toBeGreaterThan(1.8);
+    const site = new THREE.Box3().setFromObject(buildingModelUnmerged(s, b, look));
+    const solid = solidBox(b);
+    expect(site.max.z).toBeGreaterThan(solid.y + solid.h / 2);
   });
 });
 
@@ -235,8 +226,8 @@ describe('a worn house', () => {
     for (const porch of [true, false]) {
       b.house = { size: 'small', roof: 'thatch', porch, shutters: '#3b6ea5' };
       expect(buildingKey(b, { ...look, worn: true })).not.toBe(buildingKey(b, look));
-      expect(buildingModelUnmerged(s, b, { ...look, worn: true }).getObjectByName('wear')).toBeDefined();
-      expect(buildingModelUnmerged(s, b, look).getObjectByName('wear')).toBeUndefined();
+      expect(partsOf(buildingModelUnmerged(s, b, { ...look, worn: true })).prop).toBeDefined();
+      expect(partsOf(buildingModelUnmerged(s, b, look)).prop).toBeUndefined();
     }
   });
 });

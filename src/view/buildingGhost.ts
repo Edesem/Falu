@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { calendarOf, type Season } from '../sim/calendar';
 import { BUILDING_SPECS, DEFAULT_HOUSE, type Building, type BuildingKind, type HouseOptions } from '../sim/map';
+import { plotWidthAt } from '../sim/building';
 import { localToWorld, type Obb } from '../sim/geom';
 import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
@@ -49,10 +50,11 @@ function ghostMaterial(m: THREE.Material): THREE.Material {
   return c;
 }
 
-/** A finished, empty building of this kind (with the tower and size of the one being moved) as a see-through model, made at the origin. Free it with `disposeGhost`. */
-export function buildGhost(s: GameState, kind: BuildingKind, house?: HouseOptions, tower?: Building['tower'], [w, h]: readonly [number, number] = BUILDING_SPECS[kind].size): THREE.Group {
-  const b: Building = { id: -1, kind, x: 0, y: 0, rot: 0, w, h, required: 1, progress: 1, done: true, house: kind === 'house' ? { ...DEFAULT_HOUSE, ...house } : undefined, tower };
+/** A finished, empty building of this kind (with the tower and size of the one being moved) as a see-through model, made at the origin. A house is laid out by where it will stand: `at`. Free it with `disposeGhost`. */
+export function buildGhost(s: GameState, kind: BuildingKind, house?: HouseOptions, tower?: Building['tower'], [w, h]: readonly [number, number] = BUILDING_SPECS[kind].size, at?: { x: number; y: number }): THREE.Group {
+  const b: Building = { id: -1, kind, x: at?.x ?? 0, y: at?.y ?? 0, rot: 0, w, h, required: 1, progress: 1, done: true, house: kind === 'house' ? { ...DEFAULT_HOUSE, ...house } : undefined, plotWidth: at && plotWidthAt(s, at), tower };
   const model = buildingModelUnmerged(s, b, { season: calendarOf(s.day).season, inhabited: false, festive: false, home: houseHome(s, b), stitchers: kind === 'embroideryWorkshop' ? villageStitchers(s) : undefined });
+  model.position.set(0, 0, 0);
   model.userData = {}; // no building id: the pointer must never pick the ghost
   model.traverse((o) => {
     markOverlay(o);

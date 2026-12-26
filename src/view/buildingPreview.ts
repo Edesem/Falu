@@ -4,6 +4,7 @@ import { isChurch } from '../sim/churches';
 import { createInitialState, type GameState } from '../sim/state';
 import { buildingModelUnmerged } from './buildings';
 import { BRIDGE_PICTURE } from './bridgeModel';
+import { housePicturesReady } from './house/surfaces';
 import { whenIdle } from './idle';
 import type { SignLook } from './villageSign';
 import { disposeInstances } from './disposeInstances';
@@ -107,6 +108,7 @@ async function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook, s
   const gl = getRenderer();
   if (!gl) return null;
   try {
+    if (kind === 'house' || kind === 'well' || kind === 'woodcutterHut') await housePicturesReady();
     world ??= createInitialState(1);
     // The sign carries the player's own village name and tier; everything else looks the same in any village.
     const s = sign ? { ...world, villageName: sign.name, progression: { ...world.progression, tier: sign.tier } } : world;

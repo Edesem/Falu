@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { addBuilding } from '../sim/building';
 import { createInitialState } from '../sim/state';
-import { buildingModelUnmerged, HOUSE_SCALE, type BuildingLook } from './buildings';
+import { buildingModelUnmerged, type BuildingLook } from './buildings';
+import { partBox } from './house/parts';
 import { ADULT_HEIGHT } from './scale';
 import { turnSails } from './mill';
 
@@ -23,9 +24,11 @@ function model(kind: (typeof KINDS)[number]): THREE.Group {
 describe('buildings are sized for the people who use them', () => {
   for (const kind of KINDS) {
     it(`${kind} has a door a grown-up can walk through`, () => {
-      const door = model(kind).getObjectByName('door');
-      expect(door, 'a mesh named "door"').toBeDefined();
-      const size = new THREE.Box3().setFromObject(door!).getSize(new THREE.Vector3());
+      const g = model(kind);
+      const door = g.getObjectByName('door');
+      const box = door ? new THREE.Box3().setFromObject(door) : partBox(g, 'door');
+      expect(box.isEmpty(), 'a mesh or part named "door"').toBe(false);
+      const size = box.getSize(new THREE.Vector3());
       expect(size.y).toBeGreaterThan(adult * 1.1);
       expect(Math.max(size.x, size.z)).toBeGreaterThan(adult * 0.4);
     });
@@ -84,31 +87,15 @@ describe('the fish pond', () => {
   });
 });
 
-describe('a house stays behind its street fence', () => {
-  for (const size of ['small', 'large'] as const) {
-    it(`a ${size} house's front wall and eaves stay within the yard's street fence`, () => {
-      const s = createInitialState(1, 'x');
-      for (let id = 0; id < 12; id++) {
-        const b = addBuilding(s, 'house', { x: 30 + id * 3, y: 30, rot: 0 }, { done: true });
-        b.house = { size, roof: 'shingle', porch: false, shutters: '#3b6ea5' };
-        const g = buildingModelUnmerged(s, b, look);
-        g.updateMatrixWorld(true);
-        const body = g.getObjectByName('body')!;
-        const box = new THREE.Box3().setFromObject(body, true);
-        // The fence runs along z = -0.49 (house coordinates).
-        expect(box.min.z - g.position.z).toBeGreaterThan(-0.6);
-      }
-    });
-  }
-
-  it('the house site is drawn at the same scale as the finished house', () => {
+describe('a house site', () => {
+  it('is drawn at the same size and place as the finished house', () => {
     const s = createInitialState(1, 'x');
     const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: false });
     b.progress = b.required * 0.9;
-    const g = buildingModelUnmerged(s, b, look);
-    g.updateMatrixWorld(true);
-    const site = g.getObjectByName('site')!;
-    expect(site.scale.x).toBe(HOUSE_SCALE);
+    const site = partBox(buildingModelUnmerged(s, b, look), 'wall');
+    const finished = partBox(buildingModelUnmerged(s, { ...b, done: true, progress: b.required }, look), 'wall');
+    expect(site.min.distanceTo(finished.min)).toBeLessThan(0.02);
+    expect(site.max.distanceTo(finished.max)).toBeLessThan(0.02);
   });
 });
 

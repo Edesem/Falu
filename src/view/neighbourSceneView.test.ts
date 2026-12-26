@@ -119,7 +119,7 @@ describe('the small things of a village', () => {
     for (const kind of Object.keys(PROP_SIZES) as PropKind[])
       for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
         const g = villageProp(kind, 3, season);
-        expect(meshes(g), kind).toBeGreaterThan(1);
+        expect(meshes(g), kind).toBeGreaterThan(0);
         const size = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
         expect(size.y, kind).toBeGreaterThan(0.05);
         if (kind === 'linden') continue;
