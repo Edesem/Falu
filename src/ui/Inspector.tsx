@@ -9,6 +9,7 @@ import { HUT_TAKES } from '../sim/orders';
 import { stoneInCircle } from '../sim/nodeWork';
 import { BUILDING_SPECS } from '../sim/map';
 import { canWork, jobsOpenTo, skillBonuses } from '../sim/jobs';
+import { BridgeCard } from './BridgeCard';
 import { Icon } from './icons';
 import { siteStatus, type SiteStatus } from '../sim/siteStatus';
 import { craftToday, craftWord } from '../sim/craft';
@@ -244,6 +245,7 @@ export function Inspector() {
       {b.kind === 'quarry' && b.done && stoneInCircle(state, b).length === 0 && <p>No stone is left in its circle: nothing more can be quarried here</p>}
       {b.kind === 'house' ? b.takeDown === undefined && <HouseCard state={state} house={b} /> : fam && <p>Home of the {fam.surname} family</p>}
       {b.done && isChurch(b.kind) && <TowerCard state={state} church={b} />}
+      {b.kind === 'bridge' && <BridgeCard bridge={b} />}
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
       {b.done && b.kind === 'vineyard' && <Vines state={state} vineyard={b} />}
@@ -253,7 +255,7 @@ export function Inspector() {
       {b.done && b.kind === 'pressHouse' && <p>The vintners' grapes are pressed here: without it there is no wine</p>}
       {b.done && <Intermediates state={state} kind={b.kind} />}
       {isDrawn(b.kind) && <FieldCard state={state} field={b} kind={b.kind} />}
-      {b.done && b.kind !== 'house' && !isDrawn(b.kind) && (
+      {b.done && b.kind !== 'house' && b.kind !== 'bridge' && !isDrawn(b.kind) && (
         <p>
           <button className="small" onClick={() => notify(game.dispatch({ type: 'rotateBuilding', buildingId: b.id, steps: -1 }))}>
             Turn left
@@ -263,7 +265,7 @@ export function Inspector() {
           </button>
         </p>
       )}
-      {b.done && !BUILDING_SPECS[b.kind].founding && !isDrawn(b.kind) && (
+      {b.done && !BUILDING_SPECS[b.kind].founding && b.kind !== 'bridge' && !isDrawn(b.kind) && (
         <p>
           <button
             className="small"
