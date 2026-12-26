@@ -9,7 +9,7 @@ import families from '../sim/families.json';
 import { addBuilding } from '../sim/building';
 import { BUILDING_SPECS } from '../sim/map';
 import { advanceDay } from '../sim/tick';
-import { openMarket } from '../sim/market';
+import { openMarket, tradeLeft } from '../sim/market';
 import { isMixedVillage } from '../sim/cultures';
 import { fortuneOf } from '../sim/fortune';
 import { GameProvider } from './useGame';
@@ -59,6 +59,43 @@ describe('MarketDay', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close market' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(store.speed).toBe('normal');
+  });
+});
+
+describe('MarketDay buying in bulk', () => {
+  const open = () => {
+    const store = new GameStore(village());
+    openMarket(store.state);
+    store.state.resources.coins = 5000;
+    store.state.resources.stone = 0;
+    return renderWith(<MarketDay />, store);
+  };
+
+  it('buys a bigger lot once one is picked, and keeps selling in tens', () => {
+    const store = open();
+    fireEvent.click(screen.getByRole('radio', { name: '50' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Buy 50 stone/ }));
+    expect(store.state.resources.stone).toBe(50);
+    expect(screen.getByRole('button', { name: /^Sell 10 stone/ })).toBeTruthy();
+  });
+
+  it('offers only what is left when that is less than the lot', () => {
+    const store = open();
+    act(() => {
+      store.dispatch({ type: 'trade', neighbour: 0, resource: 'stone', amount: 40 });
+    });
+    const left = tradeLeft(store.state, 0, 'stone', 'buy');
+    expect(left % 50).not.toBe(0);
+    fireEvent.click(screen.getByRole('radio', { name: '50' }));
+    for (let i = 0; i < Math.ceil(left / 50); i++) fireEvent.click(screen.getByRole('button', { name: /^Buy \d+ stone/ }));
+    expect(tradeLeft(store.state, 0, 'stone', 'buy')).toBe(0);
+  });
+
+  it('shows what is left to buy and to sell apart', () => {
+    open();
+    const row = screen.getByRole('row', { name: /^Stone/ });
+    expect(row.textContent).toMatch(/buy \d+/);
+    expect(row.textContent).toMatch(/sell \d+/);
   });
 });
 
@@ -233,7 +270,7 @@ describe('MarketDay readability', () => {
     const sell = () => within(dialog).getAllByRole('button', { name: /^Sell 10 food/ })[0];
     for (let k = 0; k < 4 && !(sell() as HTMLButtonElement).disabled; k++) fireEvent.click(sell());
     expect((sell() as HTMLButtonElement).disabled).toBe(true);
-    expect(within(dialog).getAllByText('0 left').length).toBe(1);
+    expect(within(dialog).getAllByText('sell 0').length).toBe(1);
   });
 
   it('keeps a notice line in the layout even when there is nothing to say', () => {

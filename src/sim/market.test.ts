@@ -14,6 +14,7 @@ const KNOWN = village().neighbours.map((n) => ({ ...n, fair: n.culture === 'saxo
 /** The day the market opens (calendar days count from 1). */
 const MARKET = balance.market.daysOfSeason[0] - 1;
 const LIMIT = balance.market.limitPerGood;
+const BUY_LIMIT = LIMIT * balance.market.buyLimitFactor;
 const D = balance.daysPerSeason;
 
 function runTo(s: GameState, day: number) {
@@ -181,9 +182,22 @@ describe('trade limits', () => {
     const s = village();
     runTo(s, MARKET);
     s.resources.coins = 1000;
-    for (let i = 0; i < LIMIT / 10; i++) expect(applyCommand(s, { type: 'trade', neighbour: 1, resource: 'reed', amount: 10 })).toBeNull();
+    for (let i = 0; i < BUY_LIMIT / 10; i++) expect(applyCommand(s, { type: 'trade', neighbour: 1, resource: 'reed', amount: 10 })).toBeNull();
     expect(applyCommand(s, { type: 'trade', neighbour: 1, resource: 'reed', amount: 10 })).toMatch(/no more/);
     expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'reed', amount: 10 })).toBeNull();
+  });
+
+  it('lets you buy more of a good than you can sell, each counted on its own', () => {
+    const s = village();
+    runTo(s, MARKET);
+    s.resources.coins = 2000;
+    s.resources.stone = 100;
+    expect(balance.market.buyLimitFactor).toBeGreaterThan(1);
+    expect(applyCommand(s, { type: 'trade', neighbour: 1, resource: 'stone', amount: -LIMIT })).toBeNull();
+    expect(applyCommand(s, { type: 'trade', neighbour: 1, resource: 'stone', amount: BUY_LIMIT })).toBeNull();
+    expect(tradeLeft(s, 1, 'stone', 'sell')).toBe(0);
+    expect(tradeLeft(s, 1, 'stone', 'buy')).toBe(0);
+    expect(tradeLeft(s, 0, 'stone', 'sell')).toBeGreaterThan(0);
   });
 });
 
@@ -266,10 +280,14 @@ describe('trade totals', () => {
     const s = village();
     runTo(s, MARKET);
     s.resources.coins = 500;
-    expect(tradeLeft(s, 1, 'food')).toBe(LIMIT);
+    expect(tradeLeft(s, 1, 'food', 'sell')).toBe(LIMIT);
+    expect(tradeLeft(s, 1, 'food', 'buy')).toBe(BUY_LIMIT);
     applyCommand(s, { type: 'trade', neighbour: 1, resource: 'food', amount: -10 });
-    expect(tradeLeft(s, 1, 'food')).toBe(LIMIT - 10);
-    expect(tradeLeft(s, 0, 'food')).toBe(LIMIT);
+    expect(tradeLeft(s, 1, 'food', 'sell')).toBe(LIMIT - 10);
+    expect(tradeLeft(s, 1, 'food', 'buy')).toBe(BUY_LIMIT);
+    applyCommand(s, { type: 'trade', neighbour: 1, resource: 'food', amount: 10 });
+    expect(tradeLeft(s, 1, 'food', 'buy')).toBe(BUY_LIMIT - 10);
+    expect(tradeLeft(s, 0, 'food', 'sell')).toBe(LIMIT);
   });
 });
 

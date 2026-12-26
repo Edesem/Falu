@@ -61,8 +61,9 @@ import { workBars } from './workBars';
 import { WorkBarSprites } from './workBarSprites';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
 import { PostFx } from './postFx';
-import { PHOTO_MIN_DISTANCE, photoRatio, photoSeason, photoTimeOfDay } from '../ui/photoSettings';
+import { PHOTO_MIN_DISTANCE, photoSeason, photoTimeOfDay } from '../ui/photoSettings';
 import { setPhotoCapture } from '../ui/photoCapture';
+import { photoShot } from './photoShot';
 import { markOverlay, seeAllLayers } from './aoLayer';
 import { lookParams } from './postLook';
 import { installShadeTint } from './shadeTint';
@@ -1708,28 +1709,22 @@ export function VillageView() {
       } else renderer.render(scene, camera);
       outline.render(renderer, outlined, camera);
     }
-    /** Draws one frame at PHOTO_SCALE times the view's size and saves it as a PNG; the view returns to its own resolution after. */
     setPhotoCapture((fileName) => {
-      const before = renderer.getPixelRatio();
-      const limit = renderer.capabilities.maxTextureSize;
+      const view = { renderer, width: mount.clientWidth, height: mount.clientHeight, pixelLook: graphics.settings.pixelLook, resize, render: renderFrame };
       try {
-        renderer.setPixelRatio(photoRatio(mount.clientWidth, mount.clientHeight, limit));
-        resize();
-        renderFrame();
-        renderer.domElement.toBlob((blob) => {
-          if (!blob) return uiRef.current.notify('The picture could not be saved.');
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = fileName;
-          a.click();
-          URL.revokeObjectURL(url);
-        }, 'image/png');
+        photoShot(view, (picture) =>
+          picture.toBlob((blob) => {
+            if (!blob) return uiRef.current.notify('The picture could not be saved.');
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            a.click();
+            URL.revokeObjectURL(url);
+          }, 'image/png'),
+        );
       } catch {
         uiRef.current.notify('The picture could not be saved.');
-      } finally {
-        renderer.setPixelRatio(before);
-        resize();
       }
     });
     animate();

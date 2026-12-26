@@ -109,7 +109,7 @@ describe('quality at market', () => {
     s.craft = { bread: 1 };
     s.resources.coins = 1000;
     openMarket(s);
-    const n = Math.min(10, tradeLeft(s, 0, 'bread'));
+    const n = Math.min(10, tradeLeft(s, 0, 'bread', 'sell'));
     expect(trade(s, 0, 'bread', n)).toBeNull();
     expect(storedCraft(s, 'bread')).toBe(0); // bought into an empty store: ordinary
     s.craft = { bread: 1 }; // even if it were masterly

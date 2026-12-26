@@ -124,7 +124,7 @@ describe('the market before and after finding a neighbour', () => {
     s.resources.wood = 100;
     expect(trade(s, 1, 'wood', -10)).toMatch(/no such neighbour/);
     expect(trade(s, 0, 'wood', -10)).toBeNull();
-    expect(tradeLeft(s, 0, 'wood')).toBe(balance.market.limitPerGood - 10);
+    expect(tradeLeft(s, 0, 'wood', 'sell')).toBe(balance.market.limitPerGood - 10);
   });
 
   it('never takes more than the day total, though more villages are found while it is open', () => {
@@ -135,14 +135,14 @@ describe('the market before and after finding a neighbour', () => {
     s.resources.wood = 200;
     for (const i of [0, 1, 2]) expect(trade(s, i, 'wood', -20)).toBeNull();
     for (const i of [3, 4, 5]) find(s, i);
-    for (const i of [3, 4, 5]) expect(tradeLeft(s, i, 'wood')).toBe(0);
-    expect(tradeLeft(s, 3, 'stone')).toBeGreaterThan(0);
+    for (const i of [3, 4, 5]) expect(tradeLeft(s, i, 'wood', 'sell')).toBe(0);
+    expect(tradeLeft(s, 3, 'stone', 'sell')).toBeGreaterThan(0);
   });
 
   it('takes more of a good the more villages are known, up to the same total', () => {
     const s = createInitialState(17);
     openMarket(s);
-    const total = () => foundNeighbours(s).reduce((t, i) => t + tradeLeft(s, i, 'wood'), 0);
+    const total = () => foundNeighbours(s).reduce((t, i) => t + tradeLeft(s, i, 'wood', 'sell'), 0);
     const totals = s.neighbours.map((_, i) => {
       find(s, i);
       return total();

@@ -115,9 +115,9 @@ describe('a fair at home', () => {
     expect(s.market).toMatchObject({ open: true, day: FAIR(3), fair: true });
     expect(s.resources.coins - twin.resources.coins).toBeCloseTo(3 * R.host.feePerVillage);
     expect(s.renown - twin.renown).toBe(R.host.renown);
-    const doubled = tradeLeft(s, 0, 'food');
+    const doubled = tradeLeft(s, 0, 'food', 'sell');
     s.market!.fair = false;
-    expect(doubled).toBe(R.host.limitFactor * tradeLeft(s, 0, 'food'));
+    expect(doubled).toBe(R.host.limitFactor * tradeLeft(s, 0, 'food', 'sell'));
     expect(s.regional!.hosted).toBe(1);
     run(s, 1);
     expect(s.regional!.hosted).toBe(1);

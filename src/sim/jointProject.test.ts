@@ -41,6 +41,12 @@ const built = () => {
   return s;
 };
 
+/** Has stall `i` already bought `n` food from the village today. */
+function setSold(s: GameState, i: number, n: number): void {
+  s.market!.neighbours[i].traded = { food: n };
+  s.market!.neighbours[i].sold = { food: n };
+}
+
 describe('which project', () => {
   it('is a bridge where a river lies between, a road otherwise, a creek being no river', () => {
     const s = village();
@@ -128,13 +134,13 @@ describe('a finished road at market', () => {
     const road = built();
     openMarket(road);
     for (const good of ['food', 'wood']) {
-      expect(tradeLeft(road, 0, good)).toBe(tradeLeft(bare, 0, good) + J.extraTrade);
-      expect(tradeLeft(road, 1, good)).toBe(tradeLeft(bare, 1, good));
+      expect(tradeLeft(road, 0, good, 'sell')).toBe(tradeLeft(bare, 0, good, 'sell') + J.extraTrade);
+      expect(tradeLeft(road, 1, good, 'sell')).toBe(tradeLeft(bare, 1, good, 'sell'));
     }
     // The extra is on top of the day's total: the others' being used up does not eat into it.
-    road.market!.neighbours[1].traded.food = tradeLeft(road, 1, 'food');
-    road.market!.neighbours[2].traded.food = tradeLeft(road, 2, 'food');
-    expect(tradeLeft(road, 0, 'food')).toBe(tradeLeft(bare, 0, 'food') + J.extraTrade);
+    setSold(road, 1, tradeLeft(road, 1, 'food', 'sell'));
+    setSold(road, 2, tradeLeft(road, 2, 'food', 'sell'));
+    expect(tradeLeft(road, 0, 'food', 'sell')).toBe(tradeLeft(bare, 0, 'food', 'sell') + J.extraTrade);
   });
 
   it('keeps its extra to its own stall when a village found late shrinks the shares', () => {
@@ -142,18 +148,18 @@ describe('a finished road at market', () => {
     delete s.neighbours[2].foundOn;
     openMarket(s);
     // Both known stalls trade all of the shared total, the road's extra untouched.
-    s.market!.neighbours[0].traded.food = 0;
-    s.market!.neighbours[1].traded.food = tradeLeft(s, 1, 'food');
+    setSold(s, 0, 0);
+    setSold(s, 1, tradeLeft(s, 1, 'food', 'sell'));
     s.neighbours[2].foundOn = s.day;
     const limits = tradeLimits(s.neighbours);
-    const shared = Math.max(0, limits.reduce((a, b) => a + b, 0) - s.market!.neighbours[1].traded.food!);
-    expect(tradeLeft(s, 2, 'food')).toBe(Math.min(limits[2], shared));
+    const shared = Math.max(0, limits.reduce((a, b) => a + b, 0) - s.market!.neighbours[1].sold!.food!);
+    expect(tradeLeft(s, 2, 'food', 'sell')).toBe(Math.min(limits[2], shared));
     // What the road stall trades over its extra is shared trade, and once that is gone only the extra is left to it.
-    s.market!.neighbours[0].traded.food = shared + J.extraTrade;
-    expect(tradeLeft(s, 2, 'food')).toBe(0);
-    s.market!.neighbours[0].traded.food = 0;
-    s.market!.neighbours[2].traded.food = tradeLeft(s, 2, 'food');
-    expect(tradeLeft(s, 0, 'food')).toBeGreaterThanOrEqual(J.extraTrade);
+    setSold(s, 0, shared + J.extraTrade);
+    expect(tradeLeft(s, 2, 'food', 'sell')).toBe(0);
+    setSold(s, 0, 0);
+    setSold(s, 2, tradeLeft(s, 2, 'food', 'sell'));
+    expect(tradeLeft(s, 0, 'food', 'sell')).toBeGreaterThanOrEqual(J.extraTrade);
   });
 
   it('still never pays for buying and selling straight back', () => {

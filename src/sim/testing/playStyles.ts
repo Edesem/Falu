@@ -72,7 +72,7 @@ function plantAround(s: GameState, n: number): void {
 /** Trades one lot with whoever offers the best price, and returns the coins that changed hands (none when nobody will). */
 function tradeLot(s: GameState, good: Good, side: 'buy' | 'sell'): number {
   const offers = foundNeighbours(s)
-    .filter((i) => tradeLeft(s, i, good) >= LOT)
+    .filter((i) => tradeLeft(s, i, good, side) >= LOT)
     .map((i) => ({ i, value: tradeValue(s, neighbourToday(s, i), good, side, LOT) }))
     .sort((a, b) => (side === 'sell' ? b.value - a.value : a.value - b.value));
   const amount = side === 'sell' ? -LOT : LOT;

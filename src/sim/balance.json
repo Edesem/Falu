@@ -1027,6 +1027,7 @@
     "poorSeason": { "chance": 0.2, "fromSeason": 4, "sellDrop": 0.1, "romaExtraDrop": 0.15 },
     "band": { "coins": 20, "days": 2 },
     "limitPerGood": 20,
+    "buyLimitFactor": 3,
     "sellDropPerUnit": 0.01,
     "glutStart": 0.7,
     "glutDrop": 0.4,
