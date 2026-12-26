@@ -10,6 +10,7 @@ import { OVERLAY_LAYER } from './aoLayer';
 import type { LookParams } from './postLook';
 import { sunOnScreen } from './postLook';
 import { PALETTE } from '../ui/mapPixels';
+import { FrameMirror } from './waterReflection';
 
 export { markOverlay, OVERLAY_LAYER, seeAllLayers } from './aoLayer';
 
@@ -477,18 +478,28 @@ export class AoPass extends GTAOPass {
 
 /**
  * Draws the world (everything but the overlays, which OverlayPass adds after the occlusion) and notes which
- * target's depth texture holds this frame's depth (the composer alternates targets).
+ * target's depth texture holds this frame's depth (the composer alternates targets). Meanwhile the other target still
+ * holds the frame before, which the water mirrors.
  */
 export class ScenePass extends RenderPass {
   readonly depth = { value: null as THREE.Texture | null };
+  private readonly mirror = new FrameMirror();
+
+  override setSize(): void {
+    this.mirror.forget();
+  }
+
   override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
     const layers = this.camera.layers.mask;
     this.camera.layers.disable(OVERLAY_LAYER);
+    this.mirror.show(readBuffer);
     try {
       super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
     } finally {
       this.camera.layers.mask = layers;
+      this.mirror.hide();
     }
+    this.mirror.remember(readBuffer, this.camera as THREE.PerspectiveCamera);
     this.depth.value = readBuffer.depthTexture;
   }
 }

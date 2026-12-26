@@ -336,7 +336,7 @@ function Settings({ back }: { back: () => void }) {
         )}
         <section aria-label="Graphics">
           <h3>Graphics</h3>
-          <SwitchRow label="Lighting effects" name="Lighting effects" hint="Bloom, sun haze and colour grading. Turn off on slower machines." on={fx.effects} onToggle={() => graphics.set({ ...fx, effects: !fx.effects })} />
+          <SwitchRow label="Lighting effects" name="Lighting effects" hint="Bloom, sun haze, colour grading and reflections in the water. Turn off on slower machines." on={fx.effects} onToggle={() => graphics.set({ ...fx, effects: !fx.effects })} />
           <SwitchRow label="Pixel look" name="Pixel look" hint="Draws the village like the menus: big square pixels, the map's colours and dark outlines. Colours and outlines need lighting effects on." on={fx.pixelLook} onToggle={() => graphics.set({ ...fx, pixelLook: !fx.pixelLook })} />
           <PictureChoices />
         </section>
