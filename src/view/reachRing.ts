@@ -44,7 +44,8 @@ function lay(mesh: THREE.Mesh, map: GameMap, at: { x: number; y: number }, from:
 
 /** The circle on the ground showing what a building will work, shown while it is being placed. */
 export function createReachRing() {
-  const fill = band(8, 0.14, true);
+  // Rows enough for the widest circle, the woodcutters', to follow the hills.
+  const fill = band(16, 0.14, true);
   // The rim shows through trees and rocks, so the whole circle can be read.
   const rim = band(1, 0.85, false);
   const group = new THREE.Group();

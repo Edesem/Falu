@@ -415,7 +415,8 @@
       },
       "buildPoints": 90,
       "size": [1.5, 1.5],
-      "rule": "nearForest",
+      "rule": "amongTrees",
+      "walls": [0.66, 0.75],
       "jobs": {
         "woodcutter": 3
       },
@@ -1237,11 +1238,9 @@
       "sheep": 0.3
     },
     "reach": {
-      "forest": 1.5,
       "pond": 1.5,
       "street": 1.2
     },
-    "nearForestTrees": 3,
     "plot": {
       "cost": { "wood": 5 },
       "buildPoints": 30,

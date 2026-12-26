@@ -111,9 +111,10 @@ function place(s: GameState, kind: BuildingKind): void {
   // A pose that looks free can still be refused once snapped to the street: skip it and take the next nearest.
   const tried: [number, number][] = [];
   for (let attempt = 0; attempt < 12; attempt++) {
-    // A quarry fits anywhere, but is only worth building where there is stone.
-    const rock = kind === 'quarry' ? s.nodes.filter((n) => n.kind === 'outcrop').sort((a, b) => Math.hypot(a.x - house.x, a.y - house.y) - Math.hypot(b.x - house.x, b.y - house.y))[0] : undefined;
-    const pose = findPose(s, kind, { near: rock ? [rock.x, rock.y] : [house.x, house.y], step: 1, not: (p) => tried.some(([x, y]) => Math.hypot(p.x - x, p.y - y) < 1.5) });
+    // A quarry and a woodcutter's hut fit anywhere open, but are only worth building by what they work.
+    const by = { quarry: 'outcrop', woodcutterHut: 'tree' }[kind as string];
+    const worked = by ? s.nodes.filter((n) => n.kind === by).sort((a, b) => Math.hypot(a.x - house.x, a.y - house.y) - Math.hypot(b.x - house.x, b.y - house.y))[0] : undefined;
+    const pose = findPose(s, kind, { near: worked ? [worked.x, worked.y] : [house.x, house.y], step: 1, not: (p) => tried.some(([x, y]) => Math.hypot(p.x - x, p.y - y) < 1.5) });
     if (!pose) break;
     if (!applyCommand(s, { type: 'placeBuilding', kind, x: pose.x, y: pose.y, rot: pose.rot })) return;
     tried.push([pose.x, pose.y]);
