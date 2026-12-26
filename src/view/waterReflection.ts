@@ -101,12 +101,14 @@ vec4 faluScenery(vec3 from, vec3 dir) {
       }
       // The farther behind an edge it slipped, the less we know of what is really there.
       float sure = 1.0 - smoothstep(DEEP * 0.4, DEEP, faluBehind(from + dir * b, uv));
-      // Fades towards the picture's edge, past which nothing is known.
-      vec2 rim = smoothstep(vec2(0.0), vec2(0.08), min(uv, 1.0 - uv));
-      // Five reads a little apart, softer the farther away: moving water shows no single leaves.
-      vec2 blur = vec2(textureSize(faluFrame, 0).y) / vec2(textureSize(faluFrame, 0)) * (0.002 + 0.0006 * min(b, 6.0));
-      vec3 sum = faluSeen(uv) * 2.0 + faluSeen(uv + blur) + faluSeen(uv - blur) + faluSeen(uv + blur * vec2(1.0, -1.0)) + faluSeen(uv + blur * vec2(-1.0, 1.0));
-      return vec4(sum / 6.0, rim.x * rim.y * sure);
+      if (sure > 0.0) {
+        // Fades towards the picture's edge, past which nothing is known.
+        vec2 rim = smoothstep(vec2(0.0), vec2(0.08), min(uv, 1.0 - uv));
+        // Five reads a little apart, softer the farther away: moving water shows no single leaves.
+        vec2 blur = vec2(textureSize(faluFrame, 0).y) / vec2(textureSize(faluFrame, 0)) * (0.002 + 0.0006 * min(b, 6.0));
+        vec3 sum = faluSeen(uv) * 2.0 + faluSeen(uv + blur) + faluSeen(uv - blur) + faluSeen(uv + blur * vec2(1.0, -1.0)) + faluSeen(uv + blur * vec2(-1.0, 1.0));
+        return vec4(sum / 6.0, rim.x * rim.y * sure);
+      }
     }
     t = next;
     stride *= 1.25;

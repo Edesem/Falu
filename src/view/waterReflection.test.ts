@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FrameMirror, mirroredFrame } from './waterReflection';
+import { FrameMirror, mirroredFrame, SCENERY } from './waterReflection';
 
 const target = (size = 4) => {
   const t = new THREE.WebGLRenderTarget(size, size);
@@ -61,5 +61,11 @@ describe('the frame the water mirrors', () => {
     mirror.forget();
     mirror.show(target());
     expect(mirroredFrame.faluFrameReady.value).toBe(0);
+  });
+});
+
+describe('the search for mirrored scenery', () => {
+  it('goes on past something in the foreground it only slipped behind, to the scenery beyond', () => {
+    expect(SCENERY).toMatch(/if \(sure > 0\.0\) \{[^}]*return vec4\(sum/);
   });
 });
