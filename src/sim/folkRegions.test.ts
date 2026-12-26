@@ -97,9 +97,10 @@ describe('a village in a region', () => {
   ] as const)('gathers a %s by hand at the factor of the work it is (%s, %s)', (kind, job, region) => {
     const plain = farming(undefined);
     const there = farming(region);
+    const spot = { x: 1, y: 1 };
     there.s.day = plain.s.day = dayIn('spring');
     const k = job ? folkRegionYield(there.s, job, 'spring') : 1;
-    expect(gatherRate(there.s, there.v, kind)).toBeCloseTo(gatherRate(plain.s, plain.v, kind) * k);
+    expect(gatherRate(there.s, there.v, kind, spot)).toBeCloseTo(gatherRate(plain.s, plain.v, kind, spot) * k);
   });
 
   it("burns more wood in a harder winter, and counts it in the winter's need", () => {

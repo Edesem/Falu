@@ -75,6 +75,17 @@ describe('forestOutlook', () => {
     expect(o.seasonsLeft).toBeLessThan(1);
   });
 
+  it('counts spruce as going sooner than the same wood in oak', () => {
+    const outlook = (treeLine: number) => {
+      const s = game([{ id: 1, x: 10, y: 11, amount: 20 }], 1);
+      s.map.treeLine = treeLine;
+      return forestOutlook(s)!;
+    };
+    const [oak, spruce] = [outlook(1000), outlook(-1000)];
+    expect(spruce.cutPerYear).toBeCloseTo(oak.cutPerYear * T.spruce.chopSpeed);
+    expect(spruce.seasonsLeft).toBeCloseTo(oak.seasonsLeft / T.spruce.chopSpeed);
+  });
+
   it('runs out sooner the faster it is cut, whatever stands there', () => {
     const one = forestOutlook(game([{ id: 1, x: 10, y: 11, amount: 30 }], 1))!;
     const two = forestOutlook(game([{ id: 1, x: 10, y: 11, amount: 30 }], 2))!;

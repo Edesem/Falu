@@ -119,9 +119,11 @@ function boxWithin(inner: Obb, outer: Obb): boolean {
   return obbCorners(inner).every((c) => pointInObb(c, grown));
 }
 
+const isRock = (n: GameNode) => n.kind === 'stone' || n.kind === 'outcrop';
+
 /** Whether a node stops buildings: stones and outcrops always, trees always, bushes unless they are bare. */
 function blocks(n: GameNode): boolean {
-  return n.kind === 'stone' || n.kind === 'outcrop' || !isBareBush(n);
+  return isRock(n) || !isBareBush(n);
 }
 
 /** Does the box lie in the lake, a river or a creek (or touch it)? */
@@ -207,6 +209,8 @@ function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site'
   for (const n of state.nodes) {
     const r = PL.nodeRadius[n.kind];
     if (n.x < box.minX - r || n.x > box.maxX + r || n.y < box.minY - r || n.y > box.maxY + r) continue;
+    // A quarry goes right down among the rocks it is to work.
+    if (rule === 'onStone' && isRock(n)) continue;
     if (blocks(n) && obbCircleOverlap(o, [n.x, n.y], r)) return nodeInTheWay(n);
   }
   return null;
@@ -294,6 +298,7 @@ function ruleProblem(state: GameState, kind: BuildingKind, pose: Pose, o: Obb = 
   const spec = BUILDING_SPECS[kind];
   switch (spec.rule) {
     case 'open':
+    case 'onStone':
       return null;
     case 'onClay': {
       const corners = obbCorners(o);
@@ -310,8 +315,6 @@ function ruleProblem(state: GameState, kind: BuildingKind, pose: Pose, o: Obb = 
       return distanceToPond(state, o) <= PL.reach.pond ? null : NOT_BY_WATER;
     case 'nearStreet':
       return state.map.paths.some((p) => obbPolylineDistance(o, pathSamples(p)) <= PL.reach.street) ? null : 'Must be next to the street';
-    case 'nearOutcrop':
-      return state.nodes.some((n) => n.kind === 'outcrop' && obbCircleOverlap(o, [n.x, n.y], PL.reach.outcrop)) ? null : 'Must be next to a rock outcrop';
     case 'plot': {
       const plot = state.plots.find((p) => boxWithin(o, p));
       if (!plot) return 'Must go at the front of a house plot';
@@ -391,7 +394,6 @@ function searchBounds(state: GameState, kind: BuildingKind): Aabb {
   if (spec.rule === 'onClay') [points, margin] = [regionPoints('clay'), 0];
   else if (spec.rule === 'nearPond') [points, margin] = [waterPoints(), PL.reach.pond + reach + 1];
   else if (spec.rule === 'nearStreet') [points, margin] = [state.map.paths.flatMap((p) => pathSamples(p)), PL.reach.street + reach];
-  else if (spec.rule === 'nearOutcrop') [points, margin] = [state.nodes.filter((n) => n.kind === 'outcrop').map((n): Pt => [n.x, n.y]), PL.reach.outcrop + reach];
   else return whole;
   return points.length ? around(points, margin) : { minX: 1, minY: 1, maxX: 0, maxY: 0 };
 }
@@ -510,9 +512,9 @@ export function* searchSpots(state: GameState, kinds: readonly BuildingKind[], p
     if (found === undefined) {
       probe?.onScan?.(kind);
       found = yield* fits(kind, PL.lattice);
-      // A narrow site (a clay patch, the gap beside an outcrop) can fall between the coarse lattice's points: look finer.
+      // A narrow site (a clay patch) can fall between the coarse lattice's points: look finer.
       const rule = BUILDING_SPECS[kind].rule;
-      if (!found && (rule === 'onClay' || rule === 'nearOutcrop')) found = yield* fits(kind, PL.fineLattice);
+      if (!found && rule === 'onClay') found = yield* fits(kind, PL.fineLattice);
       memo.found.set(kind, { forest, value: found });
     }
     result[kind] = found;

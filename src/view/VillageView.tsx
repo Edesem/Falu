@@ -39,6 +39,7 @@ import { floatWarnings } from './houseWarnings';
 import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
 import { applyCameraView, applyFigureViews, cameraView, figureViews } from './viewSnapshot';
+import { createReachRing } from './reachRing';
 import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
 import { isMature } from '../sim/vintage';
 import { villageStitchers } from './embroideredGoods';
@@ -410,7 +411,7 @@ export function VillageView() {
     void longHouseLoad
       .catch(() => undefined)
       .then(async () => {
-        for (const tool of [hover, ghost, brush.group, buildCamp(), vineSlopes.group, geese.group, fieldShaders(), dressGreen('midsummer', {}), dressGreen('stMartin', {}), dressGreen('may', {})]) await prepare(tool);
+        for (const tool of [hover, ghost, createReachRing().group, brush.group, buildCamp(), vineSlopes.group, geese.group, fieldShaders(), dressGreen('midsummer', {}), dressGreen('stMartin', {}), dressGreen('may', {})]) await prepare(tool);
         await warmUpBuildings(store.state, prepare, () => closed);
         if (!closed) warmUpPreviews();
       });
@@ -469,6 +470,9 @@ export function VillageView() {
     markOverlay(ghost);
     ghost.visible = false;
     scene.add(ghost);
+    // The circle a quarry will mine, shown while it is being placed.
+    const reach = createReachRing();
+    scene.add(reach.group);
     // A see-through copy of the building being placed, so the player sees what it will look like, not only its footprint.
     let buildingGhost: { key: string; obj: THREE.Group } | null = null;
     const clearBuildingGhost = () => {
@@ -766,7 +770,7 @@ export function VillageView() {
         const planted = n.kind === 'tree' && n.plantedOn !== undefined;
         if (n.kind !== 'bush' && !planted) continue;
         bushesLeft.add(n.id);
-        const key = planted ? plantedKey(s.day, n) : bushKey(s.day, n);
+        const key = planted ? plantedKey(s.day, n, s.map) : bushKey(s.day, n);
         const old = bushMeshes.get(n.id);
         if (old?.key === key) continue;
         if (old) bushes.remove(old.obj);
@@ -1011,6 +1015,7 @@ export function VillageView() {
       if (!at || !tool || tool.type === 'path' || tool.type === 'field') {
         hover.visible = false;
         ghost.visible = false;
+        reach.hide();
         if (buildingGhost) buildingGhost.obj.visible = false;
         renderer.domElement.title = '';
         return;
@@ -1018,6 +1023,7 @@ export function VillageView() {
       if (tool.type === 'remove') {
         hover.visible = false;
         ghost.visible = false;
+        reach.hide();
         if (buildingGhost) buildingGhost.obj.visible = false;
         renderer.domElement.style.cursor = removeTarget(store.state, at[0], at[1]) ? 'pointer' : '';
         renderer.domElement.title = '';
@@ -1029,6 +1035,8 @@ export function VillageView() {
       seatBox(hover, preview.box);
       ghost.visible = !!preview.ghost;
       if (preview.ghost) seatBox(ghost, preview.ghost);
+      if (preview.reach) reach.show(store.state.map, preview.box, preview.reach);
+      else reach.hide();
       if (tool.type === 'building') {
         const moving = store.state.buildings.find((b) => b.id === tool.moving);
         const tower = moving?.tower;
@@ -1388,6 +1396,7 @@ export function VillageView() {
         uiRef.current.setTool(null);
         hover.visible = false;
         ghost.visible = false;
+        reach.hide();
         renderer.domElement.title = '';
       }
       if (e.key === 'Shift') brush.setStraight(e.type === 'keydown');

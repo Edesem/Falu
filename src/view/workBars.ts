@@ -2,16 +2,19 @@ import balance from '../sim/balance.json';
 import { openSites } from '../sim/sites';
 import { gatherable, type GameNode } from '../sim/nodes';
 import type { GameState } from '../sim/state';
+import type { GameMap } from '../sim/map';
+import { treeTraits } from '../sim/treeSpecies';
 
 /**
  * What a fresh node of this kind holds. Sheep and stones remember it (`full`); a stone from an older save is guessed
  * from what is left: more than a small stone's worth means a boulder. A tree's bar shows how much
  * of a full tree's wood is left in it.
  */
-export function nodeFullAmount(n: Pick<GameNode, 'kind' | 'amount' | 'full'>): number {
+export function nodeFullAmount(n: Pick<GameNode, 'kind' | 'amount' | 'full'> & { x?: number; y?: number }, map?: GameMap): number {
   const N = balance.nodes;
   if (n.kind === 'sheep') return n.full ?? n.amount;
   if (n.kind === 'stone') return n.full ?? (n.amount > N.stone.small ? N.stone.boulder : N.stone.small);
+  if (n.kind === 'tree' && map && n.x !== undefined && n.y !== undefined) return treeTraits(map, { x: n.x, y: n.y }).amount;
   return N[n.kind].amount;
 }
 
@@ -59,7 +62,7 @@ export function workBars(s: GameState, walking: (villagerId: number) => boolean 
   for (const id of worked) {
     const node = found.get(id);
     if (!node || !gatherable(s, node)) continue;
-    bars.push({ nodeId: node.id, x: node.x, y: node.y, left: Math.max(0, Math.min(1, node.amount / nodeFullAmount(node))) });
+    bars.push({ nodeId: node.id, x: node.x, y: node.y, left: Math.max(0, Math.min(1, node.amount / nodeFullAmount(node, s.map))) });
   }
   return [...bars, ...sites];
 }

@@ -35,12 +35,16 @@ describe('inspecting a node', () => {
     expect(screen.getByText(/12 stone left/)).toBeTruthy();
   });
 
-  it('shows a part-cut tree as a tree with what is left of it', () => {
+  it.each([
+    ['Oak', 1000],
+    ['Spruce', -1000],
+  ])('names a part-cut tree by its species (%s) with what is left of it', (name, treeLine) => {
     const store = new GameStore();
+    store.state.map.treeLine = treeLine;
     const tree = store.state.nodes.find((n) => n.kind === 'tree')!;
     tree.amount = 12;
     show(store, { type: 'node', id: tree.id });
-    expect(screen.getByRole('heading', { name: 'Tree' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name })).toBeTruthy();
     expect(screen.getByText(/12 wood left/)).toBeTruthy();
   });
 
@@ -116,5 +120,24 @@ describe('inspecting a villager who is gathering', () => {
     who.carrying = { resource: 'wood', amount: 0.6 };
     show(store, { type: 'villager', id: who.id });
     expect(screen.queryByText(/Carrying/)).toBeNull(); // less than a unit is not worth a line
+  });
+});
+
+describe('inspecting a quarry', () => {
+  const withQuarry = (stones: number) => {
+    const store = new GameStore();
+    store.state.nodes = stones ? [{ id: 1, kind: 'stone', x: 12, y: 10, amount: stones }] : [];
+    store.state.buildings.push({ id: 901, kind: 'quarry', x: 10, y: 10, w: 1.7, h: 1.7, rot: 0, progress: 1, required: 1, done: true });
+    show(store, { type: 'building', id: 901 });
+  };
+
+  it('says nothing more can be quarried when no stone is left in its circle', () => {
+    withQuarry(0);
+    expect(screen.getByText(/nothing more can be quarried here/)).toBeTruthy();
+  });
+
+  it('says nothing of that while there is stone', () => {
+    withQuarry(5);
+    expect(screen.queryByText(/nothing more can be quarried here/)).toBeNull();
   });
 });

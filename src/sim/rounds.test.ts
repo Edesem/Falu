@@ -49,6 +49,22 @@ function watch(s: GameState, to: number, look: () => void = () => {}): GameStore
 const dist = (a: [number, number], b: { x: number; y: number }) => Math.hypot(a[0] - b.x, a[1] - b.y);
 
 describe('a woodcutter at work', () => {
+  it('gets more wood off spruce than off oak in a watched day', () => {
+    const day = (treeLine: number) => {
+      const { s } = setup('woodcutter');
+      s.map.treeLine = treeLine;
+      const standing = () => s.nodes.reduce((sum, n) => sum + n.amount, 0);
+      const before = standing();
+      const usual = quota(s, 'wood');
+      watch(s, 0.9);
+      return { got: before - standing(), usual };
+    };
+    const [oak, spruce] = [day(1000), day(-1000)];
+    expect(oak.got).toBeCloseTo(oak.usual);
+    expect(spruce.got).toBeCloseTo(spruce.usual);
+    expect(spruce.got / oak.got).toBeCloseTo(balance.nodes.tree.spruce.chopSpeed);
+  });
+
   it('walks to a tree near the hut and chops it while the day runs', () => {
     const { s, who, tree } = setup('woodcutter');
     let chopping = 0;

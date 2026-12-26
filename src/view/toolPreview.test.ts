@@ -107,3 +107,12 @@ describe('moving a building that is smaller than they are built today', () => {
     expect(preview().w).toBe(3);
   });
 });
+
+describe('toolPreview for a quarry', () => {
+  it('gives the circle it will mine, centred on the box, and none for other buildings', () => {
+    const s = bareWorld();
+    const quarry = toolPreview(s, { type: 'building', kind: 'quarry', rot: 0 }, 15, 8)!;
+    expect(quarry.reach).toBe(BUILDING_SPECS.quarry.radius);
+    expect(toolPreview(s, { type: 'building', kind: 'field', rot: 0 }, 15, 8)!.reach).toBeUndefined();
+  });
+});

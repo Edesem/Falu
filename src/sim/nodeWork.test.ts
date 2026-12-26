@@ -12,7 +12,7 @@ function reference(state: GameState, job: WorkJob): GameNode[] {
   const huts = state.buildings.filter((b) => b.kind === spec.building && b.done);
   const near = (n: GameNode) => Math.min(...huts.map((b) => Math.hypot(n.x - b.x, n.y - b.y)));
   return state.nodes
-    .filter((n) => n.kind === spec.kind && gatherable(state, n))
+    .filter((n) => spec.kinds.includes(n.kind) && gatherable(state, n))
     .map((n) => ({ n, d: huts.length ? near(n) : Infinity }))
     .filter(({ d }) => d <= radius)
     .sort((a, b) => a.d - b.d || a.n.id - b.n.id)

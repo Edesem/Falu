@@ -486,8 +486,8 @@
       },
       "buildPoints": 90,
       "size": [1.7, 1.7],
-      "rule": "nearOutcrop",
-      "radius": 4,
+      "rule": "onStone",
+      "radius": 5,
       "jobs": {
         "miner": 3
       }
@@ -1049,6 +1049,7 @@
       "minHarvest": 1,
       "spacing": 0.7,
       "matureStock": 10,
+      "spruce": { "amount": 22, "chopSpeed": 1.25, "cuttableYears": 0.25 },
       "warnSeasons": 4
     },
     "plant": {
@@ -1238,8 +1239,7 @@
     "reach": {
       "forest": 1.5,
       "pond": 1.5,
-      "street": 1.2,
-      "outcrop": 1.5
+      "street": 1.2
     },
     "nearForestTrees": 3,
     "plot": {

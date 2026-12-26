@@ -101,7 +101,7 @@ export function placedSpinners(state: GameState, job: 'spinner' | 'woolSpinner' 
 
 /** The log line for a hut job whose last node in reach has just been used up. */
 const NOTHING_LEFT: Partial<Record<WorkJob, string>> = {
-  miner: 'The miners have nothing left in reach. Build a quarry by other rocks, or give them other work.',
+  miner: 'The miners have nothing left in reach. Build a quarry by other stones, or give them other work.',
   woodcutter: 'The woodcutters have nothing left in reach to cut. Plant saplings, build a hut by another wood, or give them other work.',
   gatherer: 'The gatherers have nothing left in reach to pick. Build a hut by other bushes, or give them other work.',
 };
@@ -186,7 +186,7 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
     // No more is taken than the stores have room for, so nothing is felled only to be thrown away.
     const room = Math.max(0, storageCap(state) - state.resources[r] - (out[r] ?? 0));
     const had = apply && nodesInReach(state, job).length > 0;
-    const got = room > 0 ? drawFromNodes(state, job, Math.min(want, room), apply) : 0;
+    const got = room > 0 ? drawFromNodes(state, job, want, apply, room) : 0;
     if (got > 0) out[r] = (out[r] ?? 0) + got;
     // Said on the day the work itself uses up the last node in reach (not when a season hides them).
     if (had && nodesInReach(state, job).length === 0) noteNothingLeft(state, job);

@@ -13,6 +13,7 @@ import { anyTreeWithin } from './nodeIndex';
 import { isOpenGround, treesNear } from './world';
 import { forestCells, inClearing } from './terrain';
 import type { GameState, Resource } from './state';
+import { treeTraits } from './treeSpecies';
 
 export type NodeKind = 'tree' | 'stone' | 'bush' | 'outcrop' | 'sheep';
 
@@ -131,7 +132,7 @@ export function generateNodes(
     const y = ty + 0.5 + jitter(rng);
     // Trees keep `spacing` apart so none stands inside another's crown.
     if (!tooCloseToTree(x, y) && clearOf(obstacles, x, y) && distanceToPaths({ map }, x, y) > pathHalf) {
-      add('tree', x, y, N.tree.amount);
+      add('tree', x, y, treeTraits(map, { x, y }).amount);
       const key = `${treeCell(x)},${treeCell(y)}`;
       const cell = treeCells.get(key);
       if (cell) cell.push({ x, y });
@@ -292,13 +293,13 @@ export function bearsBerries(day: number): boolean {
 }
 
 /** Whether there is anything to gather from a node right now. */
-export function gatherable(state: Pick<GameState, 'day'>, n: GameNode): boolean {
+export function gatherable(state: Pick<GameState, 'day' | 'map'>, n: GameNode): boolean {
   return n.amount > 0 && !(n.kind === 'tree' && isSapling(state, n)) && (n.kind !== 'bush' || bearsBerries(state.day));
 }
 
 /** Whether a tree was planted by the player and is still too young to cut. */
-export function isSapling(state: Pick<GameState, 'day'>, n: GameNode): boolean {
-  return n.kind === 'tree' && n.plantedOn !== undefined && state.day - n.plantedOn < balance.nodes.plant.cuttableYears * YEAR_DAYS;
+export function isSapling(state: Pick<GameState, 'day' | 'map'>, n: GameNode): boolean {
+  return n.kind === 'tree' && n.plantedOn !== undefined && state.day - n.plantedOn < treeTraits(state.map, n).cuttableYears * YEAR_DAYS;
 }
 
 /** Every bush fruits again: run at the start of summer. */
@@ -374,15 +375,18 @@ export function loadFrom(n: GameNode, want: number): number {
  * Planted saplings grow each night, and are full when they can be cut. Nothing else grows: wood taken from a tree is gone,
  * so a forest comes back only where the player plants it. Run once a day.
  */
-export function growSaplings(state: Pick<GameState, 'nodes' | 'day'>): void {
-  const perDay = N.tree.amount / (N.plant.cuttableYears * YEAR_DAYS);
-  for (const n of state.nodes) if (isSapling(state, n)) n.amount = Math.min(N.tree.amount, n.amount + perDay);
+export function growSaplings(state: Pick<GameState, 'nodes' | 'day' | 'map'>): void {
+  for (const n of state.nodes) {
+    if (!isSapling(state, n)) continue;
+    const { amount, cuttableYears } = treeTraits(state.map, n);
+    n.amount = Math.min(amount, n.amount + amount / (cuttableYears * YEAR_DAYS));
+  }
 }
 
 /** What a tree is: a planted sapling, a young tree (under `matureStock`) or a mature tree. */
 export type TreeStage = 'sapling' | 'young' | 'mature';
 
-export function treeStage(state: Pick<GameState, 'day'>, n: GameNode): TreeStage {
+export function treeStage(state: Pick<GameState, 'day' | 'map'>, n: GameNode): TreeStage {
   if (isSapling(state, n)) return 'sapling';
   return n.amount < N.tree.matureStock ? 'young' : 'mature';
 }
@@ -403,9 +407,9 @@ export function plantProblem(state: GameState, x: number, y: number): string | n
 }
 
 /** Whole seasons until a planted tree can be cut (0 for a tree that is not a sapling). */
-export function saplingSeasonsLeft(state: Pick<GameState, 'day'>, n: GameNode): number {
+export function saplingSeasonsLeft(state: Pick<GameState, 'day' | 'map'>, n: GameNode): number {
   if (!isSapling(state, n) || n.plantedOn === undefined) return 0;
-  return Math.ceil((n.plantedOn + N.plant.cuttableYears * YEAR_DAYS - state.day) / balance.daysPerSeason);
+  return Math.ceil((n.plantedOn + treeTraits(state.map, n).cuttableYears * YEAR_DAYS - state.day) / balance.daysPerSeason);
 }
 
 /** Plants one sapling at a point, for wood. Returns why not, or null. */

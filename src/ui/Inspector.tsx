@@ -6,6 +6,7 @@ import { isLent } from '../sim/events';
 import { findSite, isBuilding } from '../sim/sites';
 import { creditLine } from '../sim/credit';
 import { HUT_TAKES } from '../sim/orders';
+import { stoneInCircle } from '../sim/nodeWork';
 import { BUILDING_SPECS } from '../sim/map';
 import { canWork, jobsOpenTo, skillBonuses } from '../sim/jobs';
 import { Icon } from './icons';
@@ -13,6 +14,7 @@ import { siteStatus, type SiteStatus } from '../sim/siteStatus';
 import { craftToday, craftWord } from '../sim/craft';
 import balance from '../sim/balance.json';
 import { bearsBerries, isBareBush, isSapling, saplingSeasonsLeft } from '../sim/nodes';
+import { treeSpeciesAt } from '../sim/treeSpecies';
 import { forestOutlook } from '../sim/forestOutlook';
 import { moveCost, storageCap } from '../sim/building';
 import { hallStage, TIERS } from '../sim/progression';
@@ -20,7 +22,7 @@ import { fullName } from '../sim/names';
 import { explorers, isKnown, placeDef, rumourText } from '../sim/places';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type Villager, type WorkJob } from '../sim/state';
 import { BUILDING_LABELS, fmtCost, JOB_LABELS, peopleLabel } from './labels';
-import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
+import { NODE_LABELS, TREE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { goodName, isProduct, outputsOf, productDefs, recipes, stockOf, workshopJobsOf, workshopStatus } from '../sim/workshops';
 import { daysToMature, goodEnoughForFame, winePercent } from '../sim/vintage';
 import type { Building, BuildingKind } from '../sim/map';
@@ -189,7 +191,7 @@ export function Inspector() {
   if (selection.type === 'node') {
     const n = state.nodes.find((x) => x.id === selection.id);
     if (!n) return null;
-    const name = NODE_LABELS[n.kind];
+    const name = n.kind === 'tree' ? TREE_LABELS[treeSpeciesAt(state.map, n.x, n.y)] : NODE_LABELS[n.kind];
     const bare = isBareBush(n);
     const sapling = isSapling(state, n);
     const left = saplingSeasonsLeft(state, n);
@@ -197,7 +199,7 @@ export function Inspector() {
     return (
       <section className="panel inspector">
         {close}
-        <h2>{sapling ? 'Sapling' : bare ? 'Bare bush' : name}</h2>
+        <h2>{sapling ? `${name} sapling` : bare ? 'Bare bush' : name}</h2>
         <p>
           {sapling
             ? `You planted this; it can be cut in ${left} ${left === 1 ? 'season' : 'seasons'}`
@@ -223,7 +225,7 @@ export function Inspector() {
             </button>
           </p>
         )}
-        {n.kind === 'outcrop' && <p>A quarry beside it can work this rock for a long time, but not for ever.</p>}
+        {n.kind === 'outcrop' && <p>A quarry near it can work this rock for a long time, but not for ever.</p>}
       </section>
     );
   }
@@ -239,6 +241,7 @@ export function Inspector() {
       {b.kind === 'villageHall' && <HallCard state={state} />}
       {b.kind === 'storehouse' && b.done && <p>Villagers working nearby bring what they gather here</p>}
       {HUT_TAKES[b.kind] && b.done && <p>Villagers working nearby bring {HUT_TAKES[b.kind]} here</p>}
+      {b.kind === 'quarry' && b.done && stoneInCircle(state, b).length === 0 && <p>No stone is left in its circle: nothing more can be quarried here</p>}
       {b.kind === 'house' ? b.takeDown === undefined && <HouseCard state={state} house={b} /> : fam && <p>Home of the {fam.surname} family</p>}
       {b.done && isChurch(b.kind) && <TowerCard state={state} church={b} />}
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}

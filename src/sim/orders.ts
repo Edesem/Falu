@@ -28,6 +28,7 @@ import { visitProblem } from './places';
 import { sharedBuilding } from './workShare';
 import { stepRoadwork, stopPaving } from './roadwork';
 import { addLog, ageGroupOf, familyOf, type GameState, type Lead, type Resources, type Round, type Task, type Villager, type WorkJob } from './state';
+import { treeTraits } from './treeSpecies';
 
 const O = balance.orders;
 const W = balance.work;
@@ -280,17 +281,18 @@ export function walkUnitsPerSecond(s: GameState, day = s.day): number {
 const GATHER_WORK: Partial<Record<NodeKind, WorkJob>> = { tree: 'woodcutter', bush: 'gatherer', stone: 'miner', outcrop: 'miner' };
 
 /** Units gathered per real second at normal speed: faster with skill, slower in winter. */
-export function gatherRate(s: GameState, v: Villager, kind: NodeKind): number {
+export function gatherRate(s: GameState, v: Villager, kind: NodeKind, at: { x: number; y: number }): number {
   const work = GATHER_WORK[kind];
   const region = work ? folkRegionYield(s, work, calendarOf(s.day).season) * craftBonus(s, work) : 1;
-  return (speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * region * winterFactor(s)) / O.gather[kind].secondsPerUnit;
+  const tree = kind === 'tree' ? treeTraits(s.map, at).chopSpeed : 1;
+  return (speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * region * winterFactor(s) * tree) / O.gather[kind].secondsPerUnit;
 }
 
 /** Real seconds a round trip to a node takes at normal speed: walking there and back, and gathering `load`. */
 export function tripSeconds(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
   const [hx, hy] = dropOffPoint(s, v, [x, y], NODE_YIELD[kind]);
   const walk = (2 * travelLength(s.map, routeBetween(s, [hx, hy], [x, y]))) / walkUnitsPerSecond(s);
-  const work = load / gatherRate(s, v, kind);
+  const work = load / gatherRate(s, v, kind, { x, y });
   return { walk, work, total: walk + work };
 }
 
@@ -685,15 +687,23 @@ export function standingSpot(node: { kind: keyof typeof balance.placement.nodeRa
   return [node.x + Math.cos(away) * r, node.y + Math.sin(away) * r];
 }
 
-/** `standingSpot`, moved round the node when a wall is in the way. */
-function clearStandingSpot(s: GameState, t: Gather, from: [number, number], id: number): [number, number] {
-  const node = { kind: t.kind, x: t.x, y: t.y };
+/**
+ * `standingSpot`, moved round the node when a wall is in the way, and further out from it when the node lies under a
+ * building (a stone a quarry stands on).
+ */
+export function clearStandingSpot(s: GameState, node: Parameters<typeof standingSpot>[0], from: [number, number], id: number): [number, number] {
+  const free = ([x, y]: [number, number]) => !inSolid(s.buildings, x, y, O.collision.bodyRadius);
   for (let k = 0; k < 8; k++) {
     // Each step of `id` swings the spot 0.4 round the node.
     const at = standingSpot(node, from, id + k);
-    if (!inSolid(s.buildings, at[0], at[1], O.collision.bodyRadius)) return at;
+    if (free(at)) return at;
   }
-  return standingSpot(node, from, id);
+  const at = standingSpot(node, from, id);
+  for (let out = 1.25; out <= 4; out += 0.25) {
+    const further: [number, number] = [node.x + (at[0] - node.x) * out, node.y + (at[1] - node.y) * out];
+    if (free(further)) return further;
+  }
+  return at;
 }
 
 /** Where a gatherer is now, from how far along the round trip they are: the door, the spot beside the node, or between. */
@@ -799,7 +809,7 @@ function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
         time = 0;
       }
     } else if (t.leg === 'work') {
-      const rate = gatherRate(s, v, t.kind);
+      const rate = gatherRate(s, v, t.kind, t);
       const have = v.carrying?.amount ?? 0;
       const want = Math.min(cap - have, rate * time);
       if (want <= 1e-9) {
