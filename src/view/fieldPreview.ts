@@ -40,10 +40,10 @@ function fillGeometry(shapes: Shape[], heightAt: (x: number, y: number) => numbe
 function changed(s: GameState, tool: FieldTool): Shape[] {
   const points = draftOutline(tool);
   if (tool.mode === 'add') {
-    const plan = planField(s, points);
+    const plan = planField(s, points, tool.kind);
     return 'problem' in plan ? [] : plan.pieces.map((p) => p.rings);
   }
-  const plan = planCut(s, points);
+  const plan = planCut(s, points, tool.kind);
   if ('problem' in plan) return [];
   return plan.cuts.flatMap(({ field, kept }) => (kept.length ? (cutShape(ringsOf(field), ...kept) ?? []) : [ringsOf(field)]));
 }

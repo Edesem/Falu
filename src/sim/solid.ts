@@ -11,10 +11,10 @@ import type { Building, BuildingKind } from './map';
 
 type Point = [number, number];
 
-/** Flat ground that people may cross: the green, the clay pit and the fields are not in the way. */
-export const WALK_OVER: readonly BuildingKind[] = ['green', 'clayPit', 'field'];
+/** Open ground that people may cross: the green, the clay pit and the drawn plots are not in the way. */
+export const WALK_OVER: readonly BuildingKind[] = ['green', 'clayPit', 'field', 'vineyard', 'orchard', 'reedBed'];
 
-/** Of those, the ones people may also be sent to stand on. Nobody is sent into the crops. */
+/** Of those, the ones people may also be sent to stand on. Nobody is sent into the crops, vines, trees or reeds. */
 const STAND_OVER: readonly BuildingKind[] = ['green', 'clayPit'];
 
 /** Open ground whose workers stand in among their work: there are no walls to clip through. */

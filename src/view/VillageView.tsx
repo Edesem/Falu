@@ -95,6 +95,7 @@ import { groundKey, outlineGeometry } from './fieldOutline';
 import { addCorner, dragRectangle, dropHover, fieldKey, fieldTool, finishDraft, hoverDraft, hoverMoved, snapPoint, stepBack, undoCorner, type FieldTool } from './fieldDraft';
 import { fieldPreview, fieldShaders } from './fieldPreview';
 import { shapeHash } from '../sim/map';
+import { isDrawn } from '../sim/fieldShape';
 import { freeze } from './staticMatrix';
 import { disposeScene } from './disposeScene';
 import { FestivalDecorations } from './festivalDecor';
@@ -699,8 +700,8 @@ export function VillageView() {
         const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined, young: (b.kind === 'vineyard' || b.kind === 'orchard') && !isMature(s, b), worn: isWorn(s, b), home: houseHome(s, b), stitchers: b.kind === 'embroideryWorkshop' ? villageStitchers(s) : undefined };
         // A sign also follows the village's name and tier, and the barn grows with the tier.
         const written = b.kind === 'villageSign' ? `|${s.villageName}|${s.progression.tier}` : b.kind === 'villageHall' ? `|${hallKey(s.progression.tier)}` : '';
-        // A field's soil and crops are laid on the ground's height, which a neighbour's level site can change.
-        const footing = b.kind === 'field' ? `|${groundKey(s.map, b)}` : '';
+        // A drawn plot's soil and plants are laid on the ground's height, which a neighbour's level site can change.
+        const footing = isDrawn(b.kind) && b.shape ? `|${groundKey(s.map, b)}` : '';
         const key = `${buildingKey(b, look)}|${fam?.cold}|${fam?.hungry}${written}${footing}`;
         let entry = buildingMeshes.get(b.id);
         if (!entry || entry.key !== key) {
@@ -938,11 +939,11 @@ export function VillageView() {
       uiRef.current = { ...uiRef.current, tool: next };
     }
     function finishField(tool: FieldTool, points: [number, number][]) {
-      const err = finishDraft(store, tool.mode, points);
+      const err = finishDraft(store, tool, points);
       const noBuilder = tool.mode === 'add' && !store.state.villagers.some((v) => v.job === 'builder');
-      uiRef.current.notify(err ?? (noBuilder ? 'Marked out. Give someone the builder job to sow it.' : null));
+      uiRef.current.notify(err ?? (noBuilder ? 'Marked out. Give someone the builder job to work on it.' : null));
       // A refused drawing stays, to be put right.
-      setDraft(err ? { ...tool, points, hover: undefined } : fieldTool(tool.mode));
+      setDraft(err ? { ...tool, points, hover: undefined } : fieldTool(tool.mode, tool.kind));
     }
     function addFieldCorner(tool: FieldTool, at: [number, number]) {
       const next = addCorner(tool.points, snapPoint(store.state, at).point);

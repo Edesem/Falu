@@ -5,7 +5,7 @@
 import polygonClipping from 'polygon-clipping';
 import balance from './balance.json';
 import { closestOnSegment, obbCircleOverlap, obbCorners, obbOverlap, obbPointDistance, pointInObb, polygonArea, type Obb, type Pt } from './geom';
-import type { Building } from './map';
+import type { Building, BuildingKind, DrawnKind } from './map';
 
 export type Shape = Pt[][];
 
@@ -20,23 +20,36 @@ const round3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
 const roundPt = (p: Pt): Pt => [round3(p[0]), round3(p[1])];
 const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-type Boxed = Pick<Building, 'x' | 'y' | 'rot' | 'w' | 'h' | 'shape'>;
+type Boxed = Pick<Building, 'x' | 'y' | 'rot' | 'w' | 'h' | 'shape'> & Partial<Pick<Building, 'kind'>>;
 
 /** A field's outline: its own shape, or the four corners of its box. */
 export function ringsOf(b: Boxed): Shape {
   return b.shape ?? [obbCorners(b)];
 }
 
-const SPEC = balance.buildings.field;
-/** The plain square field's ground, in square units. */
-export const STANDARD_AREA = SPEC.size[0] * SPEC.size[1];
-/** The ground one farmer needs for a full day's harvest. */
-export const AREA_PER_FARMER = STANDARD_AREA / SPEC.jobs.farmer;
+/** The work each drawn kind gives. */
+export const DRAWN_JOBS = { field: 'farmer', vineyard: 'vintner', orchard: 'fruitGrower', reedBed: 'reedCutter' } as const satisfies Record<DrawnKind, string>;
+
+/** What each drawn kind is called in a refusal or a question. */
+export const DRAWN_NAMES: Record<DrawnKind, string> = { field: 'field', vineyard: 'vineyard', orchard: 'orchard', reedBed: 'reed bed' };
+
+export const isDrawn = (kind: BuildingKind): kind is DrawnKind => kind in DRAWN_JOBS;
+
+/** The ground of the plain square one of a kind, in square units. */
+export const standardArea = (kind: DrawnKind): number => balance.buildings[kind].size[0] * balance.buildings[kind].size[1];
+
+/** The ground one worker needs for a full day's work. */
+export const areaPerWorker = (kind: DrawnKind): number => standardArea(kind) / (balance.buildings[kind].jobs as Record<string, number>)[DRAWN_JOBS[kind]];
+
+export const STANDARD_AREA = standardArea('field');
+export const AREA_PER_FARMER = areaPerWorker('field');
 
 export const fieldArea = (b: Boxed): number => shapeArea(ringsOf(b));
 
-/** How many farmers a field takes: one for every 112.5 m2, to the nearest, and at least one. */
-export const fieldPlaces = (b: Boxed): number => Math.max(1, Math.round(fieldArea(b) / AREA_PER_FARMER + 1e-6));
+/** How many workers this much ground takes: one for every share of it, to the nearest, and at least one. */
+export const placesFor = (kind: DrawnKind, area: number): number => Math.max(1, Math.round(area / areaPerWorker(kind) + 1e-6));
+
+export const fieldPlaces = (b: Boxed): number => placesFor(b.kind && isDrawn(b.kind) ? b.kind : 'field', fieldArea(b));
 
 const areas = new WeakMap<Shape, number>();
 
@@ -195,18 +208,19 @@ export function* shapeSamples(rings: Shape, step: number): Generator<Pt> {
 }
 
 /** Why a drawn outline is no field, or null. */
-export function shapeProblem(points: readonly Pt[], minArea: number = F.minPiece): string | null {
+export function shapeProblem(points: readonly Pt[], minArea: number = F.minPiece, name = 'field'): string | null {
   const ring = points.filter((p, i) => dist(p, points[(i + 1) % points.length]) >= IN_LINE);
-  if (ring.length < 3) return 'A field needs at least three corners';
+  const one = `${name === 'orchard' ? 'an' : 'a'} ${name}`;
+  if (ring.length < 3) return `${one[0].toUpperCase()}${one.slice(1)} needs at least three corners`;
   if (ring.length > F.maxCorners) return 'That has too many corners';
   const n = ring.length;
   for (let i = 0; i < n; i++) {
     for (let j = i + 2; j < n; j++) {
       if ((j + 1) % n === i) continue; // next to each other round the ring
-      if (segmentDistance(ring[i], ring[(i + 1) % n], ring[j], ring[(j + 1) % n]) < IN_LINE) return 'The edges of a field cannot cross';
+      if (segmentDistance(ring[i], ring[(i + 1) % n], ring[j], ring[(j + 1) % n]) < IN_LINE) return `The edges of ${one} cannot cross`;
     }
   }
-  return Math.abs(polygonArea(ring)) < minArea ? 'Too small for a field' : null;
+  return Math.abs(polygonArea(ring)) < minArea ? `Too small for ${one}` : null;
 }
 
 /**

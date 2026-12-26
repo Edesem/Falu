@@ -17,9 +17,10 @@ import { noteBuilt } from './unlocks';
 import { creditWork, signOff } from './credit';
 import { obbPolylineDistance, pointInObb, type Obb } from './geom';
 import { buildSpot } from './slots';
+import { DRAWN_JOBS, isDrawn } from './fieldShape';
 import { covers, inSolid, solidBox, WORKED_INSIDE } from './solid';
-import { turnKey, type Building, type Plot } from './map';
-import { farmerPlaces, mergeField } from './fields';
+import { turnKey, type Building, DrawnKind, type Plot } from './map';
+import { mergeField, plotPlaces } from './fields';
 import { inRegion, inWater } from './world';
 import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE, hasWayOut, wayOutCheck } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
@@ -544,7 +545,7 @@ export function endOrdersInside(s: GameState, b: Building, what = `the new ${b.k
   // Someone waiting by a finished building does not stand inside the walls of a new one.
   for (const v of s.villagers) if (v.stay && covers(b, [v.stay.x, v.stay.y])) v.stay = undefined;
   // Ground that is walked across blocks no walk; only whoever was headed to stand on it is stopped.
-  clearWalks(s, solidBox(b), what, (p) => covers(b, p), b.kind === 'field');
+  clearWalks(s, solidBox(b), what, (p) => covers(b, p), isDrawn(b.kind));
   moveDoorsOut(s, b);
 }
 
@@ -1069,29 +1070,38 @@ export function markBuilt(s: GameState, b: Building | Plot): void {
     return;
   }
   signOff(s, b);
-  // A field joins those it touches, and counts by the land under crops.
-  // Two fields that become one can take fewer farmers than both did.
-  if (b.kind === 'field') {
+  // Drawn ground joins what it touches, and counts by its land.
+  // Two that become one can take fewer workers than both did.
+  if (isDrawn(b.kind)) {
     mergeField(s, b);
-    idleSurplusFarmers(s);
+    idleSurplusWorkers(s, b.kind);
   }
   else noteBuilt(s, b.kind);
 }
 
-/** Farmers with no place left on any field stop farming, those who would bring in the least first. */
-export function idleSurplusFarmers(state: GameState): void {
-  const farmers = state.villagers.filter((v) => v.job === 'farmer');
-  const extra = farmers.length - farmerPlaces(state);
+const PLOT_WORKERS: Record<DrawnKind, { one: string; many: string; ground: string }> = {
+  field: { one: 'A farmer', many: 'farmers', ground: 'field' },
+  vineyard: { one: 'A vintner', many: 'vintners', ground: 'vineyard' },
+  orchard: { one: 'A fruit grower', many: 'fruit growers', ground: 'orchard' },
+  reedBed: { one: 'A reed cutter', many: 'reed cutters', ground: 'reed bed' },
+};
+
+/** Workers with no place left on any of their ground stop, those who would bring in the least first. */
+export function idleSurplusWorkers(state: GameState, kind: DrawnKind): void {
+  const job = DRAWN_JOBS[kind];
+  const workers = state.villagers.filter((v) => v.job === job);
+  const extra = workers.length - plotPlaces(state, kind);
   if (extra <= 0) return;
-  // How good each is on their own, however crowded their field.
+  // How good each is on their own, however crowded their ground.
   const open = { ...state, buildings: [] };
-  const worth = new Map(farmers.map((v) => [v, canWork(v) ? workerOutputMultiplier(open, v) : 0]));
-  for (const v of [...farmers].sort((a, b) => worth.get(a)! - worth.get(b)! || b.id - a.id).slice(0, extra)) {
+  const worth = new Map(workers.map((v) => [v, canWork(v) ? workerOutputMultiplier(open, v) : 0]));
+  for (const v of [...workers].sort((a, b) => worth.get(a)! - worth.get(b)! || b.id - a.id).slice(0, extra)) {
     endRound(state, v);
     v.job = 'idle';
     v.stay = undefined;
   }
-  addLog(state, 'work', extra === 1 ? 'A farmer has no field left and is idle.' : `${extra} farmers have no field left and are idle.`);
+  const { one, many, ground } = PLOT_WORKERS[kind];
+  addLog(state, 'work', extra === 1 ? `${one} has no ${ground} left and is idle.` : `${extra} ${many} have no ${ground} left and are idle.`);
 }
 
 /** An old building that has been taken down: it and its level ground are gone. */

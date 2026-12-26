@@ -5,24 +5,18 @@
  * Bought wine takes the cellar's; an emptied cellar has none left to give.
  */
 import balance from './balance.json';
-import { YEAR_DAYS } from './calendar';
 import { storedCraft } from './craft';
+import { isMature, matureDays } from './fields';
 import { placedWorkers } from './jobs';
 import type { Building } from './map';
 import type { GameState, Villager } from './state';
 import { sharedPlace } from './workShare';
 
+export { isMature };
+
 const V = balance.vineyard;
 /** Averaging by amount leaves rounding error, which must not cost a village its fame. */
 const ROUNDING = 1e-9;
-
-/** How long after it is built a planting is grown: an orchard's trees sooner than a vineyard's vines. */
-const matureDays = (b: Building) => (b.kind === 'orchard' ? balance.orchard.matureYears : V.matureYears) * YEAR_DAYS;
-
-/** A vineyard or orchard the village started with has no build day: it is old. */
-export function isMature(state: GameState, b: Building): boolean {
-  return b.done && (b.built === undefined || state.day - b.built.day >= matureDays(b));
-}
 
 /** Days until this planting is grown; 0 once it is. */
 export function daysToMature(state: GameState, b: Building): number {

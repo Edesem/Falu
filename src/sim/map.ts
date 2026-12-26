@@ -74,6 +74,9 @@ export interface GameMap {
   clearing?: Rect;
 }
 
+/** The kinds the player draws in any shape, as open ground priced and staffed by its size. */
+export type DrawnKind = 'field' | 'vineyard' | 'orchard' | 'reedBed';
+
 export type BuildingKind =
   | 'house'
   | 'field'

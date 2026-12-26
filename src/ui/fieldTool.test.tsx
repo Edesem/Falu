@@ -151,3 +151,61 @@ describe('fingers while drawing a field', () => {
     expect(touchesFor('field').TWO).toBe(touchesFor('path').TWO);
   });
 });
+
+describe.each([
+  ['vineyard', 'Vineyard', '2 vintners'],
+  ['orchard', 'Orchard', '2 fruit growers'],
+  ['reedBed', 'Reed bed', '5 reed cutters'],
+] as const)('drawing a %s', (kind, label, places) => {
+  // Beside the lake, for the reeds.
+  const ring: Pt[] = [[7, 2], [10, 2], [10, 5], [7, 5]];
+  const rich = () => {
+    const s = village();
+    s.resources.reed = 1000;
+    return s;
+  };
+  const made = () => {
+    const s = rich();
+    expect(applyCommand(s, { type: 'drawField', kind, points: ring })).toBeNull();
+    finishSite(s, s.buildings[0].id, () => [0, 0]);
+    return s;
+  };
+
+  it('takes up the drawing tool from the Build menu', () => {
+    show(rich(), <BuildMenu />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Jobs' }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${label}`) }));
+    expect(tool).toEqual(fieldTool('add', kind));
+  });
+
+  it('says what the drawing makes and builds it', () => {
+    const store = show(rich(), <FieldBar />, { start: { ...fieldTool('add', kind), points: ring } });
+    expect(screen.getByRole('status').textContent).toContain(`225 m² · ${places}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    expect(store.state.buildings.map((b) => b.kind)).toEqual([kind]);
+    expect(tool).toEqual(fieldTool('add', kind));
+  });
+
+  it('cuts its own kind', () => {
+    const s = made();
+    show(s, <FieldBar />, { start: { ...fieldTool('cut', kind), points: ring } });
+    expect(screen.getByRole('status').textContent).toContain('Removes 225 m²');
+  });
+
+  it('has a card to extend, cut or remove it, not to move or turn it', () => {
+    const s = made();
+    const store = show(s, <Inspector />, { selected: s.buildings[0].id });
+    expect(screen.getByText(/225 m²/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Move|Turn/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: `Remove ${label.toLowerCase()}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove for good' }));
+    expect(store.state.buildings).toHaveLength(0);
+  });
+
+  it('is extended with its own tool', () => {
+    const s = made();
+    show(s, <Inspector />, { selected: s.buildings[0].id });
+    fireEvent.click(screen.getByRole('button', { name: 'Extend' }));
+    expect(tool).toEqual(fieldTool('add', kind));
+  });
+});

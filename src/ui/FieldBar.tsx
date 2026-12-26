@@ -2,7 +2,7 @@ import { draftOutline, draftReadout, fieldTool, finishDraft, undoCorner } from '
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
-/** Over the dock while drawing fields: what the drawing would do, and the buttons a finger needs in place of keys. */
+/** Over the dock while drawing fields and other plots: what the drawing would do, and the buttons a finger needs in place of keys. */
 export function FieldBar() {
   const { tool, setTool, notify } = useUi();
   const store = useGame();
@@ -14,7 +14,7 @@ export function FieldBar() {
     <div className="move-bar" role="status">
       <span className={ok || draftOutline(tool).length < 3 ? undefined : 'no-room'}>{text}</span>
       {(['add', 'cut'] as const).map((mode) => (
-        <button key={mode} className="small" aria-pressed={tool.mode === mode} onClick={() => tool.mode !== mode && setTool(fieldTool(mode))}>
+        <button key={mode} className="small" aria-pressed={tool.mode === mode} onClick={() => tool.mode !== mode && setTool(fieldTool(mode, tool.kind))}>
           {mode === 'add' ? 'Add' : 'Cut away'}
         </button>
       ))}
@@ -22,9 +22,9 @@ export function FieldBar() {
         className="small"
         disabled={!ready}
         onClick={() => {
-          const err = finishDraft(store, tool.mode, tool.points);
+          const err = finishDraft(store, tool, tool.points);
           notify(err);
-          if (!err) setTool(fieldTool(tool.mode));
+          if (!err) setTool(fieldTool(tool.mode, tool.kind));
         }}
       >
         Finish
