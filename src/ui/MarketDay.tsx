@@ -36,14 +36,14 @@ const UPGRADES: Record<UpgradeId, { name: string; effect: string; icon: IconName
 type Tab = number | 'shop';
 
 /** Whether this stall's price beats every other village still trading the good. */
-function isBest(state: GameState, stalls: { i: number; n: NeighbourToday }[], at: number, good: Good, side: 'buy' | 'sell'): boolean {
+function isBest(state: GameState, stalls: { i: number; n: NeighbourToday }[], at: number, good: Good, side: 'buy' | 'sell', qty = STEP): boolean {
   const open = stalls.filter((s) => tradeLeft(state, s.i, good, side) >= STEP);
   const mine = open.find((s) => s.i === at);
   if (!mine || open.length < 2) return false;
-  const value = tradeValue(state, mine.n, good, side, STEP);
+  const value = tradeValue(state, mine.n, good, side, qty);
   return open.every((s) => {
     if (s.i === at) return true;
-    const other = tradeValue(state, s.n, good, side, STEP);
+    const other = tradeValue(state, s.n, good, side, qty);
     return side === 'sell' ? value > other : value < other;
   });
 }
@@ -218,7 +218,7 @@ export function MarketDay() {
                         const lot = Math.max(STEP, Math.min(buyLot, fits));
                         const cost = tradeValue(state, stall.n, g, 'buy', lot);
                         const gain = tradeValue(state, stall.n, g, 'sell', STEP);
-                        const cheapest = isBest(state, stalls, stall.i, g, 'buy');
+                        const cheapest = isBest(state, stalls, stall.i, g, 'buy', lot);
                         const dearest = isBest(state, stalls, stall.i, g, 'sell');
                         const short = low.find((l) => l.good === g);
                         return (
