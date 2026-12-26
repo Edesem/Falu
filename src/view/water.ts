@@ -144,6 +144,7 @@ float faluFoam = 0.0;
  */
 export function waterMaterial(bed?: THREE.Texture) {
   const material = new THREE.MeshStandardMaterial({ metalness: 0, transparent: true });
+  material.userData.ownedTextures = bed ? [bed] : [];
   const uniforms = {
     faluTime: wind,
     faluBed: { value: bed ?? null },

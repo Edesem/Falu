@@ -33,6 +33,11 @@ describe('water material', () => {
     expect(w.uniforms.faluOffset.value).toBeInstanceOf(THREE.Vector2);
   });
 
+  it('owns its bed texture, so that it is freed with the scene', () => {
+    const bed = new THREE.Texture();
+    expect(waterMaterial(bed).material.userData.ownedTextures).toEqual([bed]);
+  });
+
   it('ships the bed texture it names', () => {
     expect(Object.keys(import.meta.glob('/public/textures/*.jpg'))).toContain(`/public/${RIVER_BED}`);
   });
