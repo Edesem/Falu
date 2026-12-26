@@ -150,7 +150,7 @@ npm run typecheck
 - `src/ui/` — React panels. They read game state and send commands.
 - `src/view/` — the three.js 3D view. `VillageView.tsx` wires up the renderer, lights and input;
   `groundWeights.ts` and `groundMaterial.ts` make the textured ground (three tiling textures blended by a weight map), `ground.ts` builds the hills, `buildings.ts`, `people.ts` and `nature.ts` build the
-  models, `effects.ts` adds smoke, snow, leaves and birds. Everything is procedural except the ground's placeholder textures in `public/textures/` and the trees, which come from EZ-Tree (see Credits).
+  models, `effects.ts` adds smoke, snow, leaves and birds. Everything is procedural except the placeholder textures of the ground and the river bed in `public/textures/` and the trees, which come from EZ-Tree (see Credits).
 - `src/audio/` — music and sound, also procedural (Web Audio, no sound files). `events.ts` turns
   game changes into sound cues, `folkTunes.ts` is the tune book (written melodies and chords per season and festival), `music.ts` arranges a tune for the band, `instruments.ts` works out the sound of the bowed and struck strings, `effects.ts` those of clicks and work (one for each trade), `hearing.ts` decides how loud work is from where the camera looks, `ambience.ts` sets the wind, grass and birdsong levels by season and hour, `engine.ts` plays them.
 
