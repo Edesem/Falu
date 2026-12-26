@@ -18,7 +18,7 @@ import { buyUpgrade, hireCraftsperson } from './purchases';
 import { cutField, drawField, removeField } from './fieldWork';
 import { keepingSpots } from './keepSpots';
 import { canWork, giveJob, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
-import type { BuildingKind, HouseOptions } from './map';
+import type { BuildingKind, DrawnKind, HouseOptions } from './map';
 import { fullName } from './names';
 import { buildPaths, type PathDraft } from './pathBrush';
 import { drawPath, removePath } from './paths';
@@ -47,10 +47,10 @@ export type Command =
   | { type: 'moveSheep'; id: number; x: number; y: number }
   | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; rot: number; house?: HouseOptions }
   | { type: 'cancelSite'; buildingId: number }
-  /** Draws a new field, or adds to the ones it touches. */
-  | { type: 'drawField'; points: [number, number][] }
+  /** Draws a new field (or vineyard, orchard or reed bed: `kind`), or adds to the ones it touches. */
+  | { type: 'drawField'; kind?: DrawnKind; points: [number, number][] }
   /** Takes a drawn shape out of every field under it. */
-  | { type: 'cutField'; points: [number, number][] }
+  | { type: 'cutField'; kind?: DrawnKind; points: [number, number][] }
   | { type: 'removeField'; buildingId: number }
   | { type: 'removeDecoration'; buildingId: number }
   | { type: 'moveBuilding'; buildingId: number; x: number; y: number; rot: number }
@@ -204,9 +204,9 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'rotateBuilding':
       return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => rotateBuilding(state, cmd.buildingId, cmd.steps));
     case 'drawField':
-      return drawField(state, cmd.points);
+      return drawField(state, cmd.points, cmd.kind);
     case 'cutField':
-      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => cutField(state, cmd.points), 'the field');
+      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => cutField(state, cmd.points, cmd.kind), 'the field');
     case 'removeField':
       return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => removeField(state, cmd.buildingId), 'the field');
     case 'removeDecoration':

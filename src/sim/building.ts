@@ -1,7 +1,7 @@
 import { isBuilding, openSites, plotUnbuilt } from './sites';
 import { keepWear } from './upkeep';
-import { farmerPlaces } from './fields';
-import { boxHitsShape, boxRound, buildingHitsBox, buildingHitsCircle, segmentShapeDistance, shapeDistance, shapeSamples, type Shape } from './fieldShape';
+import { plotOfJob, plotPlaces } from './fields';
+import { boxHitsShape, cutShape, DRAWN_NAMES, isDrawn, ringsOf, shapeArea, boxRound, buildingHitsBox, buildingHitsCircle, segmentShapeDistance, shapeDistance, shapeSamples, type Shape } from './fieldShape';
 import { exploredBounds, isExplored } from './fog';
 import balance from './balance.json';
 import { buildSpeedFor, effectiveBuildingCost } from './cultures';
@@ -25,6 +25,7 @@ import {
   DEFAULT_HOUSE,
   type Building,
   type BuildingKind,
+  type DrawnKind,
   type BuildingSpec,
   type HouseOptions,
   type Path,
@@ -109,7 +110,7 @@ export function plotHousePose(plot: Plot, kind: BuildingKind): Pose {
 /** Whether something already stands on the plot. */
 export function plotBuilt(state: Pick<GameState, 'buildings'>, plot: Plot): boolean {
   // Never a field: the middle of its box can lie on a plot in the corner of an L.
-  return state.buildings.some((b) => b.kind !== 'field' && pointInObb([b.x, b.y], plot));
+  return state.buildings.some((b) => !isDrawn(b.kind) && pointInObb([b.x, b.y], plot));
 }
 
 /** Whether every corner of `inner` lies in `outer`, give or take a hair. */
@@ -214,16 +215,25 @@ function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site'
 /** Spacing of the points tried across a drawn field for fog. */
 const FOG_STEP = 0.5;
 
+/** Whether two outlines share ground, not just an edge. */
+function sharesGround(a: Shape, b: Shape): boolean {
+  const rest = cutShape(a, b);
+  return !rest || shapeArea(a) - rest.reduce((t, r) => t + shapeArea(r), 0) > 0.01;
+}
+
 /**
- * `siteProblem` for a new piece of field, by its own outline. Other fields are not looked at: a piece is what is left of
- * the drawing once they are taken out of it, and may border them.
+ * `siteProblem` for a new piece of drawn ground, by its own outline. Others of its kind are not looked at: a piece is what
+ * is left of the drawing once they are taken out of it. Drawn ground of another kind may border it, not lie under it.
  */
-export function shapeSiteProblem(state: GameState, rings: Shape): string | null {
+export function shapeSiteProblem(state: GameState, rings: Shape, kind: DrawnKind): string | null {
   const { width, height } = state.map;
   if (rings[0].some(([x, y]) => x < 0 || y < 0 || x > width || y > height)) return 'Must stay on the map';
   for (const [x, y] of shapeSamples(rings, FOG_STEP)) if (!isExplored(state, x, y)) return 'Unexplored ground: send someone to look first';
   if (shapeInWater(state, rings)) return 'Cannot build on the water';
-  for (const b of state.buildings) if (b.kind !== 'field' && boxHitsShape(buildingObb(b), rings, PL.gap)) return 'Needs free open land';
+  for (const b of state.buildings) {
+    if (b.kind === kind) continue;
+    if (isDrawn(b.kind) ? sharesGround(rings, ringsOf(b)) : boxHitsShape(buildingObb(b), rings, PL.gap)) return 'Needs free open land';
+  }
   for (const p of state.plots) if (boxHitsShape(p, rings, PL.gap)) return 'A house plot is in the way';
   for (const path of state.map.paths) {
     const line = pathSamples(path);
@@ -252,6 +262,16 @@ function shapeInWater(state: GameState, rings: Shape): boolean {
   );
 }
 
+/** Why a new piece of reed bed is too far from any water, or null. */
+export function reedWaterProblem(state: GameState, rings: Shape): string | null {
+  const reach = PL.reach.pond;
+  const lake = state.map.regions.some((r) => r.kind === 'pond' && r.points.some((a, i) => segmentShapeDistance(a, r.points[(i + 1) % r.points.length], rings) <= reach));
+  const stream = (state.map.streams ?? []).some((st) =>
+    st.points.some((a, i) => i + 1 < st.points.length && segmentShapeDistance(a, st.points[i + 1], rings) - Math.max(st.widths[i], st.widths[i + 1]) / 2 <= reach),
+  );
+  return lake || stream ? null : NOT_BY_WATER;
+}
+
 const nodeInTheWay = (n: GameNode): string =>
   n.kind === 'tree' ? 'A tree is in the way' : n.kind === 'bush' ? 'A bush is in the way' : n.kind === 'sheep' ? 'A sheep is in the way' : 'A stone is in the way';
 
@@ -266,6 +286,8 @@ export function placementProblem(state: GameState, kind: BuildingKind, pose: Pos
   const o = poseObb(kind, pose);
   return siteProblem(state, o, spec.rule) ?? ruleProblem(state, kind, pose);
 }
+
+const NOT_BY_WATER = 'Must be next to the pond, a river or a creek';
 
 /** Why the pose breaks the kind's own siting rule (beside the forest, on clay, at the front of a plot), or null. */
 function ruleProblem(state: GameState, kind: BuildingKind, pose: Pose, o: Obb = poseObb(kind, pose)): string | null {
@@ -285,7 +307,7 @@ function ruleProblem(state: GameState, kind: BuildingKind, pose: Pose, o: Obb = 
       return trees.length >= PL.nearForestTrees ? null : 'Must be next to the forest';
     }
     case 'nearPond':
-      return distanceToPond(state, o) <= PL.reach.pond ? null : 'Must be next to the pond, a river or a creek';
+      return distanceToPond(state, o) <= PL.reach.pond ? null : NOT_BY_WATER;
     case 'nearStreet':
       return state.map.paths.some((p) => obbPolylineDistance(o, pathSamples(p)) <= PL.reach.street) ? null : 'Must be next to the street';
     case 'nearOutcrop':
@@ -603,7 +625,7 @@ export function placeBuilding(
   return null;
 }
 
-const REDRAW = 'Redraw the field instead';
+const redraw = (kind: DrawnKind) => `Redraw the ${DRAWN_NAMES[kind]} instead`;
 
 /** What moving a building costs: a share of what was paid for it, or of its plain price if it came with the village. */
 export function moveCost(state: GameState, b: Building): Partial<Resources> {
@@ -620,7 +642,7 @@ export function moveProblem(state: GameState, buildingId: number, pose: Pose): s
   const b = state.buildings.find((x) => x.id === buildingId);
   if (!b) return 'No such building';
   if (!b.done || BUILDING_SPECS[b.kind].founding) return 'That cannot be moved';
-  if (b.kind === 'field') return REDRAW;
+  if (isDrawn(b.kind)) return redraw(b.kind);
   if (!BUILDING_SPECS[b.kind].movable) {
     if (b.upgrade || (b.tower && b.tower.builtOn === undefined)) return 'Wait until the work on it is done';
     if (b.x === pose.x && b.y === pose.y && b.rot === pose.rot) return 'It already stands there';
@@ -734,7 +756,7 @@ export function rotateBuilding(state: GameState, buildingId: number, steps: numb
   if (!b) return 'No such building';
   if (!b.done) return 'Only a finished building can be turned';
   if (b.kind === 'house') return 'A house faces the street, so it cannot be turned';
-  if (b.kind === 'field') return REDRAW;
+  if (isDrawn(b.kind)) return redraw(b.kind);
   // Kept finer than a pointer pose, so a full circle of presses comes back to the start.
   const rot = Math.round(((b.rot + (steps * PL.rotationStep * Math.PI) / 180) % (2 * Math.PI)) * 1e6) / 1e6;
   const pose = { x: b.x, y: b.y, rot };
@@ -911,7 +933,8 @@ export function applyBuilderWork(state: GameState, points: number, hands: readon
 /** How many workers a job can take, from finished buildings (Infinity if unlimited). */
 export function jobCapacity(state: GameState, job: string): number {
   if (job === 'fisher') return balance.fishersPerPond;
-  if (job === 'farmer') return farmerPlaces(state); // by the fields' size, not their number
+  const plot = plotOfJob(job);
+  if (plot) return plotPlaces(state, plot); // by their size, not their number
   let limited = false;
   let cap = 0;
   for (const kind of Object.keys(BUILDING_SPECS) as BuildingKind[]) {

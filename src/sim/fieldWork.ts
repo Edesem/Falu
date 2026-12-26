@@ -3,12 +3,12 @@
  * a drawing would do without doing it, so the preview and the command always agree.
  */
 import balance from './balance.json';
-import { canAfford, cancelSite, clearBareBushes, restoreCleared, shapeSiteProblem } from './building';
-import { farmerPlaces, fieldArea, fieldBuildPoints, fieldMoving, fieldPaid, fieldPlaces, fieldPrice } from './fields';
-import { AREA_PER_FARMER, boxRound, cutShape, edgeGap, furrowDirection, ringsOf, joinShapes, shapeArea, shapeProblem, tidyShape, type Shape } from './fieldShape';
+import { canAfford, cancelSite, clearBareBushes, reedWaterProblem, restoreCleared, shapeSiteProblem } from './building';
+import { fieldArea, fieldBuildPoints, fieldMoving, fieldPaid, fieldPlaces, fieldPrice, plotPlaces } from './fields';
+import { boxRound, cutShape, edgeGap, furrowDirection, ringsOf, isDrawn, joinShapes, placesFor, DRAWN_JOBS, DRAWN_NAMES, standardArea, shapeArea, shapeProblem, tidyShape, type Shape } from './fieldShape';
 import { obbCorners, type Obb, type Pt } from './geom';
-import type { Building } from './map';
-import { endOrdersInside, endTask, idleSurplusFarmers } from './orders';
+import type { Building, DrawnKind } from './map';
+import { endOrdersInside, endTask, idleSurplusWorkers } from './orders';
 import { RESOURCES, type GameState, type Resources } from './state';
 import { lockProblem } from './unlocks';
 
@@ -19,16 +19,18 @@ const NOTHING = 0.01;
 
 const round3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
 const metres = (area: number) => Math.ceil(area * 25);
+const an = (name: string) => `${name === 'orchard' ? 'an' : 'a'} ${name}`;
 const WHAT = 'That shape cannot be worked out. Try drawing it a little differently';
-const fieldsOf = (s: GameState) => s.buildings.filter((b) => b.kind === 'field');
+const fieldsOf = (s: GameState, kind: DrawnKind) => s.buildings.filter((b) => b.kind === kind);
+
 
 /** The drawn outline, rounded and tidied, or why it is none. */
-function drawn(points: readonly Pt[], minArea: number): Shape | string {
+function drawn(points: readonly Pt[], minArea: number, name: string): Shape | string {
   const ring = points.map((p): Pt => [round3(p[0]), round3(p[1])]);
-  const problem = shapeProblem(ring, minArea);
+  const problem = shapeProblem(ring, minArea, name);
   if (problem) return problem;
   const shape = tidyShape([ring]);
-  return shape.length ? shape : 'Too small for a field';
+  return shape.length ? shape : `Too small for ${an(name)}`;
 }
 
 export interface FieldPiece {
@@ -52,23 +54,26 @@ export type FieldPlan =
     };
 
 /** What drawing this outline would make: the part of it that is not a field yet, if the ground will take it. */
-export function planField(state: GameState, points: readonly Pt[]): FieldPlan {
-  const locked = lockProblem(state, 'field');
+export function planField(state: GameState, points: readonly Pt[], kind: DrawnKind = 'field'): FieldPlan {
+  const locked = lockProblem(state, kind);
   if (locked) return { problem: locked };
-  const shape = drawn(points, NOTHING);
+  const name = DRAWN_NAMES[kind];
+  const shape = drawn(points, NOTHING, name);
   if (typeof shape === 'string') return { problem: shape };
-  const fields = fieldsOf(state);
+  const fields = fieldsOf(state, kind);
   const rest = cutShape(shape, ...fields.filter((b) => edgeGap(shape, ringsOf(b)) <= F.joinReach || overlaps(shape, b)).map(ringsOf));
   if (!rest) return { problem: WHAT };
-  if (!rest.length) return { problem: 'That is a field already' };
+  if (!rest.length) return { problem: `That is ${an(name)} already` };
   const touched = new Set<Building>();
   const pieces: FieldPiece[] = [];
-  let tooSmall = F.minArea;
+  // Half a standard one.
+  const minArea = standardArea(kind) / 2;
+  let tooSmall = minArea;
   let besideSite = false;
   for (const rings of rest) {
     const next = fields.filter((b) => touches(rings, b));
     // A small part can only be added to a field already sown: a site beside it may yet be called off and leave it alone.
-    const least = next.some((b) => b.done) ? F.minPiece : F.minArea;
+    const least = next.some((b) => b.done) ? F.minPiece : minArea;
     const area = shapeArea(rings);
     if (area < least - 1e-6) {
       tooSmall = least;
@@ -78,21 +83,22 @@ export function planField(state: GameState, points: readonly Pt[]): FieldPlan {
     for (const b of next) touched.add(b);
     // Its furrows run on from the field it touches, so the two read as one while it is still being sown.
     const rot = next.length ? next.reduce((a, b) => (fieldArea(b) > fieldArea(a) ? b : a)).rot : furrowDirection(rings[0]);
-    pieces.push({ rings, box: boxRound(rings, rot), area, cost: fieldPrice(state, area) });
+    pieces.push({ rings, box: boxRound(rings, rot), area, cost: fieldPrice(state, area, kind) });
   }
   if (!pieces.length) {
-    if (besideSite) return { problem: 'Too small to stand alone: sow the field beside it first' };
-    return { problem: tooSmall === F.minPiece ? `Too small: an addition needs at least ${metres(F.minPiece)} m²` : `Too small: a new field needs at least ${metres(F.minArea)} m²` };
+    if (besideSite) return { problem: `Too small to stand alone: ${kind === 'field' ? 'sow' : 'finish'} the ${name} beside it first` };
+    return { problem: tooSmall === F.minPiece ? `Too small: an addition needs at least ${metres(F.minPiece)} m²` : `Too small: a new ${name} needs at least ${metres(minArea)} m²` };
   }
   for (const p of pieces) {
-    const problem = shapeSiteProblem(state, p.rings);
+    // A reed bed grows from the water, or from a bed already there.
+    const problem = shapeSiteProblem(state, p.rings, kind) ?? (kind === 'reedBed' && !fields.some((b) => touches(p.rings, b)) ? reedWaterProblem(state, p.rings) : null);
     if (problem) return { problem };
   }
   const cost: Partial<Resources> = {};
   for (const p of pieces) for (const r of RESOURCES) if (p.cost[r]) cost[r] = (cost[r] ?? 0) + p.cost[r]!;
   const area = pieces.reduce((t, p) => t + p.area, 0);
   const whole = area + [...touched].reduce((t, b) => t + fieldArea(b), 0);
-  return { pieces, cost, area, total: { area: whole, places: Math.max(1, Math.round(whole / AREA_PER_FARMER + 1e-6)) }, joins: touched.size > 0 };
+  return { pieces, cost, area, total: { area: whole, places: placesFor(kind, whole) }, joins: touched.size > 0 };
 }
 
 /** Whether the two would make one field: they share a stretch of edge, not just a corner. */
@@ -105,18 +111,18 @@ function overlaps(shape: Shape, b: Building): boolean {
 }
 
 /** Marks out a new field or an addition; the builders sow it. */
-export function drawField(state: GameState, points: readonly Pt[]): string | null {
-  const plan = planField(state, points);
+export function drawField(state: GameState, points: readonly Pt[], kind: DrawnKind = 'field'): string | null {
+  const plan = planField(state, points, kind);
   if ('problem' in plan) return plan.problem;
   if (!canAfford(state, plan.cost)) return 'Not enough materials';
   for (const r of RESOURCES) state.resources[r] -= plan.cost[r] ?? 0;
   for (const piece of plan.pieces) {
     const b: Building = {
       id: state.nextId++,
-      kind: 'field',
+      kind,
       ...piece.box,
       shape: piece.rings,
-      required: fieldBuildPoints(piece.area),
+      required: fieldBuildPoints(piece.area, kind),
       progress: 0,
       done: false,
       paid: piece.cost,
@@ -124,7 +130,7 @@ export function drawField(state: GameState, points: readonly Pt[]): string | nul
     state.buildings.push(b);
     const cleared = clearBareBushes(state, b);
     if (cleared.length) b.cleared = cleared;
-    endOrdersInside(state, b, 'the new field');
+    endOrdersInside(state, b, `the new ${DRAWN_NAMES[kind]}`);
   }
   return null;
 }
@@ -142,14 +148,16 @@ export type CutPlan =
     };
 
 /** What cutting this outline out of the fields would take, and give back. */
-export function planCut(state: GameState, points: readonly Pt[]): CutPlan {
-  const tool = drawn(points, NOTHING);
+export function planCut(state: GameState, points: readonly Pt[], kind: DrawnKind = 'field'): CutPlan {
+  const name = DRAWN_NAMES[kind];
+  const tool = drawn(points, NOTHING, name);
   if (typeof tool === 'string') return { problem: tool };
   const cuts: { field: Building; kept: Shape[] }[] = [];
   const refund: Partial<Resources> = {};
   let area = 0;
-  let places = farmerPlaces(state);
-  for (const field of fieldsOf(state)) {
+  const before = plotPlaces(state, kind);
+  let places = before;
+  for (const field of fieldsOf(state, kind)) {
     const whole = fieldArea(field);
     const rest = cutShape(ringsOf(field), tool);
     if (!rest) return { problem: WHAT };
@@ -163,14 +171,14 @@ export function planCut(state: GameState, points: readonly Pt[]): CutPlan {
     for (const r of RESOURCES) if (paid[r]) refund[r] = (refund[r] ?? 0) + Math.floor(((paid[r]! * gone) / whole) * REFUND + 1e-6);
     if (field.done) places += kept.reduce((t, shape) => t + fieldPlaces({ ...field, shape }), 0) - fieldPlaces(field);
   }
-  if (!cuts.length) return { problem: 'There is no field there' };
-  const farmers = state.villagers.filter((v) => v.job === 'farmer').length;
-  return { cuts, area, refund, idle: places < farmerPlaces(state) ? Math.max(0, farmers - places) : 0 };
+  if (!cuts.length) return { problem: `There is no ${name} there` };
+  const workers = state.villagers.filter((v) => v.job === DRAWN_JOBS[kind]).length;
+  return { cuts, area, refund, idle: places < before ? Math.max(0, workers - places) : 0 };
 }
 
 /** Takes a drawn shape out of every field under it. Ground is given up at once, and part of the wood comes back. */
-export function cutField(state: GameState, points: readonly Pt[]): string | null {
-  const plan = planCut(state, points);
+export function cutField(state: GameState, points: readonly Pt[], kind: DrawnKind = 'field'): string | null {
+  const plan = planCut(state, points, kind);
   if ('problem' in plan) return plan.problem;
   for (const r of RESOURCES) state.resources[r] += plan.refund[r] ?? 0;
   for (const { field, kept } of plan.cuts) {
@@ -192,20 +200,21 @@ export function cutField(state: GameState, points: readonly Pt[]): string | null
     state.buildings.push(...parts.slice(1));
     keepPads(state, field, parts);
   }
-  idleSurplusFarmers(state);
+  idleSurplusWorkers(state, kind);
   return null;
 }
 
 /** Takes a whole field away, or calls off its site. */
 export function removeField(state: GameState, buildingId: number): string | null {
-  const b = fieldsOf(state).find((o) => o.id === buildingId);
-  if (!b) return 'There is no field there';
+  const b = state.buildings.find((o) => o.id === buildingId);
+  if (!b || !isDrawn(b.kind)) return 'There is no field there';
+  const kind = b.kind;
   if (fieldMoving(b)) return 'Wait until the move is done';
   if (!b.done) return cancelSite(state, buildingId);
   const paid = fieldPaid(state, b);
   for (const r of RESOURCES) state.resources[r] += Math.floor((paid[r] ?? 0) * REFUND);
   drop(state, b);
-  idleSurplusFarmers(state);
+  idleSurplusWorkers(state, kind);
   return null;
 }
 

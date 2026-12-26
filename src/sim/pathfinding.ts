@@ -7,6 +7,7 @@ import type { GameNode } from './nodes';
 import { anyStandingWithin, standingWithin } from './nodeIndex';
 import { pathCrossings, type Crossing } from './crossings';
 import { greenDressOn, greenSolids } from './greenLayout';
+import { isDrawn } from './fieldShape';
 import { inSolid, solidBox, WALK_OVER } from './solid';
 import { distanceToWater, inWater } from './world';
 
@@ -276,7 +277,7 @@ export function blockedAt(world: PathWorld, x: number, y: number): boolean {
   const { map } = world;
   if (x < 0 || y < 0 || x > map.width || y > map.height) return true;
   if (inWater(map, x, y)) return true;
-  if (inSolid(world.buildings, x, y) || world.buildings.some((b) => b.kind !== 'field' && WALK_OVER.includes(b.kind) && pointInObb([x, y], b)) || world.plots.some((p) => pointInObb([x, y], p))) return true;
+  if (inSolid(world.buildings, x, y) || world.buildings.some((b) => !isDrawn(b.kind) && WALK_OVER.includes(b.kind) && pointInObb([x, y], b)) || world.plots.some((p) => pointInObb([x, y], p))) return true;
   // Asked for every load carried, every frame: only the nodes near the spot are looked at.
   return anyStandingWithin(world.nodes, x, y, WIDEST_NODE + WALK_CLEARANCE, (n) => solidNode(n) && Math.hypot(n.x - x, n.y - y) < (RADIUS[n.kind] ?? 0.3) + WALK_CLEARANCE);
 }

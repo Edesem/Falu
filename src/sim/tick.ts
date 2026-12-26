@@ -1,4 +1,5 @@
 import { revealWalkedDay } from './sight';
+import { joinGrown } from './fields';
 import { wanderFlock } from './flock';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
@@ -139,6 +140,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
 
   forgetUsedPurchases(state);
   state.day += 1;
+  joinGrown(state);
   tellWornHouses(state);
   startDay(state);
   noticeNeighbours(state); // before the season and the market, so a village found on the day's last walk is judged and can trade at once
