@@ -63,7 +63,7 @@ describe('planted trees once EZ-Tree has loaded', () => {
     const leafy = (day: number, n: ReturnType<typeof planted>) => meshes(plantedModel(day, n, map)).filter((m) => m.visible).length;
     expect(leafy(winter, oak)).toBeLessThan(leafy(summer, oak));
     expect(leafy(winter, spruce)).toBe(leafy(summer, spruce));
-    expect(plantedKey(summer, oak)).not.toBe(plantedKey(winter, oak));
+    expect(plantedKey(summer, oak, map)).not.toBe(plantedKey(winter, oak, map));
   });
 
   it('frees the leaf materials it made when the library is dropped', () => {
@@ -79,9 +79,9 @@ describe('planted trees once EZ-Tree has loaded', () => {
 
   it('rebuilds when the library arrives, so models drawn earlier are replaced', () => {
     setPlantedTreeLibrary(buildTreeLibrary(ezModule, 3));
-    const withLib = plantedKey(20, planted(1));
+    const withLib = plantedKey(20, planted(1), map);
     setPlantedTreeLibrary(null);
-    const without = plantedKey(20, planted(1));
+    const without = plantedKey(20, planted(1), map);
     expect(withLib).not.toBe(without);
   });
 });

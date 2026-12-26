@@ -14,6 +14,12 @@ function gatherer(amount: number, kind: 'tree' | 'stone' = 'tree', leg: 'out' | 
 }
 
 describe('work bars', () => {
+  it('measures a spruce against the smaller stock a spruce holds', () => {
+    const { g } = gatherer(balance.nodes.tree.spruce.amount / 2);
+    g.map.treeLine = -1000;
+    expect(workBars(g)[0].left).toBeCloseTo(0.5);
+  });
+
   it('shows how much of the node is left while a villager stands at it', () => {
     const { g } = gatherer(balance.nodes.tree.amount / 2);
     const bars = workBars(g);

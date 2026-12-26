@@ -2,6 +2,7 @@ import { STYLE_NAMES, type HungarianStyle } from '../sim/regionalStyles';
 import type { FestivalChoice } from '../sim/festival';
 import type { NodeKind } from '../sim/nodes';
 import type { Culture, Job, Resource, Neighbour } from '../sim/state';
+import type { Species } from '../sim/treeSpecies';
 
 /** The parts of a festival score, as the player reads them. */
 export const SCORE_PART_LABELS: Record<FestivalChoice['part'], string> = { feast: 'feast', music: 'music', houses: 'houses', decor: 'decorations', warmth: 'warmth' };
@@ -124,6 +125,7 @@ export function fmtCost(cost: Partial<Record<Resource, number>>): string {
     .join(', ');
 }
 
+export const TREE_LABELS: Record<Species, string> = { oak: 'Oak', spruce: 'Spruce' };
 export const NODE_LABELS: Record<NodeKind, string> = { tree: 'Tree', stone: 'Stone', bush: 'Berry bush', outcrop: 'Rock outcrop', sheep: 'Sheep' };
 
 /** What a node's amount is counted in. */

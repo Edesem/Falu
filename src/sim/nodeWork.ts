@@ -3,6 +3,7 @@ import { BUILDING_SPECS, type BuildingKind } from './map';
 import { gatherable, isUsedUp, loadFrom, type GameNode, type NodeKind } from './nodes';
 import { treesWithin } from './nodeIndex';
 import type { GameState, WorkJob } from './state';
+import { treeTraits } from './treeSpecies';
 
 /** Jobs that work the nodes around their building instead of producing from nothing. */
 export const NODE_JOBS: Partial<Record<WorkJob, { kind: NodeKind; building: BuildingKind }>> = {
@@ -35,20 +36,22 @@ export function nodesInReach(state: GameState, job: WorkJob): GameNode[] {
 }
 
 /**
- * Takes up to `want` from the nodes near the job's building, nearest first, and returns what was there.
+ * Does up to `want` work on the nodes near the job's building, nearest first, and returns what came off (at most `room`).
  * With `apply` the nodes shrink; a used-up tree or outcrop is gone for good.
  */
-export function drawFromNodes(state: GameState, job: WorkJob, want: number, apply: boolean): number {
+export function drawFromNodes(state: GameState, job: WorkJob, want: number, apply: boolean, room = Infinity): number {
+  // `left` is the work still to do, counted in oak: a faster-cut tree gives more wood for the same work.
   let left = want;
-  let extra = 0;
+  let got = 0;
   for (const n of nodesInReach(state, job)) {
-    if (left <= 1e-9) break;
-    const take = loadFrom(n, left);
+    if (left <= 1e-9 || room - got <= 1e-9) break;
+    const speed = n.kind === 'tree' ? treeTraits(state.map, n).chopSpeed : 1;
     // A tree's last scrap comes with the load rather than being stranded.
-    extra += Math.max(0, take - left);
-    left = Math.max(0, left - take);
+    const take = loadFrom(n, Math.min(left * speed, room - got));
+    got += take;
+    left = Math.max(0, left - take / speed);
     if (apply) n.amount -= take;
   }
   if (apply && state.nodes.some(isUsedUp)) state.nodes = state.nodes.filter((n) => !isUsedUp(n));
-  return want - left + extra;
+  return got;
 }

@@ -765,7 +765,7 @@ export function VillageView() {
         const planted = n.kind === 'tree' && n.plantedOn !== undefined;
         if (n.kind !== 'bush' && !planted) continue;
         bushesLeft.add(n.id);
-        const key = planted ? plantedKey(s.day, n) : bushKey(s.day, n);
+        const key = planted ? plantedKey(s.day, n, s.map) : bushKey(s.day, n);
         const old = bushMeshes.get(n.id);
         if (old?.key === key) continue;
         if (old) bushes.remove(old.obj);
