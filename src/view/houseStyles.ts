@@ -12,7 +12,7 @@ export interface Home {
 
 /** What a people does differently to the parts of a house; a part left out is drawn the common way. */
 export interface HouseStyle {
-  gate?: 'szekely' | 'carvedWalkers' | 'archway';
+  gate?: 'szekely' | 'carvedWalkers' | 'archway' | 'low';
   /** What their street fence is made of; pickets when left out. */
   fence?: 'board' | 'wattle' | 'wall';
   shutters?: 'embroidered';
@@ -38,7 +38,7 @@ export interface HouseStyle {
 export const HOUSE_STYLES = data as Record<string, HouseStyle>;
 
 const VALUES: Record<string, string[]> = {
-  gate: ['szekely', 'carvedWalkers', 'archway'],
+  gate: ['szekely', 'carvedWalkers', 'archway', 'low'],
   fence: ['board', 'wattle', 'wall'],
   shutters: ['embroidered'],
   porch: ['balustrade', 'carvedPosts'],

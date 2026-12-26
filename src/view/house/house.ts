@@ -270,7 +270,7 @@ export function buildHouse(into: THREE.Group, b: Building, look: HouseLook, mapS
 
   function streetSide(): void {
     const grand = opts.gate || has('gate');
-    const kind: GateKind = style.gate === 'szekely' ? 'szekely' : style.gate === 'archway' ? 'archway' : !grand ? 'plain' : style.gate === 'carvedWalkers' ? 'walkers' : 'covered';
+    const kind: GateKind = style.gate === 'szekely' ? 'szekely' : style.gate === 'archway' ? 'archway' : style.gate === 'low' ? 'low' : !grand ? 'plain' : style.gate === 'carvedWalkers' ? 'walkers' : 'covered';
     const mark = has('gate') ? decor!.gate : (look.familyColor ?? opts.shutters);
     const coating = paint(mark, 0.22 + lot.age * 0.14 + rough * 0.24);
     const masonry = paint(lime, wear + 0.08, 0.96);

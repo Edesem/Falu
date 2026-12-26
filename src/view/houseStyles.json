@@ -40,10 +40,11 @@
     "checked": false
   },
   "roma": {
+    "gate": "low",
     "fence": "wattle",
     "weathered": 0.6,
     "roof": { "hip": 1, "hipAlso": 0.5 },
-    "source": "Hipped roof and everything else: common parts, with no source for a style of their own yet. More weathered walls, roofs and fences were chosen by the owner",
+    "source": "Hipped roof and everything else: common parts, with no source for a style of their own yet. More weathered walls, roofs and fences and the small low gate were chosen by the owner",
     "checked": false
   }
 }

@@ -7,7 +7,7 @@ import { buildNameBoard } from '../villageSign';
  * A gate is centred on x = 0, where the villagers walk through it.
  */
 
-export type GateKind = 'plain' | 'covered' | 'walkers' | 'szekely' | 'archway';
+export type GateKind = 'low' | 'plain' | 'covered' | 'walkers' | 'szekely' | 'archway';
 export type FenceKind = 'picket' | 'board' | 'wattle' | 'wall';
 
 export interface GateLook {
@@ -24,7 +24,7 @@ export interface GateLook {
 }
 
 /** What a gate takes up of the fence line, each way from its middle. */
-export const GATE_REACH: Record<GateKind, V2> = { plain: [-0.185, 0.185], covered: [-0.2, 0.2], walkers: [-0.2, 0.2], szekely: [-0.485, 0.255], archway: [-0.27, 0.255] };
+export const GATE_REACH: Record<GateKind, V2> = { low: [-0.155, 0.155], plain: [-0.185, 0.185], covered: [-0.2, 0.2], walkers: [-0.2, 0.2], szekely: [-0.485, 0.255], archway: [-0.27, 0.255] };
 
 const IRON = paint('#3a3633', 1, 0.42);
 const DARK = paint('#1c1512', 1, 0.3);
@@ -112,6 +112,26 @@ function name(m: HouseMesh, text: string | undefined, x: number, y: number, z: n
   board.userData = { text };
   board.position.set(x, y, z);
   m.prop(board);
+}
+
+/** A stake each side, no higher than the fence needs, and one small door of odd boards ajar between them. The one paid for is painted, its posts carved. */
+function lowGate(m: HouseMesh, { grand, coat, wood, inscription }: GateLook): void {
+  const [x, h] = [0.138, m.vary(0.225, 0.25)];
+  for (const s of [-1, 1]) {
+    const p = shaded(wood, m.vary(0.78, 0.95));
+    const top = h * m.vary(0.94, 1);
+    // Hardly worked: round, and not quite upright.
+    m.pole('wood', [s * x, -0.07, 0], [s * x + m.vary(-0.008, 0.008), top, 0], 0.019, 0.015, p, 7);
+    m.mark('gatePost', [s * x - 0.019, 0, -0.019], [s * x + 0.019, top, 0.019]);
+    if (grand) rosette(m, s * x, h * 0.72, -0.016, 0.019, coat);
+  }
+  const [w, y0, y1] = [x * 2 - 0.046, 0.03, h * 0.82];
+  const door = grand ? coat : blend(wood, coat, 0.3);
+  leaf(m, 0.12, -1, 1.42 + m.vary(0, 0.12), w, [y0, y1], door, grand ? 'pales' : 'boards');
+  m.mark('gateDoor', [-0.115, y0, 0], [0.12, y1, 0.02]);
+  m.mark('gateWay', [-0.119, 0, -0.02], [0.119, h, 0.02]);
+  // Too low to carry a name over the way: it hangs on the fence beside it.
+  name(m, inscription, -0.31, 0.125, -0.03, 0.25);
 }
 
 /** Two stout posts with cut caps and a pair of palings doors, painted, standing open on the yard. */
@@ -278,6 +298,7 @@ export function gate(m: HouseMesh, look: GateLook): void {
   if (look.kind === 'szekely') szekelyGate(m, look);
   else if (look.kind === 'archway') archway(m, look);
   else if (look.kind === 'plain') plainGate(m, look);
+  else if (look.kind === 'low') lowGate(m, look);
   else coveredGate(m, look);
 }
 

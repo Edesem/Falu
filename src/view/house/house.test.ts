@@ -213,6 +213,20 @@ describe('a Székely house', () => {
 });
 
 describe('a Roma house', () => {
+  it('has a small gate about as high as its fence, with one door, and still a low one when a carved gate was paid for', () => {
+    for (const gate of [false, true])
+      for (let i = 0; i < 6; i++) {
+        const g = build(houseAt(i, { gate }), { culture: 'roma' });
+        const parts = partsOf(g);
+        const top = partBox(g, 'gatePost').max.y;
+        expect(top).toBeGreaterThan(partBox(g, 'fence').max.y - 0.02);
+        expect(top).toBeLessThan(partBox(g, 'fence').max.y * 1.35);
+        expect(parts.gateRoof).toBeUndefined();
+        expect(parts.gateDoor).toHaveLength(1);
+        expect(!!parts.gateCarving).toBe(gate);
+      }
+  });
+
   /** How much of its paint and plaster has come off, on average over a street. */
   const wear = (home: Home, worn = false) => {
     let [sum, n] = [0, 0];
