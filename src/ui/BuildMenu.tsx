@@ -35,7 +35,7 @@ export const KIND_ICONS: Record<BuildingKind, IconName> = {
   house: 'village', field: 'farmer', woodcutterHut: 'woodcutter', reedBed: 'reedCutter', clayPit: 'clayDigger',
   villageHall: 'hall', storehouse: 'stockpile', green: 'land', quarry: 'miner', gatherersHut: 'gatherer', spinningHouse: 'spinner',
   sheepfold: 'shepherd', embroideryWorkshop: 'embroiderer', cowshed: 'milker', dairy: 'cheesemaker', vineyard: 'vintner', goosePen: 'goose', pressHouse: 'barrel', saltWorks: 'saltBoiler', fishPond: 'pondKeeper', carverWorkshop: 'carver', orchard: 'fruitGrower', still: 'distiller', well: 'well', waysideCross: 'wayCross',
-  bench: 'bench', flowerBed: 'flowers', fence: 'fence', noticeBoard: 'board', maypole: 'maypole', villageSign: 'sign', catholicChurch: 'church',
+  bridge: 'bridge', bench: 'bench', flowerBed: 'flowers', fence: 'fence', noticeBoard: 'board', maypole: 'maypole', villageSign: 'sign', catholicChurch: 'church',
   reformedChurch: 'church', unitarianChurch: 'church', lutheranChurch: 'church', orthodoxChurch: 'church', greekCatholicChurch: 'church',
   mill: 'mill', bakery: 'baker',
 };
@@ -196,6 +196,7 @@ export function BuildMenu() {
     : tool?.type === 'plot' ? `${press} beside a path to mark a plot. ${stop}`
     : tool?.type === 'plant' ? `${press} open meadow to plant a sapling (${balance.nodes.plant.cost.wood} wood each). ${SAPLING_TIMES} ${stop}`
     : tool?.type === 'field' ? `${press} the corners of the ${DRAWN_NAMES[tool.kind]}, or drag out a rectangle. ${stop}`
+    : tool?.type === 'building' && tool.kind === 'bridge' ? `${press} a river to set the bridge out, then choose its size and press Place. ${touch ? '' : 'Esc to stop.'}`
     : tool?.type === 'building' ? (touch ? 'Tap the map to try a spot, then press Place.' : 'Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.')
     : tool?.type === 'remove' ? `${press} a path, an empty plot, an unfinished site or a berry bush (${CLEAR_COST}) to remove it. ${stop}`
     : '';
@@ -238,8 +239,8 @@ export function BuildMenu() {
       <li key={kind} data-testid={`build-${kind}`} className={locked ? 'card locked' : 'card'}>
         <button
           aria-pressed={active(kind)}
-          // Drawn ground is priced by its size, and the same tool cuts it down, so it is there whatever is in store.
-          disabled={locked || (!isDrawn(kind) && !canAfford(state, cost) && !active(kind))}
+          // Drawn ground is priced by its size, and the same tool cuts it down, so it is there whatever is in store. A bridge's price hangs on the river.
+          disabled={locked || (!isDrawn(kind) && kind !== 'bridge' && !canAfford(state, cost) && !active(kind))}
           onClick={() => setTool(active(kind) ? null : isDrawn(kind) ? fieldTool('add', kind) : { type: 'building', kind, rot: 0, house: kind === 'house' ? house : undefined })}
         >
           <BuildingThumb kind={kind} house={kind === 'house' ? house : undefined} />
@@ -254,6 +255,7 @@ export function BuildMenu() {
         ) : (
           <small>
             {fmtCost(cost)}
+            {kind === 'bridge' && ', more or less by size'}
             {isDrawn(kind) && ` per ${standardArea(kind) * 25} m²`}
             {!isDrawn(kind) && room[kind] === false && <span className="no-room"> · {kind === 'house' && state.plots.some(plotUnbuilt) ? 'plot not built yet' : 'no room yet'}</span>}
           </small>

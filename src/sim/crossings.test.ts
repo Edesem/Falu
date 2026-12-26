@@ -1,5 +1,6 @@
 import { drawPath } from './paths';
 import { pathCrossings } from './crossings';
+import { finishedBridge } from './testing/bridge';
 import type { Stream } from './map';
 import { bareWorld } from './testing/testPose';
 
@@ -10,9 +11,10 @@ const straight = (kind: Stream['kind'], [x0, y0]: [number, number], [x1, y1]: [n
 };
 
 describe('pathCrossings', () => {
-  it('finds a bridge where a street crosses a river and a ford where it crosses a creek', () => {
+  it('finds a bridge where one was built over a river and a ford where a street crosses a creek', () => {
     const s = bareWorld();
     s.map.streams = [straight('river', [40, 0], [40, 40], 2), straight('creek', [20, 50], [60, 50], 0.6)];
+    finishedBridge(s, 40, 20);
     expect(drawPath(s, [[35, 20], [45, 20]])).toBeNull();
     expect(drawPath(s, [[30, 46], [30, 54]])).toBeNull();
     const crossings = pathCrossings(s.map);
@@ -26,11 +28,11 @@ describe('pathCrossings', () => {
     expect(bridge.level).toBe(0.5);
   });
 
-  it('makes a bridge as wide as its path', () => {
+  it('leaves room for the rails on a bridge, however wide', () => {
     const s = bareWorld();
     s.map.streams = [straight('river', [40, 0], [40, 40], 2)];
-    expect(drawPath(s, [[35, 20], [45, 20]], { width: 1.3 })).toBeNull();
-    expect(pathCrossings(s.map)[0].pathWidth).toBe(1.3);
+    finishedBridge(s, 40, 20, { width: 1.8 });
+    expect(pathCrossings(s.map)[0].pathWidth).toBeCloseTo(1.5);
   });
 
   it('finds nothing on a map without streams or streets in the water', () => {
@@ -51,9 +53,9 @@ describe('pathCrossings', () => {
     expect(found[0].x).toBeCloseTo(30.125, 0);
   });
 
-  it('refuses a street that dips into a river and leaves on the same side', () => {
+  it('refuses a street that dips into a creek and leaves on the same side', () => {
     const s = bareWorld();
-    s.map.streams = [straight('river', [40, 0], [40, 40], 2)];
+    s.map.streams = [straight('creek', [40, 0], [40, 40], 2)];
     expect(drawPath(s, [[30, 20], [39.6, 20], [30, 21]])).toMatch(/cross/);
     expect(pathCrossings(s.map)).toEqual([]);
   });

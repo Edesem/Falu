@@ -2,11 +2,12 @@ import balance from './balance.json';
 import { buildingDistance } from './fieldShape';
 import { distanceToPolyline, nearestOnPolyline, polylineLength, rdp, samplePath, type Pt } from './spline';
 import { closestOnSegment, obbPointDistance, obbPolylineDistance } from './geom';
-import { BUILDING_SPECS, type Building, type Path, type Plot } from './map';
+import { BUILDING_SPECS, type Building, type GameMap, type Path, type Plot } from './map';
 import { isBareBush } from './nodes';
 import type { GameState } from './state';
 import { isExplored } from './fog';
 import { pathCrossings } from './crossings';
+import { onDeck } from './decks';
 import { landJoins } from './landmass';
 import { distanceToRegion } from './world';
 import { nearestOnStream, segmentCrossesStream, streamDistance } from './streams';
@@ -92,7 +93,8 @@ export function blockAt(state: GameState, x: number, y: number, pathWidth = P.wi
   if (distanceToRegion(state.map, 'pond', x, y) < half) return 'Paths cannot go into the pond';
   // Placement keeps a clearance between a path's edge and a box, so the path must leave the same room.
   const room = half + balance.placement.pathClearance;
-  for (const b of state.buildings) if (buildingDistance(b, [x, y]) < room - ROOM_EPS) return 'A building is in the way';
+  // A bridge is there to be led over.
+  for (const b of state.buildings) if (b.kind !== 'bridge' && buildingDistance(b, [x, y]) < room - ROOM_EPS) return 'A building is in the way';
   for (const plot of state.plots) if (obbPointDistance(plot, [x, y]) < room - ROOM_EPS) return 'A house plot is in the way';
   for (const n of state.neighbours) if (n.foundOn !== undefined && Math.hypot(n.x - x, n.y - y) < n.radius + half) return 'Another village lies there';
   for (const n of state.nodes) {
@@ -102,10 +104,12 @@ export function blockAt(state: GameState, x: number, y: number, pathWidth = P.wi
   return null;
 }
 
+const ENDS_IN_WATER = 'A path must start and end on dry land, not in a river or creek';
+
 /** The first sample of a polyline a path cannot cross, with the reason; null if the whole line is clear. */
 export function firstBlockedSample(state: GameState, samples: readonly Pt[], pathWidth = P.width): { index: number; reason: string } | null {
   const streams = state.map.streams ?? [];
-  // A path may cross a river or creek (a ford, a plank bridge) but not run along inside it: how long the current stretch in water is, and how wide that water.
+  // A path may cross a creek (a ford) but not run along inside it, and a river only on a bridge that stands: how long the current stretch in water is, and how wide that water.
   let wetLength = 0;
   let wetWidth = 0;
   let wetSine = 1;
@@ -132,6 +136,10 @@ export function firstBlockedSample(state: GameState, samples: readonly Pt[], pat
       const along = Math.hypot(samples[i][0] - prev[0], samples[i][1] - prev[1]) * Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (along > 0) sine = Math.min(sine, Math.abs((samples[i][0] - prev[0]) * (b[1] - a[1]) - (samples[i][1] - prev[1]) * (b[0] - a[0])) / along);
     }
+    if (wet.length && onDeck(state.map, samples[i])) {
+      if (i === 0 || i === samples.length - 1) return { index: i, reason: ENDS_IN_WATER };
+      width = 0;
+    } else if (wet.some((s) => s.kind === 'river')) return { index: i, reason: 'A path cannot cross a river by itself: build a bridge there first, then lead the path over it' };
     if (width === 0) {
       // A stretch that went into the water and came out on the same side is running along the bank, not crossing.
       if (wetLength > 0) {
@@ -154,7 +162,7 @@ export function firstBlockedSample(state: GameState, samples: readonly Pt[], pat
     wetWidth = Math.max(wetWidth, width);
     // Slanted crossings run further through the water, down to a slant of `crossingAngle`; shallower than that is running along.
     wetSine = Math.min(wetSine, Math.max(sine, Math.sin((P.crossingAngle * Math.PI) / 180)));
-    if (i === 0 || i === samples.length - 1) return { index: i, reason: 'A path must start and end on dry land, not in a river or creek' };
+    if (i === 0 || i === samples.length - 1) return { index: i, reason: ENDS_IN_WATER };
     if (wetLength > wetWidth / wetSine + P.crossingSlack) return { index: i, reason: 'A path may cross a river or creek, but not run along in the water' };
   }
   return null;
@@ -273,13 +281,13 @@ function streetServed(state: Pick<GameState, 'map'>, b: Building, skip: number):
   return state.map.paths.some((p) => p.id !== skip && obbPolylineDistance(b, pathSamples(p)) <= PL.reach.street);
 }
 
-/** Why the map's paths cannot become `paths`: something would lose its only bridge to the village's barn. Null when they can. */
-function strandedWithout(state: GameState, paths: Path[]): string | null {
+/** Why the map's paths or bridges cannot become these: something would lose its only way over the water to the village's barn. Null when they can. */
+export function strandedWithout(state: GameState, next: Partial<Pick<GameMap, 'paths' | 'bridges'>>): string | null {
   const hall = state.buildings.find((b) => b.kind === 'villageHall');
   if (!hall || !state.map.streams?.length) return null;
-  const [now, then] = [pathCrossings(state.map), pathCrossings({ paths, streams: state.map.streams })];
+  const [now, then] = [pathCrossings(state.map), pathCrossings({ paths: state.map.paths, bridges: state.map.bridges, streams: state.map.streams, ...next })];
   const cut = (at: { x: number; y: number }) => landJoins(state.map, now, [hall.x, hall.y], [at.x, at.y]) && !landJoins(state.map, then, [hall.x, hall.y], [at.x, at.y]);
-  return state.buildings.some(cut) || state.plots.some(cut) ? 'What stands across the water depends on this bridge' : null;
+  return state.buildings.some(cut) || state.plots.some(cut) ? `What stands across the water depends on this ${next.paths ? 'crossing' : 'bridge'}` : null;
 }
 
 /** Takes a path away, unless a house plot, a building that must be near a street or something over the water needs it. Plots move to the nearest path left. */
@@ -296,7 +304,7 @@ export function removePath(state: GameState, pathId: number): string | null {
     return 'A building that must stand next to a street depends on this path';
   }
   const rest = state.map.paths.filter((p) => p.id !== pathId);
-  const stranded = strandedWithout(state, rest);
+  const stranded = strandedWithout(state, { paths: rest });
   if (stranded) return stranded;
   for (const [plot, id] of heirs) plot.pathId = id;
   state.map.paths = rest;
@@ -369,7 +377,7 @@ export function erasePaths(state: GameState, erasures: readonly Erasure[], keep:
   if (state.buildings.some((b) => BUILDING_SPECS[b.kind].rule === 'nearStreet' && streetServed(state, b, -1) && !streetServed(after, b, -1))) {
     return 'A building that must stand next to a street depends on this path';
   }
-  const stranded = strandedWithout(state, paths);
+  const stranded = strandedWithout(state, { paths });
   if (stranded) return stranded;
   for (const [plot, id] of heirs) plot.pathId = id;
   state.map.paths = paths;

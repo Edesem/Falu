@@ -183,12 +183,11 @@ describe('findPath: water', () => {
     expect(performance.now() - t0).toBeLessThan(3000);
   });
 
-  it('crosses a river by a bridge where a street runs over it', () => {
+  it('crosses a river by the bridge built over it', () => {
     const river = { kind: 'river' as const, points: Array.from({ length: 81 }, (_, i): [number, number] => [20, i * 0.5]), widths: Array(81).fill(2), levels: Array(81).fill(0) };
-    const street = { id: 1, points: [[10, 30], [30, 30]] as [number, number][], width: 1.1 };
-    const w = meadow({}, { streams: [river], paths: [street] });
+    const w = meadow({}, { streams: [river], bridges: [{ ownerId: 1, x: 20, y: 30, rot: 0, w: 4, h: 1.4 }] });
     const p = route(w, [8, 20], [32, 20]);
-    // Down to the street, over the bridge, and back up: longer than straight across, but there is a way.
+    // Down to it, over the bridge, and back up: longer than straight across, but there is a way.
     expect(pathLength(p)).toBeGreaterThan(30);
     expect(p.some(([x, y]) => Math.abs(y - 30) < 1.2 && x > 18 && x < 22)).toBe(true);
   });
@@ -334,13 +333,13 @@ describe('routeBetween keeps its answers only while they are right', () => {
   });
 
 
-  it('moves a bridge when the street over the river is redrawn', () => {
+  it('knows when a bridge has gone and another stands elsewhere', () => {
     const river = { kind: 'river' as const, points: Array.from({ length: 81 }, (_, i): [number, number] => [20, i * 0.5]), widths: Array(81).fill(2), levels: Array(81).fill(0) };
-    const map = { streams: [river], paths: [{ id: 1, points: [[10, 30], [30, 30]] as [number, number][], width: 1.1 }] };
+    const map = { streams: [river], bridges: [{ ownerId: 1, x: 20, y: 30, rot: 0, w: 4, h: 1.4 }] };
     const w = meadow({}, map);
     const low = routeBetween(w, [8, 20], [32, 20]);
     expect(low.some(([x, y]) => x > 18 && x < 22 && Math.abs(y - 30) < 1.2)).toBe(true);
-    w.map.paths[0] = { ...w.map.paths[0], points: [[10, 10], [30, 10]] }; // redrawn higher up, with the same number of points
+    w.map.bridges = [{ ownerId: 1, x: 20, y: 10, rot: 0, w: 4, h: 1.4 }];
     const high = routeBetween(w, [8, 20], [32, 20]);
     expect(high.some(([x, y]) => x > 18 && x < 22 && Math.abs(y - 10) < 1.2)).toBe(true);
   });

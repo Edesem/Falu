@@ -3,10 +3,10 @@ import type { Tool } from './uiState';
 
 /**
  * A finger or a pen has no hover and no turn keys, so its tap only stands the building there, to be turned and then
- * placed from the bar. A mouse click places at once.
+ * placed from the bar. A mouse click places at once, but for a bridge: that is stood first for everyone, to choose its size.
  */
 export function stagesOnTap(tool: Tool | null, pointerType: string): boolean {
-  return tool?.type === 'building' && pointerType !== 'mouse';
+  return tool?.type === 'building' && (pointerType !== 'mouse' || tool.kind === 'bridge');
 }
 
 /** A mouse, or a pen held over the glass without touching it: a pointer that stays on the map to be followed. */
@@ -47,6 +47,7 @@ export function previewStale(tool: Tool | null, shown: unknown, version: number,
 
 /** Puts up (or sets down again) the building in hand at a ground point. Returns why not, or null. */
 export function placeBuildingTool(store: GameStore, tool: Extract<Tool, { type: 'building' }>, x: number, y: number): string | null {
+  if (tool.kind === 'bridge') return store.dispatch({ type: 'placeBridge', x, y, rot: tool.rot, ...tool.bridge });
   return tool.moving !== undefined
     ? store.dispatch({ type: 'moveBuilding', buildingId: tool.moving, x, y, rot: tool.rot })
     : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, rot: tool.rot, house: tool.house });

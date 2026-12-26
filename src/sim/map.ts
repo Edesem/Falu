@@ -47,6 +47,17 @@ export interface Pad {
   ownerId: number;
 }
 
+/** The deck of a finished bridge: `w` from bank to bank along `rot`, `h` across (see `decks.ts`). */
+export interface BridgeDeck {
+  /** The bridge it belongs to. */
+  ownerId: number;
+  x: number;
+  y: number;
+  rot: number;
+  w: number;
+  h: number;
+}
+
 export interface GameMap {
   width: number;
   height: number;
@@ -56,6 +67,8 @@ export interface GameMap {
   regions: Region[];
   /** Levelled building sites, which `terrainHeight` pulls the ground toward. */
   pads: Pad[];
+  /** The decks of the finished bridges. Absent until the first is built. */
+  bridges?: BridgeDeck[];
   /** The height lattice, row by row ((width + 1) × (height + 1) values one unit apart), interpolated between its vertices; maps from older saves have none and are flat. */
   heights?: number[];
   /** The lake's water level: its shore sits at this height. Absent when the map has no lake. */
@@ -110,6 +123,7 @@ export type BuildingKind =
   | 'fence'
   | 'noticeBoard'
   | 'maypole'
+  | 'bridge'
   | 'villageSign'
   | 'catholicChurch'
   | 'reformedChurch'
@@ -119,7 +133,7 @@ export type BuildingKind =
   | 'greekCatholicChurch';
 export const BUILDING_KINDS = Object.keys(balance.buildings) as BuildingKind[];
 
-export type PlacementRule = 'plot' | 'open' | 'amongTrees' | 'nearPond' | 'onClay' | 'nearStreet' | 'onStone';
+export type PlacementRule = 'plot' | 'open' | 'amongTrees' | 'nearPond' | 'onClay' | 'nearStreet' | 'onStone' | 'overRiver';
 
 export interface BuildingSpec {
   cost: Partial<Resources>;

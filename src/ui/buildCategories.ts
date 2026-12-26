@@ -24,7 +24,7 @@ export const BUILD_CATEGORIES: BuildCategory[] = [
   },
   { id: 'village', label: 'Village', entries: [b('storehouse'), b('green'), b('well'), b('waysideCross'), b('bench'), b('flowerBed'), b('fence'), b('noticeBoard'), b('maypole'), b('villageSign')] },
   { id: 'churches', label: 'Churches', entries: [b('catholicChurch'), b('reformedChurch'), b('unitarianChurch'), b('lutheranChurch'), b('orthodoxChurch'), b('greekCatholicChurch')] },
-  { id: 'land', label: 'Land', entries: [{ type: 'path' }, { type: 'plant' }, { type: 'remove' }] },
+  { id: 'land', label: 'Land', entries: [{ type: 'path' }, b('bridge'), { type: 'plant' }, { type: 'remove' }] },
 ];
 
 export function allBuildEntries(): BuildEntry[] {
