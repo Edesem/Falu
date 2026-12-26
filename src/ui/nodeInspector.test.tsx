@@ -127,13 +127,13 @@ describe('inspecting a quarry', () => {
     show(store, { type: 'building', id: 901 });
   };
 
-  it('says it is unproductive when no stone is left in its circle', () => {
+  it('says nothing more can be quarried when no stone is left in its circle', () => {
     withQuarry(0);
-    expect(screen.getByText(/unproductive/)).toBeTruthy();
+    expect(screen.getByText(/nothing more can be quarried here/)).toBeTruthy();
   });
 
   it('says nothing of that while there is stone', () => {
     withQuarry(5);
-    expect(screen.queryByText(/unproductive/)).toBeNull();
+    expect(screen.queryByText(/nothing more can be quarried here/)).toBeNull();
   });
 });

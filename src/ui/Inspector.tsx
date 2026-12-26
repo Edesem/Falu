@@ -238,7 +238,7 @@ export function Inspector() {
       {b.kind === 'villageHall' && <HallCard state={state} />}
       {b.kind === 'storehouse' && b.done && <p>Villagers working nearby bring what they gather here</p>}
       {HUT_TAKES[b.kind] && b.done && <p>Villagers working nearby bring {HUT_TAKES[b.kind]} here</p>}
-      {b.kind === 'quarry' && b.done && stoneInCircle(state, b).length === 0 && <p>No stone is left in its circle: this quarry is unproductive</p>}
+      {b.kind === 'quarry' && b.done && stoneInCircle(state, b).length === 0 && <p>No stone is left in its circle: nothing more can be quarried here</p>}
       {b.kind === 'house' ? b.takeDown === undefined && <HouseCard state={state} house={b} /> : fam && <p>Home of the {fam.surname} family</p>}
       {b.done && isChurch(b.kind) && <TowerCard state={state} church={b} />}
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
