@@ -58,17 +58,6 @@ describe('free placement', () => {
     expect(s.nodes.map((n) => n.id)).toEqual([1]);
   });
 
-  it('puts a woodcutter hut beside at least 3 mature trees', () => {
-    const s = bareWorld();
-    const pose = { x: 15, y: 10, rot: 0 };
-    s.nodes = [tree(1, 16.2, 10), tree(2, 15, 11.2), tree(3, 13.8, 10, 4)];
-    expect(placementProblem(s, 'woodcutterHut', pose)).toMatch(/forest/);
-    s.nodes.push(tree(4, 15, 8.8));
-    expect(placementProblem(s, 'woodcutterHut', pose)).toBeNull();
-    s.nodes[0].x = 20;
-    expect(placementProblem(s, 'woodcutterHut', pose)).toMatch(/forest/);
-  });
-
   it('puts a reed bed within 1.5 of the lake and not at 3', () => {
     const s = bareWorld();
     // The lake's east shore is x = 6; a 2x2 bed centred at 6 + gap + 1 has its edge gap from the shore.

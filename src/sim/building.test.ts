@@ -107,16 +107,15 @@ describe('placing buildings', () => {
     expect(placementProblem(s, 'house', pose)).toMatch(/already built/);
   });
 
-  it('reed beds go next to the pond, clay pits on clay, huts next to the forest', () => {
+  it('reed beds go next to the pond, clay pits on clay', () => {
     const s = rich();
-    for (const kind of ['reedBed', 'clayPit', 'woodcutterHut'] as const) expect(hasSpot(s, kind)).toBe(true);
+    for (const kind of ['reedBed', 'clayPit'] as const) expect(hasSpot(s, kind)).toBe(true);
     const far = { x: 21, y: 17, rot: 0 };
     expect(placementProblem(s, 'reedBed', far)).toMatch(/pond/);
     expect(placementProblem(s, 'clayPit', far)).toMatch(/clay/);
-    expect(placementProblem(s, 'woodcutterHut', far)).toMatch(/forest/);
     const pit = poseFor(s, 'clayPit');
     for (const c of obbCorners({ ...pit, w: 2, h: 2 })) expect(inRegion(s.map, 'clay', c[0], c[1])).toBe(true);
-    // Three full-map spot scans: about 5 s on a quiet machine, so the 5 s default flakes under CI load.
+    // Two full-map spot scans: about 5 s on a quiet machine, so the 5 s default flakes under CI load.
   }, 30_000);
 
   it('the village green must be next to the street', () => {
@@ -337,25 +336,6 @@ describe('hasSpot memo', () => {
   });
 });
 
-describe('hasSpot memo and maturing trees', () => {
-  it('a tree maturing rescans only the kinds that need the forest', () => {
-    const s = bareWorld();
-    unlockAll(s);
-    const mature = balance.nodes.tree.matureStock;
-    s.nodes.push({ id: 9001, kind: 'tree', x: 5, y: 5, amount: mature - 1 });
-    const scanned: BuildingKind[] = [];
-    const probe = { onScan: (k: BuildingKind) => scanned.push(k) };
-    const kinds = Object.keys(BUILDING_SPECS) as BuildingKind[];
-    const forestKinds = kinds.filter((k) => BUILDING_SPECS[k].rule === 'nearForest');
-    expect(forestKinds.length).toBeGreaterThan(0);
-    hasSpots(s, kinds, probe);
-    scanned.length = 0;
-    s.nodes.find((n) => n.id === 9001)!.amount = mature;
-    hasSpots(s, kinds, probe);
-    expect(scanned.sort()).toEqual([...forestKinds].sort());
-  });
-});
-
 describe('hasSpot on a tight clay site', () => {
   it('finds a pit that fits only between the coarse lattice points', () => {
     const s = bareWorld();
@@ -542,28 +522,3 @@ describe('spotKey', () => {
   });
 });
 
-describe('woodcutter hut and planted saplings', () => {
-  function sapling(s: ReturnType<typeof bareWorld>, id: number, x: number, y: number) {
-    s.nodes.push({ id, kind: 'tree', x, y, amount: balance.nodes.tree.matureStock, plantedOn: s.day });
-  }
-
-  it('does not count saplings as forest, until they come of age', () => {
-    const s = bareWorld();
-    unlockAll(s);
-    const need = balance.placement.nearForestTrees;
-    for (let i = 0; i < need; i++) sapling(s, 9100 + i, 12 + i * 0.3, 10);
-    const pose = { x: 12.3, y: 11.5, rot: 0 };
-    expect(placementProblem(s, 'woodcutterHut', pose)).toMatch(/forest/);
-    s.day += balance.nodes.plant.cuttableYears * 4 * balance.daysPerSeason;
-    expect(placementProblem(s, 'woodcutterHut', pose)).toBeNull();
-  });
-
-  it('refreshes the remembered spots when saplings come of age', () => {
-    const s = bareWorld();
-    unlockAll(s);
-    for (let i = 0; i < balance.placement.nearForestTrees; i++) sapling(s, 9100 + i, 12 + i * 0.3, 10);
-    expect(hasSpot(s, 'woodcutterHut')).toBe(false);
-    s.day += balance.nodes.plant.cuttableYears * 4 * balance.daysPerSeason;
-    expect(hasSpot(s, 'woodcutterHut')).toBe(true);
-  });
-});

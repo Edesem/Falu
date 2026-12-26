@@ -32,7 +32,7 @@ import {
   type PlacementRule,
   type Plot,
 } from './map';
-import { isBareBush, isSapling, type GameNode } from './nodes';
+import { isBareBush, type GameNode } from './nodes';
 import { solidBox } from './solid';
 import { clearWalks, endOrdersInside, endTask, markBuilt } from './orders';
 import { pathSamples } from './paths';
@@ -188,7 +188,7 @@ function distanceToPond(state: GameState, o: Obb): number {
 }
 
 /** Why a box may not stand here, whatever it is for: off the map, in the lake, or in the way of something. */
-function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site'): string | null {
+function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site', walls?: [number, number]): string | null {
   const corners = obbCorners(o);
   const { width, height } = state.map;
   if (corners.some(([x, y]) => x < 0 || y < 0 || x > width || y > height)) return 'Must stay on the map';
@@ -211,6 +211,11 @@ function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site'
     if (n.x < box.minX - r || n.x > box.maxX + r || n.y < box.minY - r || n.y > box.maxY + r) continue;
     // A quarry goes right down among the rocks it is to work.
     if (rule === 'onStone' && isRock(n)) continue;
+    // A hut among the trees only needs a gap for its walls: the trees round them stay, for its woodcutters to take.
+    if (walls && n.kind === 'tree') {
+      if (obbCircleOverlap({ ...o, w: walls[0], h: walls[1] }, [n.x, n.y], balance.orders.collision.radius.tree)) return nodeInTheWay(n);
+      continue;
+    }
     if (blocks(n) && obbCircleOverlap(o, [n.x, n.y], r)) return nodeInTheWay(n);
   }
   return null;
@@ -288,28 +293,23 @@ export function placementProblem(state: GameState, kind: BuildingKind, pose: Pos
   if (locked) return locked;
   const spec = BUILDING_SPECS[kind];
   const o = poseObb(kind, pose);
-  return siteProblem(state, o, spec.rule) ?? ruleProblem(state, kind, pose);
+  return siteProblem(state, o, spec.rule, spec.walls) ?? ruleProblem(state, kind, pose);
 }
 
 const NOT_BY_WATER = 'Must be next to the pond, a river or a creek';
 
-/** Why the pose breaks the kind's own siting rule (beside the forest, on clay, at the front of a plot), or null. */
+/** Why the pose breaks the kind's own siting rule (on clay, beside the water, at the front of a plot), or null. */
 function ruleProblem(state: GameState, kind: BuildingKind, pose: Pose, o: Obb = poseObb(kind, pose)): string | null {
   const spec = BUILDING_SPECS[kind];
   switch (spec.rule) {
     case 'open':
     case 'onStone':
+    case 'amongTrees':
       return null;
     case 'onClay': {
       const corners = obbCorners(o);
       const onClay = state.map.regions.some((r) => r.kind === 'clay' && corners.every((c) => pointInPolygon(c, r.points)));
       return onClay ? null : 'Must go on clay ground';
-    }
-    case 'nearForest': {
-      const trees = state.nodes.filter(
-        (n) => n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock && !isSapling(state, n) && obbCircleOverlap(o, [n.x, n.y], PL.reach.forest),
-      );
-      return trees.length >= PL.nearForestTrees ? null : 'Must be next to the forest';
     }
     case 'nearPond':
       return distanceToPond(state, o) <= PL.reach.pond ? null : NOT_BY_WATER;
@@ -433,34 +433,22 @@ export interface SpotProbe {
   onScan?: (kind: BuildingKind) => void;
 }
 
-const spotMemo = new WeakMap<GameState, { key: string; found: Map<BuildingKind, { forest: string; value: boolean }> }>();
-
-/** The two halves of a memo key: what every kind depends on, and the mature trees, which only the forest rule reads. */
-function spotKeyParts(state: GameState): { base: string; forest: string } {
-  // One pass: order-sensitive rolling hashes (FNV-1a style) over every node's id and blocking flag, and over the mature
-  // cuttable trees' ids (saplings join when they come of age, which changes the hash without the day being in the key), so two different sets with the same count and the same id sum still differ.
-  let hash = 0x811c9d5c;
-  let wood = 0x811c9d5c;
-  for (const n of state.nodes) {
-    hash = Math.imul(hash ^ (n.id * 2 + (blocks(n) ? 1 : 0)), 0x01000193);
-    hash ^= hash >>> 15;
-    if (n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock && !isSapling(state, n)) {
-      wood = Math.imul(wood ^ n.id, 0x01000193);
-      wood ^= wood >>> 15;
-    }
-  }
-  const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',');
-  const base = [state.nextId, state.buildings.length, turnKey(state.buildings), state.plots.length, state.plots.filter(plotUnbuilt).length, state.map.pads.length, state.progression.taken.length, state.nodes.length, hash >>> 0, paths].join('|');
-  return { base, forest: String(wood >>> 0) };
-}
+const spotMemo = new WeakMap<GameState, { key: string; found: Map<BuildingKind, boolean> }>();
 
 /**
  * What a state looks like to `hasSpot`: only what can change where a building may go (buildings, plots, paths, pads, the
- * blocking nodes and the mature trees, the unlocked kinds), never the day, the stores or the people.
+ * blocking nodes, the unlocked kinds), never the day, the stores or the people.
  */
 export function spotKey(state: GameState): string {
-  const { base, forest } = spotKeyParts(state);
-  return `${base}|${forest}`;
+  // One pass: an order-sensitive rolling hash (FNV-1a style) over every node's id and blocking flag, so two different
+  // sets with the same count and the same id sum still differ.
+  let hash = 0x811c9d5c;
+  for (const n of state.nodes) {
+    hash = Math.imul(hash ^ (n.id * 2 + (blocks(n) ? 1 : 0)), 0x01000193);
+    hash ^= hash >>> 15;
+  }
+  const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',');
+  return [state.nextId, state.buildings.length, turnKey(state.buildings), state.plots.length, state.plots.filter(plotUnbuilt).length, state.map.pads.length, state.progression.taken.length, state.nodes.length, hash >>> 0, paths].join('|');
 }
 
 /**
@@ -488,7 +476,7 @@ const POSES_PER_PAUSE = 32;
  * answer that may be out of date; it is remembered only for the state it began with.
  */
 export function* searchSpots(state: GameState, kinds: readonly BuildingKind[], probe?: SpotProbe): Generator<void, Partial<Record<BuildingKind, boolean>>> {
-  const { base: key, forest } = spotKeyParts(state);
+  const key = spotKey(state);
   probe?.onKey?.();
   let memo = spotMemo.get(state);
   if (!memo || memo.key !== key) spotMemo.set(state, (memo = { key, found: new Map() }));
@@ -506,16 +494,14 @@ export function* searchSpots(state: GameState, kinds: readonly BuildingKind[], p
       result[kind] = false;
       continue;
     }
-    // Trees maturing only matter to kinds that must stand by the forest; the others keep their answer.
-    const cached = memo.found.get(kind);
-    let found = cached && (cached.forest === forest || BUILDING_SPECS[kind].rule !== 'nearForest') ? cached.value : undefined;
+    let found = memo.found.get(kind);
     if (found === undefined) {
       probe?.onScan?.(kind);
       found = yield* fits(kind, PL.lattice);
       // A narrow site (a clay patch) can fall between the coarse lattice's points: look finer.
       const rule = BUILDING_SPECS[kind].rule;
       if (!found && rule === 'onClay') found = yield* fits(kind, PL.fineLattice);
-      memo.found.set(kind, { forest, value: found });
+      memo.found.set(kind, found);
     }
     result[kind] = found;
   }
@@ -652,7 +638,7 @@ export function moveProblem(state: GameState, buildingId: number, pose: Pose): s
   // Not the unlock check: the building already stands.
   const others = { ...state, buildings: state.buildings.filter((x) => x !== b) };
   const box = standingObb(b, pose);
-  const problem = siteProblem(others, box, BUILDING_SPECS[b.kind].rule) ?? ruleProblem(others, b.kind, pose, box);
+  const problem = siteProblem(others, box, BUILDING_SPECS[b.kind].rule, BUILDING_SPECS[b.kind].walls) ?? ruleProblem(others, b.kind, pose, box);
   if (problem) return problem;
   return canAfford(state, moveCost(state, b)) ? null : 'Not enough materials';
 }
@@ -770,7 +756,7 @@ export function rotateBuilding(state: GameState, buildingId: number, steps: numb
     const after = check(pose);
     return after === check(b) ? null : after;
   };
-  const problem = newly((at) => siteProblem(clear, standingObb(b, at), BUILDING_SPECS[b.kind].rule)) ?? newly((at) => ruleProblem(others, b.kind, at, standingObb(b, at)));
+  const problem = newly((at) => siteProblem(clear, standingObb(b, at), BUILDING_SPECS[b.kind].rule, BUILDING_SPECS[b.kind].walls)) ?? newly((at) => ruleProblem(others, b.kind, at, standingObb(b, at)));
   if (problem) return problem;
   b.rot = rot;
   turnPad(state, b);

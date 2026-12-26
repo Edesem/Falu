@@ -470,7 +470,7 @@ export function VillageView() {
     markOverlay(ghost);
     ghost.visible = false;
     scene.add(ghost);
-    // The circle a quarry will mine, shown while it is being placed.
+    // The circle a quarry will mine or a woodcutter's hut will cut, shown while it is being placed.
     const reach = createReachRing();
     scene.add(reach.group);
     // A see-through copy of the building being placed, so the player sees what it will look like, not only its footprint.

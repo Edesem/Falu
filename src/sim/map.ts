@@ -119,12 +119,14 @@ export type BuildingKind =
   | 'greekCatholicChurch';
 export const BUILDING_KINDS = Object.keys(balance.buildings) as BuildingKind[];
 
-export type PlacementRule = 'plot' | 'open' | 'nearForest' | 'nearPond' | 'onClay' | 'nearStreet' | 'onStone';
+export type PlacementRule = 'plot' | 'open' | 'amongTrees' | 'nearPond' | 'onClay' | 'nearStreet' | 'onStone';
 
 export interface BuildingSpec {
   cost: Partial<Resources>;
   buildPoints: number;
   size: [number, number];
+  /** For `amongTrees`: the ground its walls stand on, within its footprint. Only there does a tree stop it. */
+  walls?: [number, number];
   rule: PlacementRule;
   jobs?: Partial<Record<WorkJob, number>>;
   storage?: number;

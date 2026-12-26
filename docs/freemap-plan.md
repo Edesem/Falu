@@ -56,7 +56,7 @@ interface Path { id: number; points: [number, number][]; width: number }
 Canonical storage is control points. The sampled polyline (centripetal Catmull-Rom resampled every `paths.sampleStep`) is derived and cached, never saved. `drawPath` validates: 2..maxPoints points, min length, inside map, no sample within width/2 of pond, building/plot, stone/outcrop; live trees block, stumps are cleared. Ends snap onto nearby paths (`paths.snapRadius`); an end at another path's endpoint extends it. Free and instant; behind the existing `street` unlock.
 
 ### 2.5 Buildings and plots
-`Building` gets centre `x,y`, `rot` (radians), `w,h`. `Plot` is an OBB facing a path. `placementProblem(state, kind, pose)` checks: locked, bounds, water, overlap (SAT with gap, path clearance, node circles), then the kind's rule (`open`, `onClay`, `nearForest`, `nearPond`, `nearStreet`, `onStone`, `plot`). `snapPose` turns a pointer position into a pose (plots snap to plot fronts; near a path rotation snaps to the tangent, else to `placement.rotationStep` 15 degrees). `addBuilding` pushes a `Pad`. `freeSpots` becomes `hasSpot`. New `cancelSite` refunds cost.
+`Building` gets centre `x,y`, `rot` (radians), `w,h`. `Plot` is an OBB facing a path. `placementProblem(state, kind, pose)` checks: locked, bounds, water, overlap (SAT with gap, path clearance, node circles), then the kind's rule (`open`, `amongTrees`, `onClay`, `nearPond`, `nearStreet`, `onStone`, `plot`). `snapPose` turns a pointer position into a pose (plots snap to plot fronts; near a path rotation snaps to the tangent, else to `placement.rotationStep` 15 degrees). `addBuilding` pushes a `Pad`. `freeSpots` becomes `hasSpot`. New `cancelSite` refunds cost.
 
 ### 2.6 Spatial index
 `src/sim/spatial.ts`: internal uniform hash (never saved, never visible). Start with linear scans; add only if a benchmark demands it (C3).
@@ -71,7 +71,7 @@ Phase 1: straight lines, Euclidean distance; `walkTilesPerDay` renamed `walkUnit
 Nodes +0.5; pond/clay masks to polygons (marching squares + Chaikin); street tiles to chains to Paths (RDP 0.1); plots to OBBs; buildings to centre + facing rot with one pad each; drop `map.tiles`. Tested with a frozen v5 fixture.
 
 ### 2.10 balance.json additions
-`paths` (width 1.1, softEdge 0.22, sampleStep 0.25, minSpacing 0.25, leash 0.6, simplifyEpsilon 0.12, snapRadius 0.8, minLength 1, maxPoints 200), `placement` (rotationStep, alignToPath, gap, pathClearance, cancelRefund, nodeRadius, reach, nearForestTrees, plot), `map.regionVertices`, `spatial.cell`, `nav.joinRadius`.
+`paths` (width 1.1, softEdge 0.22, sampleStep 0.25, minSpacing 0.25, leash 0.6, simplifyEpsilon 0.12, snapRadius 0.8, minLength 1, maxPoints 200), `placement` (rotationStep, alignToPath, gap, pathClearance, cancelRefund, nodeRadius, reach, plot), `map.regionVertices`, `spatial.cell`, `nav.joinRadius`.
 
 ## 3. View
 
