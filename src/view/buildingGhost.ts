@@ -14,6 +14,9 @@ import { isShared, markShared } from './materials';
 /** How solid the see-through building looks while placing: enough to read its shape, not enough to hide the ground. */
 export const GHOST_OPACITY = 0.5;
 
+/** The preview is drawn after the water (order 0), which is one see-through sheet and would hide what lies over it. */
+export const GHOST_ORDER = 1;
+
 /** Same key = same look, so the view builds a ghost once and moves it with the pointer. */
 export function ghostKey(kind: BuildingKind, house: HouseOptions | undefined, season: Season, sign?: SignLook, tower?: Building['tower'], stitchers?: string, saxon?: boolean): string {
   const written = kind === 'villageSign' && sign ? `|${sign.tier}|${sign.name}` : '';
@@ -55,6 +58,7 @@ export function buildGhost(s: GameState, kind: BuildingKind, house?: HouseOption
     markOverlay(o);
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
+    mesh.renderOrder = GHOST_ORDER;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(ghostMaterial) : ghostMaterial(mesh.material);

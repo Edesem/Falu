@@ -6,7 +6,7 @@ import { createInitialState } from '../sim/state';
 import { isShared } from './materials';
 import { OVERLAY_LAYER } from './aoLayer';
 import { buildingModelUnmerged, fonoGlass } from './buildings';
-import { buildGhost, disposeGhost, ghostKey, ghostPose, GHOST_OPACITY } from './buildingGhost';
+import { buildGhost, disposeGhost, ghostKey, ghostPose, GHOST_OPACITY, GHOST_ORDER } from './buildingGhost';
 
 function meshes(root: THREE.Object3D): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
@@ -31,6 +31,11 @@ describe('buildGhost', () => {
         expect(mat.depthWrite).toBe(false);
       }
     }
+  });
+
+  it('is drawn after the water, which would hide a bridge being set out over it', () => {
+    for (const m of meshes(buildGhost(s, 'bridge'))) expect(m.renderOrder).toBe(GHOST_ORDER);
+    expect(GHOST_ORDER).toBeGreaterThan(0);
   });
 
   it('is drawn on the overlay layer and cannot be picked or cast shadows', () => {

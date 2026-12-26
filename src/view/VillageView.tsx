@@ -40,7 +40,7 @@ import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
 import { applyCameraView, applyFigureViews, cameraView, figureViews } from './viewSnapshot';
 import { createReachRing } from './reachRing';
-import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
+import { buildGhost, disposeGhost, ghostKey, GHOST_ORDER, ghostPose } from './buildingGhost';
 import { isMature } from '../sim/vintage';
 import { villageStitchers } from './embroideredGoods';
 import { disposeInstances } from './disposeInstances';
@@ -462,6 +462,7 @@ export function VillageView() {
     );
     markOverlay(hoverFill);
     markOverlay(hoverEdge);
+    hoverFill.renderOrder = hoverEdge.renderOrder = GHOST_ORDER;
     hover.add(hoverFill, hoverEdge);
     hover.visible = false;
     scene.add(hover);
