@@ -40,6 +40,8 @@ import { placeDef } from './placeCards';
 import { streamBox } from './streams';
 import { nearestOnPolyline, type NearestOnPolyline, type Pt } from './spline';
 import { terrainHeight } from './terrain';
+import { landJoins } from './landmass';
+import { crossingsOf } from './pathfinding';
 import { hallStage } from './progression';
 import { lockProblem } from './unlocks';
 import { applyUpgradeWork } from './houseUpgrades';
@@ -287,13 +289,19 @@ const nodeInTheWay = (n: GameNode): string =>
 /** Why nothing may stand on this ground, whatever it is, or null when it is free. */
 export const groundProblem = (state: GameState, o: Obb): string | null => siteProblem(state, o, 'open');
 
+/** Why nothing new can be put at a spot the water cuts off from the village's barn, or null: nobody could walk there to work. */
+export function cutOffProblem(state: GameState, x: number, y: number): string | null {
+  const hall = state.buildings.find((b) => b.kind === 'villageHall');
+  return !hall || landJoins(state.map, crossingsOf(state.map), [hall.x, hall.y], [x, y]) ? null : 'No way across the water: lay a path over it first, to make a bridge';
+}
+
 /** Returns null if the building can stand at the pose, otherwise the reason it can't. */
 export function placementProblem(state: GameState, kind: BuildingKind, pose: Pose): string | null {
   const locked = lockProblem(state, kind);
   if (locked) return locked;
   const spec = BUILDING_SPECS[kind];
   const o = poseObb(kind, pose);
-  return siteProblem(state, o, spec.rule, spec.walls) ?? ruleProblem(state, kind, pose);
+  return siteProblem(state, o, spec.rule, spec.walls) ?? ruleProblem(state, kind, pose) ?? cutOffProblem(state, pose.x, pose.y);
 }
 
 const NOT_BY_WATER = 'Must be next to the pond, a river or a creek';
@@ -638,7 +646,7 @@ export function moveProblem(state: GameState, buildingId: number, pose: Pose): s
   // Not the unlock check: the building already stands.
   const others = { ...state, buildings: state.buildings.filter((x) => x !== b) };
   const box = standingObb(b, pose);
-  const problem = siteProblem(others, box, BUILDING_SPECS[b.kind].rule, BUILDING_SPECS[b.kind].walls) ?? ruleProblem(others, b.kind, pose, box);
+  const problem = siteProblem(others, box, BUILDING_SPECS[b.kind].rule, BUILDING_SPECS[b.kind].walls) ?? ruleProblem(others, b.kind, pose, box) ?? cutOffProblem(state, pose.x, pose.y);
   if (problem) return problem;
   return canAfford(state, moveCost(state, b)) ? null : 'Not enough materials';
 }
@@ -822,7 +830,7 @@ export function* plotCandidates(point: Pt, tangent: Pt, side: 1 | -1, pathWidth:
 function plotProblem(state: GameState, box: Obb, pathId: number): string | null {
   const path = state.map.paths.find((p) => p.id === pathId);
   if (!path || obbPolylineDistance(box, pathSamples(path)) > path.width / 2 + PL.pathClearance + PL.plot.frontReach) return 'Plots must stand beside a path';
-  return siteProblem(state, box, 'plot-site');
+  return siteProblem(state, box, 'plot-site') ?? cutOffProblem(state, box.x, box.y);
 }
 
 /** Puts a plot down, if its box is clear. Bare bushes under it are cleared. */
