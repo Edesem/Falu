@@ -1,5 +1,6 @@
 import type { Crossing } from './crossings';
 import { landJoins } from './landmass';
+import { createInitialState } from './state';
 import type { GameMap, Stream } from './map';
 
 type Pt = [number, number];
@@ -7,6 +8,17 @@ const map = (streams: Stream[], regions: GameMap['regions'] = []) => ({ width: 4
 const stream = (points: Pt[], width = 3, kind: Stream['kind'] = 'river'): Stream => ({ kind, points, widths: points.map(() => width), levels: points.map(() => 0) });
 const across = stream([[20, 0], [20, 20], [20, 40]]);
 const bridge = (x: number, y: number, length = 3): Crossing => ({ kind: 'bridge', x, y, angle: 0, length, width: length, level: 0, pathWidth: 1 });
+
+describe('the clay of a new map', () => {
+  it('lies on the village side of every river', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = createInitialState(seed, 'T', 'bare', { rivers: 'one' });
+      const hall = s.buildings.find((b) => b.kind === 'villageHall')!;
+      const clay = s.map.regions.find((r) => r.kind === 'clay')!;
+      for (const p of clay.points) expect(landJoins(s.map, [], [hall.x, hall.y], p)).toBe(true);
+    }
+  });
+});
 
 describe('landJoins', () => {
   it('says no when a river from edge to edge lies between, and yes on one side of it', () => {

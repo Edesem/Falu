@@ -4,6 +4,7 @@ import { createRng } from './rng';
 import { distanceToPolygon, obbPointDistance, polygonArea } from './geom';
 import type { GameMap, Pad, Region, Stream } from './map';
 import { carve, outerHillShare, waterSurfaceAt } from './channel';
+import { landJoins } from './landmass';
 import { blobPolygon } from './regions';
 import { streamDistance } from './streams';
 import type { Rect } from './villagePlan';
@@ -487,7 +488,10 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
   // Meadow along the shore, for reed beds and the fishers' path.
   const shore = ring(lake?.cells ?? [], M.pond.shoreWidth, W);
 
-  // The clay pit: on its own, off the clearing, the shore and the streams.
+  // The clay pit: on its own, off the clearing, the shore and the streams, and on the village's side of any river: houses need
+  // clay from the start, before there is a bridge.
+  const watered = { width: W, height: H, streams, regions: pondPolygon ? [{ kind: 'pond' as const, points: pondPolygon }] : [] } as unknown as GameMap;
+  const farBank = (x: number, y: number) => !landJoins(watered, [], [C.x + C.w / 2, C.y + C.h / 2], [x + 0.5, y + 0.5]);
   const nearStream = (x: number, y: number, r: number) => streams.some((st) => streamDistance(st, x + 0.5, y + 0.5, r) < r);
   const { polygon: clayPolygon } = placeBlob(
     rng,
@@ -495,8 +499,8 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
     H,
     M.clay,
     createPerlin(seed ^ 0xc1a7),
-    (x, y) => clearingGap(x, y) || shore.has(y * W + x) || pondCells.has(y * W + x) || nearStream(x, y, M.streams.clayGap),
-    { margin: 1, minArea: M.clay.minArea, core: 2, mustAvoid: (x, y) => clearingGap(x, y) || pondCells.has(y * W + x) || nearStream(x, y, 0.5) },
+    (x, y) => clearingGap(x, y) || shore.has(y * W + x) || pondCells.has(y * W + x) || nearStream(x, y, M.streams.clayGap) || farBank(x, y),
+    { margin: 1, minArea: M.clay.minArea, core: 2, mustAvoid: (x, y) => clearingGap(x, y) || pondCells.has(y * W + x) || nearStream(x, y, 0.5) || farBank(x, y) },
   );
 
   // How wooded the map is, from a bare plain with a copse to thick woods; `forestCells` plants it.
