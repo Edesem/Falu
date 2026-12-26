@@ -1,9 +1,9 @@
 import balance from './balance.json';
 import { addBuilding, canAfford, hasSpot, moveProblem, rotateBuilding } from './building';
-import { bridgeCost, planBridge, removeBridge, resizeBridge, steppedSize } from './bridges';
+import { bridgeCost, planBridge, resizeBridge, steppedSize } from './bridges';
 import { applyCommand } from './commands';
 import type { Building, Stream } from './map';
-import { markBuilt } from './orders';
+import { markBuilt, walkPerDay } from './orders';
 import { drawPath } from './paths';
 import { crossingsOf, findPath } from './pathfinding';
 import { deserialize, serialize } from './save';
@@ -146,14 +146,16 @@ describe('changing a bridge that stands', () => {
 
   it('gives nothing back for a bridge nobody paid for', () => {
     const s = split();
+    s.villagers = [];
     const b = finishedBridge(s, 40, 30, { longer: 1 });
     expect(resizeBridge(s, b.id, { longer: -1 })).toBeNull();
-    expect(removeBridge(s, b.id)).toBeNull();
+    expect(applyCommand(s, { type: 'removeBridge', buildingId: b.id })).toBeNull();
     expect(s.resources.wood).toBe(900);
   });
 
   it('is taken down for its materials, unless something needs it', () => {
     const s = split();
+    s.villagers = [];
     place(s);
     const b = bridgeOf(s);
     markBuilt(s, b);
@@ -166,6 +168,37 @@ describe('changing a bridge that stands', () => {
     expect(applyCommand(s, { type: 'removeBridge', buildingId: b.id })).toBeNull();
     expect(s.resources.wood).toBe(900);
     expect(crossingsOf(s.map)).toEqual([]);
+  });
+});
+
+describe('taking a bridge down with people about', () => {
+  /** A village with one grown-up, at home at the barn's side, and a finished bridge. */
+  const walkerWorld = () => {
+    const s = split();
+    const b = finishedBridge(s, 40, 30);
+    const v = s.villagers[0];
+    s.villagers = [v];
+    v.job = 'idle';
+    s.dayClock = 0.3;
+    return { s, b, v };
+  };
+  const walk = (from: number, to: number) => ({ type: 'go' as const, x: to, y: 30, fromX: from, fromY: 30, walked: 0, previousJob: 'idle' as const });
+
+  it('is refused while someone is on it, across the river or on the way there', () => {
+    // Standing across the water, setting out for there, and coming back over the deck.
+    for (const [from, to] of [[50, 48], [30, 48], [39.5, 30]]) {
+      const { s, b, v } = walkerWorld();
+      const task = walk(from, to);
+      v.task = { ...task, walked: -s.dayClock * walkPerDay(s, task) };
+      expect(applyCommand(s, { type: 'removeBridge', buildingId: b.id })).toMatch(/someone/i);
+      expect(s.map.bridges).toHaveLength(1);
+    }
+  });
+
+  it('goes ahead when everyone is on the village side', () => {
+    const { s, b, v } = walkerWorld();
+    v.task = walk(30, 28);
+    expect(applyCommand(s, { type: 'removeBridge', buildingId: b.id })).toBeNull();
   });
 });
 

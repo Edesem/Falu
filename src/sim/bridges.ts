@@ -5,14 +5,15 @@
  */
 import balance from './balance.json';
 import { addBuilding, canAfford, cutOffProblem, siteProblem } from './building';
-import { streamCrossings } from './crossings';
+import { pathCrossings, streamCrossings } from './crossings';
 import { perkedCost } from './cultures';
 import { decksWithout, layDeck } from './decks';
 import { localToWorld, pointInObb, type Obb, type Pt } from './geom';
-import type { Building, BuildingSpec, Stream } from './map';
+import { landJoins } from './landmass';
+import type { BridgeDeck, Building, BuildingSpec, Stream } from './map';
 import { endTask } from './orders';
 import { pathSamples, strandedWithout } from './paths';
-import { RESOURCES, type GameState, type Resources } from './state';
+import { RESOURCES, type GameState, type Resources, type Villager } from './state';
 import { inStream, nearestOnStream } from './streams';
 import { distanceToWater, inWater } from './world';
 
@@ -188,14 +189,27 @@ export function resizeBridge(state: GameState, buildingId: number, steps: { long
   return null;
 }
 
-/** Takes a finished bridge down, unless a path runs over it or something across the water needs it. What was paid for it comes back. */
-export function removeBridge(state: GameState, buildingId: number): string | null {
+/** Whether someone is on this bridge, or is (or is headed) where only it leads to from the village's barn. */
+function inUse(state: GameState, b: Building, bridges: BridgeDeck[], spotOf: (v: Villager) => Pt): boolean {
+  const hall = state.buildings.find((o) => o.kind === 'villageHall');
+  const [now, then] = [pathCrossings(state.map), pathCrossings({ ...state.map, bridges })];
+  const cut = (at: Pt) => !!hall && landJoins(state.map, now, [hall.x, hall.y], at) && !landJoins(state.map, then, [hall.x, hall.y], at);
+  return state.villagers.some((v) => {
+    const at = spotOf(v);
+    const to = v.task && 'x' in v.task ? ([v.task.x, v.task.y] as Pt) : null;
+    return pointInObb(at, b) || cut(at) || (to !== null && cut(to));
+  });
+}
+
+/** Takes a finished bridge down, unless a path runs over it, or someone or something across the water needs it. What was paid for it comes back. `spotOf` tells where each villager is now. */
+export function removeBridge(state: GameState, buildingId: number, spotOf: (v: Villager) => Pt): string | null {
   const b = state.buildings.find((o) => o.id === buildingId);
   if (b?.kind !== 'bridge' || !b.done) return 'No such bridge';
   if (dropsPath(state, b)) return PATH_OVER;
   const bridges = decksWithout(state.map, b.id);
   const stranded = strandedWithout(state, { bridges });
   if (stranded) return stranded;
+  if (inUse(state, b, bridges, spotOf)) return 'Someone is on this bridge or needs it to get home';
   for (const r of RESOURCES) state.resources[r] += Math.floor((b.paid?.[r] ?? 0) * balance.placement.cancelRefund);
   for (const v of state.villagers) if (v.task?.type === 'build' && v.task.buildingId === b.id) endTask(state, v);
   state.buildings = state.buildings.filter((o) => o !== b);

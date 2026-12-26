@@ -211,7 +211,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'resizeBridge':
       return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => resizeBridge(state, cmd.buildingId, cmd), 'the bridge');
     case 'removeBridge':
-      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => removeBridge(state, cmd.buildingId), 'the bridge');
+      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => removeBridge(state, cmd.buildingId, (v) => villagerPosition(state, v, state.dayClock, true)), 'the bridge');
     case 'moveBuilding':
       return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => moveBuilding(state, cmd.buildingId, cmd.x, cmd.y, cmd.rot), 'the moved building');
     case 'rotateBuilding':
