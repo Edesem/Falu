@@ -90,8 +90,8 @@ export function rumourText(s: GameState, p: Place): string {
   return `${placeDef(p.kind)?.rumour ?? ''} Look ${bearing(centre, [p.x, p.y])}, ${far} from home.`;
 }
 
-/** The newest path drawn and the bridges that stand: when they change, somewhere that was cut off is worth another look. So it is each new season, in case the forest was cleared. */
-const lastPath = (s: GameState) => (s.map.paths.at(-1)?.id ?? 0) + 1e6 * (s.map.bridges?.length ?? 0);
+/** The newest path drawn and the bridge last finished: when they change, somewhere that was cut off is worth another look. So it is each new season, in case the forest was cleared. */
+const lastPath = (s: GameState) => (s.map.paths.at(-1)?.id ?? 0) + 1e6 * (s.map.bridges?.at(-1)?.ownerId ?? 0);
 
 /** Whether there is a way there from the village. Slow when there is not, so ask as seldom as possible. */
 function canWalkTo(s: GameState, at: [number, number]): boolean {

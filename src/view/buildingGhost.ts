@@ -76,6 +76,16 @@ export function disposeGhost(ghost: THREE.Object3D): void {
   });
 }
 
+/** The length bridges' ghosts are made at, in steps of this, and stretched from there: a river's width changes all along it. */
+const BRIDGE_STEP = 0.5;
+
+/** The size to build the ghost of a box at, and how far to stretch it along its width to fill the box. */
+export function ghostSize(kind: BuildingKind, box: Obb): { size: [number, number]; stretch: number } {
+  if (kind !== 'bridge') return { size: [box.w, box.h], stretch: 1 };
+  const w = Math.max(1, Math.round(box.w / BRIDGE_STEP)) * BRIDGE_STEP;
+  return { size: [w, box.h], stretch: box.w / w };
+}
+
 /** Where the ghost stands for a box: the ground at its centre (the highest under it for a decoration, the banks for a bridge), turned as three.js turns. */
 export function ghostPose(s: GameState, kind: BuildingKind, box: Obb): { x: number; y: number; z: number; rotY: number } {
   // A bridge lies from bank to bank: the ground under its middle is the river bed.
