@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { addBuilding, hasSpot, placementProblem } from './building';
+import { addBuilding, hasSpot, moveProblem, placementProblem } from './building';
 import { nodesInReach } from './nodeWork';
 import type { GameNode } from './nodes';
 import { bareWorld } from './testing/testPose';
@@ -44,6 +44,15 @@ describe('where a woodcutter’s hut may stand', () => {
 
   it('is still stopped by a stone in its yard', () => {
     expect(placementProblem(world([node(1, 'stone', AT.x + 0.9, AT.y)]), 'woodcutterHut', AT)).toBe('A stone is in the way');
+  });
+
+  it('can be moved into a gap too', () => {
+    const s = world([node(1, 'tree', AT.x + 0.7, AT.y)]);
+    const b = addBuilding(s, 'woodcutterHut', { x: 25, y: 10, rot: 0 }, { done: true });
+    s.resources.wood = 100;
+    expect(moveProblem(s, b.id, AT)).toBeNull();
+    s.nodes.push(node(2, 'tree', AT.x, AT.y));
+    expect(moveProblem(s, b.id, AT)).toBe('A tree is in the way');
   });
 
   it('leaves trees in the way of everything else', () => {
