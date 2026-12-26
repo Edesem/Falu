@@ -455,7 +455,7 @@ export function spotKey(state: GameState): string {
     hash = Math.imul(hash ^ (n.id * 2 + (blocks(n) ? 1 : 0)), 0x01000193);
     hash ^= hash >>> 15;
   }
-  const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',');
+  const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',') + `~${crossingsOf(state.map).length}`;
   return [state.nextId, state.buildings.length, turnKey(state.buildings), state.plots.length, state.plots.filter(plotUnbuilt).length, state.map.pads.length, state.progression.taken.length, state.nodes.length, hash >>> 0, paths].join('|');
 }
 

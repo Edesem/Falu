@@ -8,7 +8,7 @@ import { leaveWorkOn } from './dayHours';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { storageCap } from './building';
-import { reveal } from './fog';
+import { lookRound } from './fog';
 import { JOB_SPECS, noteNothingLeft, noteTaken, shareLeft, takenToday } from './jobs';
 import { NODE_JOBS, nodesInReach } from './nodeWork';
 import { takeFromNode, gatherable, type GameNode } from './nodes';
@@ -186,7 +186,7 @@ export function stepRounds(s: GameState, from: number, to: number, nightStart = 
         active = true;
       }
     }
-    for (const v of s.villagers) if (v.round) reveal(s, ...roundSpot(s, v.round), balance.fog.sightRadius);
+    for (const v of s.villagers) if (v.round) lookRound(s, ...roundSpot(s, v.round));
   }
   if (dusk) {
     for (const v of s.villagers) {

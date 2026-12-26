@@ -191,6 +191,7 @@
     "startRadius": 15,
     "waterClayRadius": 30,
     "sightRadius": 5,
+    "farBank": 4,
     "sightStep": 0.004,
     "buildingRadius": 6
   },

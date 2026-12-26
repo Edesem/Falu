@@ -1,6 +1,6 @@
 import { isGone } from './away';
 import balance from './balance.json';
-import { reveal } from './fog';
+import { lookRound } from './fog';
 import { leaveWorkOn } from './dayHours';
 import { goesOut, villagerPosition, walkingBackUntil, type Point } from './positions';
 import type { GameState, Villager } from './state';
@@ -24,7 +24,7 @@ export function revealWalkedDay(state: GameState, from = 0, to = 1): boolean {
   const R = balance.fog.sightRadius;
   let lifted = false;
   const look = (p: Point) => {
-    if (reveal(state, p[0], p[1], R)) lifted = true;
+    if (lookRound(state, p[0], p[1])) lifted = true;
   };
   const between = (v: Villager, f0: number, p0: Point, f1: number, p1: Point, depth: number) => {
     if (depth >= MAX_DEPTH || Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) <= R) return;

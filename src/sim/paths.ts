@@ -6,6 +6,8 @@ import { BUILDING_SPECS, type Building, type Path, type Plot } from './map';
 import { isBareBush } from './nodes';
 import type { GameState } from './state';
 import { isExplored } from './fog';
+import { pathCrossings } from './crossings';
+import { landJoins } from './landmass';
 import { distanceToRegion } from './world';
 import { nearestOnStream, segmentCrossesStream, streamDistance } from './streams';
 
@@ -271,7 +273,16 @@ function streetServed(state: Pick<GameState, 'map'>, b: Building, skip: number):
   return state.map.paths.some((p) => p.id !== skip && obbPolylineDistance(b, pathSamples(p)) <= PL.reach.street);
 }
 
-/** Takes a path away, unless a house plot or a building that must be near a street needs it. Plots move to the nearest path left. */
+/** Why the map's paths cannot become `paths`: something would lose its only bridge to the village's barn. Null when they can. */
+function strandedWithout(state: GameState, paths: Path[]): string | null {
+  const hall = state.buildings.find((b) => b.kind === 'villageHall');
+  if (!hall || !state.map.streams?.length) return null;
+  const [now, then] = [pathCrossings(state.map), pathCrossings({ paths, streams: state.map.streams })];
+  const cut = (at: { x: number; y: number }) => landJoins(state.map, now, [hall.x, hall.y], [at.x, at.y]) && !landJoins(state.map, then, [hall.x, hall.y], [at.x, at.y]);
+  return state.buildings.some(cut) || state.plots.some(cut) ? 'What stands across the water depends on this bridge' : null;
+}
+
+/** Takes a path away, unless a house plot, a building that must be near a street or something over the water needs it. Plots move to the nearest path left. */
 export function removePath(state: GameState, pathId: number): string | null {
   if (!state.map.paths.some((p) => p.id === pathId)) return 'No such path';
   const heirs = new Map<Plot, number>();
@@ -284,8 +295,11 @@ export function removePath(state: GameState, pathId: number): string | null {
   if (state.buildings.some((b) => BUILDING_SPECS[b.kind].rule === 'nearStreet' && !streetServed(state, b, pathId))) {
     return 'A building that must stand next to a street depends on this path';
   }
+  const rest = state.map.paths.filter((p) => p.id !== pathId);
+  const stranded = strandedWithout(state, rest);
+  if (stranded) return stranded;
   for (const [plot, id] of heirs) plot.pathId = id;
-  state.map.paths = state.map.paths.filter((p) => p.id !== pathId);
+  state.map.paths = rest;
   return null;
 }
 
@@ -355,6 +369,8 @@ export function erasePaths(state: GameState, erasures: readonly Erasure[], keep:
   if (state.buildings.some((b) => BUILDING_SPECS[b.kind].rule === 'nearStreet' && streetServed(state, b, -1) && !streetServed(after, b, -1))) {
     return 'A building that must stand next to a street depends on this path';
   }
+  const stranded = strandedWithout(state, paths);
+  if (stranded) return stranded;
   for (const [plot, id] of heirs) plot.pathId = id;
   state.map.paths = paths;
   state.nextId = nextId;
