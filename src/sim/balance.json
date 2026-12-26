@@ -656,7 +656,14 @@
   },
   "house": {
     "largeCostFactor": 1.5,
-    "drawnBack": { "small": 0.8, "large": 2.1 },
+    "layout": {
+      "small": { "width": [0.68, 0.74], "length": [1.0, 1.16], "front": [-0.16, 0.06], "door": [0.3, 0.62] },
+      "large": { "width": [0.74, 0.8], "length": [1.64, 1.78], "front": [-0.16, -0.08], "door": [0.24, 0.42] },
+      "porch": 0.17,
+      "fenceGap": 0.09,
+      "gateFromFence": 0.26,
+      "oldPlotWidth": 1.5
+    },
     "capacity": {
       "small": 5,
       "large": 8
@@ -1268,7 +1275,7 @@
     "plot": {
       "cost": { "wood": 5 },
       "buildPoints": 30,
-      "width": 1.5,
+      "width": 1.75,
       "frontReach": 1.0,
       "snapReach": 3,
       "spacing": 2.3,

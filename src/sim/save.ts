@@ -8,7 +8,6 @@ import { legacyForest, migrateLegacyMap, migrateUnlocksToNodes } from './legacy'
 import { emptyExplored, revealVillage } from './fog';
 import { placeHall } from './hall';
 import { oldLogKind } from './oldNews';
-import { porchSetback } from './doors';
 import { endOrdersInside, homeDoor } from './orders';
 import { calendarOf } from './calendar';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
@@ -293,7 +292,7 @@ export function deserialize(json: string): GameState {
   judgePreparedWine(state);
   importStrolls(state, data.strolls ?? []);
   reopenUnendedDay(state);
-  // A thatched house with a porch now stands further back: nobody is left waiting, or sent, where it stands.
-  for (const b of state.buildings) if (b.kind === 'house' && porchSetback(b.house)) endOrdersInside(state, b, 'the house');
+  // Houses stand elsewhere on their plots than they once did: nobody is left waiting, or sent, where one stands now.
+  for (const b of state.buildings) if (b.kind === 'house') endOrdersInside(state, b, 'the house');
   return state;
 }

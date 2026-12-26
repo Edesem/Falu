@@ -3,7 +3,8 @@ import { stepRounds } from './rounds';
 import { stepWork, walkable, walkUnitsPerDay, WORK_DAY } from './orders';
 import { isIndoors } from './bedtime';
 import { bedOf } from './orders';
-import { pointInObb } from './geom';
+import { pointInObb, type Obb } from './geom';
+import { covers, solidBox } from './solid';
 import type { Building } from './map';
 import { findPath, routeBetween } from './pathfinding';
 import { travelLength } from './roads';
@@ -114,7 +115,7 @@ describe('villagers on an order keep the working day', () => {
     const who = g.villagers.find((v) => v.age >= 20)!;
     const site = addBuilding(g, 'house', { x: 24, y: 24, rot: 0 }, { done: false });
     who.task = { type: 'build', buildingId: site.id, previousJob: who.job };
-    expectAtEdge(villagerPosition(g, who, 0.4), { ...site, h: 1.3, y: site.y + 0.15 }); // a house is solid to 0.8 behind its middle
+    expectAtEdge(villagerPosition(g, who, 0.4), solidBox(site));
     for (const f of night(g)) expect(villagerPosition(g, who, f)).toEqual(homeOf(g, who));
   });
 
@@ -193,8 +194,8 @@ describe('fishers', () => {
 });
 
 /** Outside the walls but right against them. */
-function expectAtEdge([x, y]: [number, number], b: Building) {
-  const box = buildingObb(b);
+function expectAtEdge([x, y]: [number, number], b: Building | Obb) {
+  const box = 'kind' in b ? buildingObb(b) : b;
   expect(pointInObb([x, y], box)).toBe(false);
   expect(pointInObb([x, y], { ...box, w: box.w + 0.6, h: box.h + 0.6 })).toBe(true);
 }
@@ -259,12 +260,13 @@ describe('standing places in a turned building', () => {
     expect(pointInObb([x, y], buildingObb(field))).toBe(true);
   });
 
-  it('the yard beside a turned house lies just outside its walls and turns with it', () => {
+  it('the yard before the door of a turned house is outside its walls, on its plot, and turns with it', () => {
     const s = createFullVillage();
     const house = s.buildings.find((b) => b.kind === 'house')!;
     house.rot = 0.9;
     const [x, y] = yardPoint(house);
-    expectAtEdge([x, y], house);
+    expect(covers(house, [x, y])).toBe(false);
+    expect(Math.hypot(x - house.x, y - house.y)).toBeLessThan(1);
     house.rot = 0.9 + Math.PI;
     const [ox, oy] = yardPoint(house);
     expect(ox - house.x).toBeCloseTo(-(x - house.x));
@@ -295,7 +297,7 @@ describe('standing places in a turned building', () => {
       const spots = s.villagers.filter((v) => v.familyId === fam.id).map((v) => yardOf(s, v));
       for (const [x, y] of spots) {
         expect(Math.hypot(x - house.x, y - house.y)).toBeLessThan(5);
-        expect(pointInObb([x, y], buildingObb(house))).toBe(false);
+        expect(covers(house, [x, y])).toBe(false);
         expect(inRegion(s.map, 'pond', x, y)).toBe(false);
       }
       if (spots.length > 1) expect(new Set(spots.map((p) => p.join())).size).toBe(spots.length);
@@ -376,7 +378,8 @@ describe('a villager sent to a point', () => {
     expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x: sx, y: sy } })).toBeNull();
     expect(villagerPosition(s, v, 0, true)).toEqual([hx, hy]);
     const mid = villagerPosition(s, v, d / balance.orders.walkUnitsPerDay / 2, true);
-    expect(mid[0]).toBeCloseTo((hx + sx) / 2, 6);
+    // Half way, or nearly: the way may bend round a neighbour's house.
+    expect(Math.abs(mid[0] - (hx + sx) / 2)).toBeLessThan(1);
     expect(villagerPosition(s, v, 0.2, true)).toEqual([sx, sy]);
     expect([...villagerPosition(s, v, 0.9, true)]).toEqual([...bedOf(s, v)!]);
   });

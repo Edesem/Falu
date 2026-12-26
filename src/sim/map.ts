@@ -208,6 +208,8 @@ export interface Building {
   rot: number;
   w: number;
   h: number;
+  /** How wide the plot a house stands on is, which decides where on it the house, its gate and its fences are; absent in older saves. */
+  plotWidth?: number;
   /** A field's outline in world units: the outer ring first, then any holes. Absent: the plain box (older saves, `placeBuilding`). Replaced, never edited in place. */
   shape?: Pt[][];
   /** What the player paid for the site, refunded if it is cancelled. */

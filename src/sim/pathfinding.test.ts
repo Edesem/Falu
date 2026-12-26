@@ -18,7 +18,8 @@ function meadow(extra: Partial<PathWorld> = {}, map: Partial<GameMap> = {}): Pat
 }
 
 let nextId = 1;
-const house = (x: number, y: number, w = 4, h = 2, rot = 0): Building => ({ id: nextId++, kind: 'house', x, y, rot, w, h, progress: 1, required: 1, done: true });
+/** A building whose walls are its footprint (a house's are not: see `solidBox`). */
+const house = (x: number, y: number, w = 4, h = 2, rot = 0): Building => ({ id: nextId++, kind: 'storehouse', x, y, rot, w, h, progress: 1, required: 1, done: true });
 const plot = (x: number, y: number, w = 2, h = 2, rot = 0): Plot => ({ id: nextId++, x, y, rot, w, h, pathId: 0 });
 const node = (kind: GameNode['kind'], x: number, y: number): GameNode => ({ id: nextId++, kind, x, y, amount: 10 });
 

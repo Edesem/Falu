@@ -1,8 +1,8 @@
 import balance from './balance.json';
-import { porchSetback } from './doors';
 import { inShape, shapeDistance } from './fieldShape';
-import { pointInObb, type Obb } from './geom';
+import { localToWorld, pointInObb, type Obb } from './geom';
 import { stageBox } from './greenLayout';
+import { houseLayout } from './houseLayout';
 import type { Building, BuildingKind } from './map';
 
 /**
@@ -23,19 +23,18 @@ export const WORKED_INSIDE: readonly BuildingKind[] = ['field', 'reedBed', 'clay
 const O = balance.orders.collision;
 
 /**
- * The box of a building that is walls: its footprint, except that a house is drawn bigger than its footprint and runs
- * back into its plot (its front stays where it is).
+ * The box of a building that is walls: its footprint, except that a house stands back from the street and to one side of
+ * its plot (see `houseLayout.ts`), its porch included.
  */
-export function solidBox(b: Pick<Building, 'x' | 'y' | 'rot' | 'w' | 'h'> & Partial<Pick<Building, 'kind' | 'house'>>): Obb {
+export function solidBox(b: Pick<Building, 'x' | 'y' | 'rot' | 'w' | 'h'> & Partial<Pick<Building, 'kind' | 'house' | 'plotWidth'>>): Obb {
   if (b.kind !== 'house') return { x: b.x, y: b.y, rot: b.rot, w: b.w, h: b.h };
-  const back = Math.max(b.h / 2, (b.house?.size === 'large' ? balance.house.drawnBack.large : balance.house.drawnBack.small) + porchSetback(b.house));
-  const front = -b.h / 2;
-  const mid = (front + back) / 2;
-  return { x: b.x - Math.sin(b.rot) * mid, y: b.y + Math.cos(b.rot) * mid, rot: b.rot, w: b.w, h: back - front };
+  const l = houseLayout(b);
+  const [x, y] = localToWorld(b, l.centre + (l.side * l.porch) / 2, l.front + l.length / 2);
+  return { x, y, rot: b.rot, w: l.width + l.porch, h: l.length };
 }
 
 /** Whether a point is on the ground a building takes: a field's own shape, else its walls. */
-export function covers(b: Pick<Building, 'x' | 'y' | 'rot' | 'w' | 'h' | 'shape'> & Partial<Pick<Building, 'kind' | 'house'>>, p: Point): boolean {
+export function covers(b: Pick<Building, 'x' | 'y' | 'rot' | 'w' | 'h' | 'shape'> & Partial<Pick<Building, 'kind' | 'house' | 'plotWidth'>>, p: Point): boolean {
   return b.shape ? inShape(p, b.shape) : pointInObb(p, solidBox(b));
 }
 

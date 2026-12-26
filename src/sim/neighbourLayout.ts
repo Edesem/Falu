@@ -8,6 +8,7 @@
 import balance from './balance.json';
 import type { DecorKind } from './decor';
 import { obbCorners, obbOverlap, obbPolylineDistance, type Obb } from './geom';
+import { houseLayout, PLOT_FRONT } from './houseLayout';
 import { BUILDING_SPECS, SHUTTER_COLOURS, type BuildingKind, type GameMap, type HouseOptions, type Path, type Plot } from './map';
 import data from './neighbourPlans.json';
 import { laidSamples } from './paths';
@@ -41,6 +42,8 @@ export interface VillagePiece extends Obb {
   /** Stands on another piece's ground or on a plot, as a church in its yard does. */
   inside?: boolean;
   house?: HouseOptions;
+  /** How wide the plot of a house is (see `Building.plotWidth`). */
+  plotWidth?: number;
   decor?: DecorKind[];
 }
 
@@ -348,9 +351,11 @@ function layOut(map: GameMap, n: Neighbour, index: number): VillageLayout {
     const decor = all.slice(0, 1 + Math.floor(rng() * 4)).filter((d) => d !== 'washingLine' || depth > 2);
     taken.push(o);
     plots.push({ id: nextId(), ...o, pathId: 0 });
-    add('house', within(o, 0, -o.h / 2 + BUILDING_SPECS.house.size[1] / 2, ...BUILDING_SPECS.house.size), { inside: true, house, decor });
-    // Flowers under the fence, and something at work in the yard behind.
-    if (k % 2 === 0) add('flowers', within(o, -o.w / 2 + 0.3, -o.h / 2 + 0.16, 0.3, 0.2), { inside: true });
+    const middle = -o.h / 2 + BUILDING_SPECS.house.size[1] / 2;
+    const home = add('house', within(o, 0, middle, ...BUILDING_SPECS.house.size), { inside: true, house, plotWidth: o.w, decor });
+    // Flowers under the street windows, and something at work in the yard behind.
+    const l = houseLayout(home);
+    if (k % 2 === 0) add('flowers', within(o, l.centre, middle + (PLOT_FRONT + l.front) / 2, 0.36, 0.2), { inside: true });
     if (large || depth < 2.5) return;
     const yard = (['haystack', 'woodpile', 'beehives', 'vegetables', 'cart'] as const)[Math.floor(rng() * 5)];
     const [w, h] = PROP_SIZES[yard];

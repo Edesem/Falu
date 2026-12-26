@@ -576,6 +576,11 @@ function turnPad(state: GameState, b: Building): void {
   if (touching) own.level = touching.level;
 }
 
+/** How wide the plot under a house is, if it stands on one. */
+export function plotWidthAt(state: Pick<GameState, 'plots'>, at: Pick<Pose, 'x' | 'y'>): number | undefined {
+  return state.plots.find((p) => pointInObb([at.x, at.y], p))?.w;
+}
+
 export function addBuilding(
   state: GameState,
   kind: BuildingKind,
@@ -601,6 +606,7 @@ export function addBuilding(
     house,
   };
   if (opts.paid) b.paid = opts.paid;
+  if (kind === 'house') b.plotWidth = plotWidthAt(state, b);
   state.buildings.push(b);
   const cleared = clearBareBushes(state, buildingObb(b));
   // A site that is called off puts them back; a finished building keeps the ground it cleared.
@@ -696,6 +702,7 @@ export function moveBuilding(state: GameState, buildingId: number, x: number, y:
     w: b.w,
     h: b.h,
     house: b.house,
+    plotWidth: b.plotWidth,
     progress: 0,
     required: points * PL.move.takeDownShare,
     done: false,
@@ -707,6 +714,7 @@ export function moveBuilding(state: GameState, buildingId: number, x: number, y:
     progress: 0,
     required: points * PL.move.rebuildShare,
     done: false,
+    plotWidth: b.kind === 'house' ? plotWidthAt(state, pose) : undefined,
     moveFrom: { id: old.id, x: b.x, y: b.y, rot: b.rot, fee },
   };
   old.takeDown = moved.id;
@@ -729,7 +737,7 @@ function callOffMove(state: GameState, moved: Building): string | null {
   for (const r of RESOURCES) state.resources[r] += from.fee[r] ?? 0;
   for (const v of state.villagers) if (v.task?.type === 'build' && (v.task.buildingId === old.id || v.task.buildingId === moved.id)) endTask(state, v);
   const points = buildPointsFor(moved.kind, moved.house);
-  const back: Building = { ...moved, id: state.nextId++, x: from.x, y: from.y, rot: from.rot, progress: points, required: points, done: true };
+  const back: Building = { ...moved, id: state.nextId++, x: from.x, y: from.y, rot: from.rot, plotWidth: old.plotWidth, progress: points, required: points, done: true };
   keepWear(back, moved);
   delete back.moveFrom;
   delete back.cleared;
@@ -935,10 +943,10 @@ export function applyBuilderWork(state: GameState, points: number, hands: readon
   }
   // House upgrades come after the sites, so a new house is never kept waiting for a gate.
   if (points <= 0) return;
-  const growing = state.buildings.filter((b) => b.upgrade).map((b) => ({ b, was: solidBox(b).h }));
+  const growing = state.buildings.filter((b) => b.upgrade).map((b) => ({ b, was: solidBox(b) }));
   applyUpgradeWork(state, points);
   // A house made large, or set back for a porch under thatch, reaches further back: whoever was sent to, or left waiting on, that ground moves off it.
-  for (const { b, was } of growing) if (!b.upgrade && solidBox(b).h > was) endOrdersInside(state, b);
+  for (const { b, was } of growing) if (!b.upgrade && (solidBox(b).h > was.h || solidBox(b).w > was.w)) endOrdersInside(state, b);
 }
 
 /** How many workers a job can take, from finished buildings (Infinity if unlimited). */
