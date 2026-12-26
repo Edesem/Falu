@@ -2,7 +2,7 @@ import balance from '../sim/balance.json';
 import { plantProblem } from '../sim/nodes';
 import { moveProblem, placementProblem, planPlot, resolvePose } from '../sim/building';
 import type { Obb } from '../sim/geom';
-import { BUILDING_SPECS } from '../sim/map';
+import { BUILDING_SPECS, type BuildingKind } from '../sim/map';
 import type { GameState } from '../sim/state';
 import type { Tool } from '../ui/uiState';
 
@@ -19,6 +19,9 @@ export interface ToolPreview {
 
 const MOVED = 0.01;
 
+/** The buildings whose circle is drawn while they are being placed. */
+const SHOWS_REACH: readonly BuildingKind[] = ['woodcutterHut', 'quarry'];
+
 /** What a placing tool shows under the pointer at a ground point (floats); null for tools that place no box. */
 export function toolPreview(state: GameState, tool: Tool, x: number, y: number): ToolPreview | null {
   if (tool.type === 'building') {
@@ -28,7 +31,7 @@ export function toolPreview(state: GameState, tool: Tool, x: number, y: number):
     const box = { ...pose, w, h };
     const moved = Math.hypot(pose.x - x, pose.y - y) > MOVED || Math.abs(Math.sin(pose.rot - tool.rot)) > MOVED;
     const problem = tool.moving === undefined ? placementProblem(state, tool.kind, pose) : moveProblem(state, tool.moving, pose);
-    const reach = tool.kind === 'quarry' ? BUILDING_SPECS.quarry.radius : undefined;
+    const reach = SHOWS_REACH.includes(tool.kind) ? BUILDING_SPECS[tool.kind].radius : undefined;
     return { box, problem, ghost: moved ? { x, y, rot: tool.rot, w, h } : null, reach };
   }
   if (tool.type === 'plot') {

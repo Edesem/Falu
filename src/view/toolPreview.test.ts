@@ -116,3 +116,12 @@ describe('toolPreview for a quarry', () => {
     expect(toolPreview(s, { type: 'building', kind: 'field', rot: 0 }, 15, 8)!.reach).toBeUndefined();
   });
 });
+
+describe('toolPreview for a woodcutter’s hut', () => {
+  it('gives the circle its woodcutters will cut, wider than the quarry’s', () => {
+    const s = bareWorld();
+    const hut = toolPreview(s, { type: 'building', kind: 'woodcutterHut', rot: 0 }, 15, 8)!;
+    expect(hut.reach).toBe(BUILDING_SPECS.woodcutterHut.radius);
+    expect(hut.reach).toBeGreaterThan(BUILDING_SPECS.quarry.radius!);
+  });
+});

@@ -31,12 +31,14 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   take the old one down before they raise it again. Until then it does nothing, though a storehouse
   keeps holding its goods. The move can be called off, with the materials back, while the old one
   still stands. The village sign moves at once, for free; the barn never moves. Reed beds go by the pond (or a river or creek), clay
-  pits on clay, the hut by the forest, the green beside the street. Villagers walk faster on a paved path and keep to the paths when it is not much further. A new path is
+  pits on clay, the green beside the street. Villagers walk faster on a paved path and keep to the paths when it is not much further. A new path is
   only marked out until a builder paves it, a metre a second, at no cost. Builders
   raise each site through foundation, walls, roof and whitewash. Some maps have a river, a creek or a big lake and some have none; paths may cross a stream (a bridge or a ford) but buildings cannot stand in one. A house also
   needs 20 stone, and each house costs a little
   more as the village grows. Loose stones and boulders lie on the meadow; click one to see
-  how much is left. Stone you use up never comes back. A stone quarry can go on any open ground, right
+  how much is left. Stone you use up never comes back. A woodcutter's hut can go on any open ground,
+  in the middle of a wood too, wherever there is a gap among the trees for its walls: a circle shows
+  what its woodcutters will cut. A stone quarry can go on any open ground, right
   on top of stones too: a circle shows what it will mine, and once that stone is gone it brings in nothing.
 - **Churches**: a large village can learn to build six churches: Roman Catholic, Reformed, Unitarian and
   Lutheran in stone, Orthodox and Greek Catholic in wood. They go on any open ground, and each different one makes the village lovelier.
