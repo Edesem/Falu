@@ -14,6 +14,7 @@ import { fenceEdges } from './fences';
 import { box, mat } from './materials';
 import { mergeStatic } from './mergeStatic';
 import { treeLibraryLoaded } from './plantedTrees';
+import type { RedrawQueue } from './redrawQueue';
 import { freeze } from './staticMatrix';
 import { buildVillageSign } from './villageSign';
 import { churchyard, gardenBed, villageProp } from './villageProps';
@@ -36,8 +37,8 @@ export class NeighbourScenes {
   chimneys: THREE.Vector3[] = [];
   private drawn = new Map<number, Drawn>();
 
-  /** Brings the villages up to date, redrawing only those that changed. */
-  update(s: GameState, season: Season): void {
+  /** Brings the villages up to date, redrawing only those that changed: the ones drawn already when `redraws` gives them their turn. */
+  update(s: GameState, season: Season, redraws?: RedrawQueue): void {
     const found = foundLayouts(s);
     const present = new Set(found.map((f) => f.index));
     for (const [index, old] of this.drawn) if (!present.has(index)) this.drop(index, old);
@@ -47,10 +48,14 @@ export class NeighbourScenes {
       const key = [season, n.name, n.culture, n.size, n.specialty, n.x, n.y, n.radius, treeLibraryLoaded(), ground].join('|');
       const old = this.drawn.get(index);
       if (old?.key === key) continue;
-      if (old) this.drop(index, old);
-      const fresh = { key, ...drawVillage(s, n, layout, season) };
-      this.drawn.set(index, fresh);
-      this.group.add(fresh.group);
+      const redraw = () => {
+        if (old) this.drop(index, old);
+        const fresh = { key, ...drawVillage(s, n, layout, season) };
+        this.drawn.set(index, fresh);
+        this.group.add(fresh.group);
+      };
+      if (redraws) redraws.draw(`village ${index}`, !!old, redraw);
+      else redraw();
     }
     this.chimneys = [...this.drawn.values()].flatMap((d) => d.chimneys);
   }

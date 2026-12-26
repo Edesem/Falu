@@ -945,7 +945,7 @@ export function applyBuilderWork(state: GameState, points: number, hands: readon
   if (points <= 0) return;
   const growing = state.buildings.filter((b) => b.upgrade).map((b) => ({ b, was: solidBox(b) }));
   applyUpgradeWork(state, points);
-  // A house made large, or set back for a porch under thatch, reaches further back: whoever was sent to, or left waiting on, that ground moves off it.
+  // A house made large, or given a porch, takes up more ground: whoever was sent to, or left waiting on, that ground moves off it.
   for (const { b, was } of growing) if (!b.upgrade && (solidBox(b).h > was.h || solidBox(b).w > was.w)) endOrdersInside(state, b);
 }
 

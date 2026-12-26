@@ -46,6 +46,7 @@ import { villageStitchers } from './embroideredGoods';
 import { disposeInstances } from './disposeInstances';
 import { NeighbourPeople } from './neighbourPeople';
 import { NeighbourScenes } from './neighbourSceneView';
+import { RedrawQueue } from './redrawQueue';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { plotWidthAt } from '../sim/building';
 import { obbCorners, type Obb } from '../sim/geom';
@@ -547,6 +548,7 @@ export function VillageView() {
     const idleGeometry = new THREE.OctahedronGeometry(IDLE_MARKER_RADIUS);
     const idleMaterial = new THREE.MeshBasicMaterial({ color: '#ffd23f' });
     const buildingMeshes = new Map<number, { key: string; obj: THREE.Group }>();
+    const redraws = new RedrawQueue();
     let season: Season | null = null;
     let badges: THREE.Sprite[] = [];
     const stones = freeze(new THREE.Group());
@@ -698,6 +700,7 @@ export function VillageView() {
 
       const festive = unreadFestivalHeld(s);
       badges = badges.filter((b) => b.parent?.parent && dynamic.children.includes(b.parent.parent));
+      redraws.begin();
       const present = new Set<number>();
       const chimneys: THREE.Vector3[] = [];
       for (const b of s.buildings) {
@@ -710,11 +713,11 @@ export function VillageView() {
         // A drawn plot's soil and plants are laid on the ground's height, which a neighbour's level site can change.
         const footing = isDrawn(b.kind) && b.shape ? `|${groundKey(s.map, b)}` : '';
         const key = `${buildingKey(b, look)}|${fam?.cold}|${fam?.hungry}${written}${footing}`;
-        let entry = buildingMeshes.get(b.id);
-        if (!entry || entry.key !== key) {
-          if (entry) {
-            dynamic.remove(entry.obj);
-            disposeInstances(entry.obj);
+        const redraw = () => {
+          const old = buildingMeshes.get(b.id);
+          if (old) {
+            dynamic.remove(old.obj);
+            disposeInstances(old.obj);
           }
           const obj = buildingModel(s, b, look);
           // The family's name stands just over the roof; measured before the badges are added.
@@ -729,10 +732,13 @@ export function VillageView() {
             badges.push(icon);
             obj.add(holder);
           });
-          entry = { key, obj };
-          buildingMeshes.set(b.id, entry);
+          buildingMeshes.set(b.id, { key, obj });
           dynamic.add(obj);
-        }
+        };
+        const drawn = buildingMeshes.get(b.id);
+        // A new season or a festival redraws every house: those that stand already take their turns.
+        if (drawn?.key !== key) redraws.draw(b.id, !!drawn && b.kind === 'house', redraw);
+        const entry = buildingMeshes.get(b.id)!;
         const smokeAt = entry.obj.userData.smoke as THREE.Vector3 | undefined;
         if (smokeAt) {
           entry.obj.updateMatrixWorld(true);
@@ -745,7 +751,7 @@ export function VillageView() {
           disposeInstances(entry.obj);
           buildingMeshes.delete(id);
         }
-      villagesAround.update(s, now);
+      villagesAround.update(s, now, redraws);
       strangers.update(s);
       chimneys.push(...villagesAround.chimneys);
       smoke.setSources(chimneys, now);
@@ -1496,6 +1502,7 @@ export function VillageView() {
       controls.touches = touchesFor(uiRef.current.tool?.type, sheepDrag.active || villagerDrag.held) as typeof controls.touches;
       if (previewStale(uiRef.current.tool, shownTool, store.version, shownVersion)) showTool(uiRef.current.tool, lastAt);
       brush.show(store.state, uiRef.current.tool, uiRef.current.brushWidth);
+      if (redraws.next()) shadowKey++;
       const frac = store.dayFraction;
       const t = performance.now() / 1000;
       const decorFor = festivalIdToday(s) ?? (mayTreeUp(s.day) ? 'may' : undefined);
