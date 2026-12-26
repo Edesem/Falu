@@ -298,6 +298,8 @@ describe('market day with many goods', () => {
   it('scrolls the goods under a fixed header beside the villages, so the foot stays in view', () => {
     expect(css).toMatch(/@media \(min-width: 661px\) and \(min-height: 561px\) \{[^@]*\.goods-scroll \{[^}]*overflow-y: auto/);
     expect(css).toMatch(/\.goods-scroll thead th \{[^}]*position: sticky/);
+    // 250px for what is around the list, and 28px for the buy-lot picker above it.
+    expect(css).toMatch(/\.goods-scroll \{ max-height: calc\(100dvh - 278px\)/);
   });
 });
 
