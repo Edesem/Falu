@@ -3,8 +3,9 @@ import { cellCentresInside, distanceToPolygon, pointInPolygon, polygonArea } fro
 import type { Stream } from './map';
 import type { Noise2 } from './perlin';
 import { chaikin, maskToPolygons, type Point } from './regions';
-import { rdp, samplePath } from './spline';
-import { nearestOnStream, streamDistance } from './streams';
+import { rdp } from './spline';
+import { nearestOnStream, streamBox, streamDistance } from './streams';
+import { valleyCap } from './channel';
 import type { Rect } from './villagePlan';
 
 /**
@@ -338,7 +339,7 @@ function inward(side: number): Pt {
 
 function randomEdge(rng: () => number, ctx: StreamContext, side = Math.floor(rng() * 4)): { side: number; point: Pt } {
   const len = side % 2 === 0 ? ctx.W : ctx.H;
-  return { side, point: edgePoint(side, round3(5 + rng() * (len - 10)), ctx.W, ctx.H) };
+  return { side, point: edgePoint(side, round3(12 + rng() * (len - 24)), ctx.W, ctx.H) };
 }
 
 /** A point just inside the lake near the shore vertex `v`, where a stream meets the lake. */
@@ -353,51 +354,68 @@ function lakeMouth(lake: Point[], v: Point): Pt {
   return [round3(cx), round3(cy)];
 }
 
-/** The centreline from `a` to `b`: waypoints pulled toward lower ground and meandering sideways, smoothed into a curve and resampled. */
-function course(rng: () => number, ctx: StreamContext, a: Pt, b: Pt): Pt[] {
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const n = Math.max(2, Math.round(len / S.controlSpacing));
-  const nx = -(b[1] - a[1]) / (len || 1);
-  const ny = (b[0] - a[0]) / (len || 1);
-  const amp = Math.min(S.meanderMax, S.meander * len);
-  const phase = rng() * 100;
-  const controls: Pt[] = [a];
-  for (let i = 1; i < n; i++) {
-    const t = i / n;
-    let x = lerp(a[0], b[0], t);
-    let y = lerp(a[1], b[1], t);
-    const env = Math.sin(Math.PI * t);
-    let side = ctx.noise(phase + t * len * 0.11, phase * 0.37) * amp * 1.6 * env;
-    // Toward lower ground: slide across the line to where the land falls away.
-    const probe = Math.min(3, len / 6);
-    const hl = ctx.ground(x + nx * (side + probe), y + ny * (side + probe));
-    const hr = ctx.ground(x + nx * (side - probe), y + ny * (side - probe));
-    side += Math.max(-S.pullMax, Math.min(S.pullMax, (hr - hl) * S.lowGroundPull)) * env;
-    x += nx * side;
-    y += ny * side;
-    controls.push([Math.min(ctx.W - 1, Math.max(1, x)), Math.min(ctx.H - 1, Math.max(1, y))]);
+/** The turn from one heading to another, the short way round. */
+const turnBetween = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/**
+ * The centreline from `a` to `b`, drawn by a Perlin worm: it crawls a step at a time, and its heading is the way to `b` swung
+ * to and fro by Perlin noise along its length. It leans away from rising ground and from the clearing, turns only
+ * so fast, and settles as it nears its end. Null if it never gets there.
+ */
+function course(rng: () => number, ctx: StreamContext, kind: Stream['kind'], a: Pt, b: Pt): Pt[] | null {
+  const W = S.worm;
+  const phase = rng() * 1000;
+  const straight = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const swing = (s: number) => (ctx.noise(phase + s / W.wavelength[kind], phase * 0.37) + ctx.noise(phase + (s * 2.3) / W.wavelength[kind], phase * 0.71) * 0.4) * 2 * W.wander;
+  /** How little a course wants to go a way: up a slope, into a hill, or at the village. */
+  const dislike = (x: number, y: number) =>
+    ctx.ground(x, y) + (ctx.hill ? ctx.hill(x, y) * 2 : 0) + Math.max(0, 8 - clearingDistance(ctx.clearing, x, y)) * 0.6;
+  let [x, y] = a;
+  let heading = Math.atan2(b[1] - y, b[0] - x);
+  const pts: Pt[] = [a];
+  for (let i = 1; i * S.step < straight * 3 + 10; i++) {
+    const left = Math.hypot(b[0] - x, b[1] - y);
+    if (left < S.step * 1.5) {
+      pts.push(b);
+      return pts;
+    }
+    const calm = smoothstep(left / W.settle) * smoothstep((i * S.step) / 4);
+    let want = Math.atan2(b[1] - y, b[0] - x) + swing(i * S.step) * calm;
+    const [l, r] = [want + 0.6, want - 0.6].map((h) => dislike(x + Math.cos(h) * W.look, y + Math.sin(h) * W.look));
+    want += Math.max(-1, Math.min(1, (r - l) * W.steer)) * 0.8 * calm;
+    // Close to the end it may turn harder, so it does not circle round it.
+    const turn = W.turn[kind] + (left < 5 ? 0.25 : 0);
+    heading += Math.max(-turn, Math.min(turn, turnBetween(heading, want)));
+    x += Math.cos(heading) * S.step;
+    y += Math.sin(heading) * S.step;
+    if (x < 0 || y < 0 || x > ctx.W || y > ctx.H) return null;
+    pts.push([round3(x), round3(y)]);
   }
-  controls.push(b);
-  const pts = samplePath(controls, S.step).map(([x, y]): Pt => [round3(x), round3(y)]);
-  pts[0] = a;
-  pts[pts.length - 1] = b;
-  return pts;
+  return null;
 }
 
 /**
- * Water surface heights along a course: the running minimum of the ground from the source down, capped at where the stream
- * starts (a lake's level for an outflow), and brought down to where it ends (the lake or the stream it joins) over the last stretch.
+ * Water surface heights along a course: a little below the lowest ground across the channel and its banks, never rising from
+ * the source down, capped at where the stream starts (a lake's level for an outflow), and brought down to where it ends. The last
+ * `flat` units already lie inside the water it joins, so there it runs level with that.
  */
-function levelsAlong(pts: Pt[], ground: (x: number, y: number) => number, startCap?: number, endLevel?: number): number[] {
+function levelsAlong(pts: Pt[], widths: number[], incision: number, ground: (x: number, y: number) => number, startCap?: number, endLevel?: number, flat = 0): number[] {
   let run = startCap ?? Infinity;
-  const lv = pts.map(([x, y]) => (run = Math.min(run, ground(x, y))));
+  const lv = pts.map(([x, y], i) => {
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(pts.length - 1, i + 1)];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    for (const off of [0, widths[i] / 2, widths[i] / 2 + S.channel.bank])
+      for (const side of [1, -1]) run = Math.min(run, ground(x - ((b[1] - a[1]) / len) * off * side, y + ((b[0] - a[0]) / len) * off * side) - incision);
+    return run;
+  });
   if (endLevel !== undefined) {
     const total = pathLength(pts);
     let acc = 0;
     let atTaper: number | undefined;
     for (let i = 0; i < pts.length; i++) {
       if (i) acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-      const rest = total - acc;
+      const rest = Math.max(0, total - acc - flat);
       if (rest < S.levelTaper) {
         atTaper ??= lv[i];
         lv[i] = Math.min(lv[i], endLevel + (atTaper - endLevel) * (rest / S.levelTaper));
@@ -410,14 +428,26 @@ function levelsAlong(pts: Pt[], ground: (x: number, y: number) => number, startC
   return lv.map(round3);
 }
 
-function widthsAlong(rng: () => number, kind: Stream['kind'], n: number): number[] {
+/** How wide the water is along a course: widening downstream, and swelling and narrowing on the way with the noise. */
+function widthsAlong(rng: () => number, kind: Stream['kind'], n: number, noise: Noise2): number[] {
+  const phase = rng() * 1000;
+  let w0: number;
+  let w1: number;
   if (kind === 'creek') {
-    const w = round3(within(S.creeks.width, rng()));
-    return Array.from({ length: n }, (_, i) => round3(lerp(w * 0.8, w, i / Math.max(1, n - 1))));
+    w1 = within(S.creeks.width, rng());
+    w0 = w1 * 0.8;
+  } else {
+    w0 = within(S.rivers.width, rng());
+    w1 = Math.min(S.rivers.maxWidth, w0 * within(S.rivers.widening, rng()));
   }
-  const w0 = within(S.rivers.width, rng());
-  const w1 = Math.min(S.rivers.maxWidth, w0 * within(S.rivers.widening, rng()));
-  return Array.from({ length: n }, (_, i) => round3(lerp(w0, w1, i / Math.max(1, n - 1))));
+  const most = kind === 'river' ? S.rivers.maxWidth : S.creeks.width[1];
+  const least = (kind === 'river' ? S.rivers.width[0] : S.creeks.width[0]) * 0.8;
+  return Array.from({ length: n }, (_, i) => {
+    const t = i / Math.max(1, n - 1);
+    // Both ends keep their plain width, so a river is always wider at its mouth than at its source.
+    const wobble = noise(phase + i * S.step * 0.13, phase * 0.53) * S.widthWobble * 1.5 * smoothstep(Math.min(t, 1 - t) * 6);
+    return round3(Math.min(most, Math.max(least, lerp(w0, w1, t) * (1 + wobble))));
+  });
 }
 
 interface Attempt {
@@ -432,6 +462,8 @@ interface Attempt {
 function courseOk(pts: Pt[], kind: Stream['kind'], ctx: StreamContext, others: Stream[], att: Attempt): boolean {
   const half = (kind === 'river' ? S.rivers.maxWidth : S.creeks.width[1]) / 2;
   const total = pathLength(pts);
+  // Where it joins the lake or another stream it is let near for as long as its own width, and the other's, need.
+  const lakeZone = S.joinZone + 2 * half;
   let acc = 0;
   const arc: number[] = pts.map((p, i) => (acc += i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0));
   for (let i = 0; i < pts.length; i++) {
@@ -441,11 +473,11 @@ function courseOk(pts: Pt[], kind: Stream['kind'], ctx: StreamContext, others: S
     if (ctx.hill && ctx.hill(x, y) > (ctx.hillLimit ?? S.hillLimit)) return false;
     const fromEnd = total - arc[i];
     if (ctx.lake) {
-      const zone = (att.end.type === 'lake' && fromEnd <= S.joinZone) || (att.startsInLake && arc[i] <= S.joinZone);
+      const zone = (att.end.type === 'lake' && fromEnd <= lakeZone) || (att.startsInLake && arc[i] <= lakeZone);
       if (!zone && distanceToPolygon([x, y], ctx.lake.points) < half + 0.4) return false;
     }
     for (let oi = 0; oi < others.length; oi++) {
-      const joining = att.end.type === 'stream' && att.end.index === oi && fromEnd <= S.joinZone;
+      const joining = att.end.type === 'stream' && att.end.index === oi && fromEnd <= S.joinZone + 2 * half + streamBox(others[oi]).half * 1.5;
       if (!joining && streamDistance(others[oi], x, y, half + S.crossingGap) < half + S.crossingGap) return false;
     }
   }
@@ -453,26 +485,31 @@ function courseOk(pts: Pt[], kind: Stream['kind'], ctx: StreamContext, others: S
   const apart = 2 * half + 1.5;
   for (let i = 0; i < pts.length; i += 2)
     for (let j = i + 1; j < pts.length; j += 2) {
-      if (arc[j] - arc[i] < 6) continue;
+      if (arc[j] - arc[i] < apart * 1.6) continue;
       if (Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) < apart) return false;
     }
   return true;
 }
 
 function build(rng: () => number, kind: Stream['kind'], ctx: StreamContext, others: Stream[], att: Attempt): Stream | null {
-  const pts = course(rng, ctx, att.from, att.to);
-  if (pts.length < 6 || !courseOk(pts, kind, ctx, others, att)) return null;
+  const pts = course(rng, ctx, kind, att.from, att.to);
+  if (!pts || pts.length < 6 || !courseOk(pts, kind, ctx, others, att)) return null;
   let endLevel: number | undefined;
-  if (att.end.type === 'lake') endLevel = ctx.lake!.level;
-  else if (att.end.type === 'stream') {
-    const parent = others[att.end.index];
-    endLevel = nearestOnStream(parent, att.to[0], att.to[1]).level;
+  let flat = 0;
+  const widths = widthsAlong(rng, kind, pts.length, ctx.noise);
+  if (att.end.type === 'lake') {
+    endLevel = ctx.lake!.level;
+    flat = S.mouthDepth + 1;
+  } else if (att.end.type === 'stream') {
+    const joined = nearestOnStream(others[att.end.index], att.to[0], att.to[1]);
+    endLevel = joined.level;
+    flat = joined.half + 1;
   }
   const stream: Stream = {
     kind,
     points: pts,
-    widths: widthsAlong(rng, kind, pts.length),
-    levels: levelsAlong(pts, ctx.ground, att.startsInLake ? ctx.lake!.level : undefined, endLevel),
+    widths,
+    levels: levelsAlong(pts, widths, S.channel.incision[kind], ctx.ground, att.startsInLake ? ctx.lake!.level : undefined, endLevel, flat),
   };
   return ctx.roomOk([...others, stream]) ? stream : null;
 }
@@ -496,21 +533,29 @@ function spring(rng: () => number, ctx: StreamContext, end: Pt, away: number | u
   return best;
 }
 
-/** Tries a few times to make one stream of the kind; null if the map has no room for it. */
+/** How deep a stream has to be dug through the land on average: a course through natural low ground beats one through a rise. */
+function digging(s: Stream, ground: StreamContext['ground']): number {
+  return s.points.reduce((t, [x, y], i) => t + ground(x, y) - s.levels[i], 0) / s.points.length;
+}
+
+/** Tries a few times to make one stream of the kind, taking the best lying of the first few that fit; null if the map has no room for it. */
 function tryStream(rng: () => number, kind: Stream['kind'], ctx: StreamContext, others: Stream[]): { stream: Stream; viaLake: boolean } | null {
   const rivers = others.map((s, i) => ({ s, i })).filter(({ s }) => s.kind === 'river');
-  for (let t = 0; t < S.tries; t++) {
+  let best: { stream: Stream; viaLake: boolean } | null = null;
+  let least = Infinity;
+  let found = 0;
+  for (let t = 0; t < S.tries && found < (kind === 'river' ? S.rivers.candidates : 1); t++) {
     let att: Attempt | null = null;
     let viaLake = false;
     if (kind === 'river') {
       const a = randomEdge(rng, ctx);
-      if (ctx.lake && rng() < S.topology.riverIntoLake) {
+      if (rng() < S.topology.riverIntoLake && ctx.lake && polygonArea(ctx.lake.points) >= S.rivers.minLakeArea) {
         // Flowing into the lake: end at the shore vertex nearest the source.
         const v = ctx.lake.points.reduce((best, p) => (Math.hypot(p[0] - a.point[0], p[1] - a.point[1]) < Math.hypot(best[0] - a.point[0], best[1] - a.point[1]) ? p : best));
         att = { from: a.point, to: lakeMouth(ctx.lake.points, v), end: { type: 'lake' } };
         viaLake = true;
       } else {
-        const side = rng() < 0.6 ? (a.side + 2) % 4 : (a.side + (rng() < 0.5 ? 1 : 3)) % 4;
+        const side = rng() < 0.75 ? (a.side + 2) % 4 : (a.side + (rng() < 0.5 ? 1 : 3)) % 4;
         att = { from: a.point, to: randomEdge(rng, ctx, side).point, end: { type: 'edge' } };
       }
     } else {
@@ -537,9 +582,12 @@ function tryStream(rng: () => number, kind: Stream['kind'], ctx: StreamContext, 
     }
     if (!att) continue;
     const stream = build(rng, kind, ctx, others, att);
-    if (stream) return { stream, viaLake };
+    if (!stream) continue;
+    found++;
+    const dug = digging(stream, ctx.ground);
+    if (dug < least) [best, least] = [{ stream, viaLake }, dug];
   }
-  return null;
+  return best;
 }
 
 /** The map's rivers and creeks for a plan. Rivers that flow into the lake sometimes get an outflow river leaving it. */
@@ -575,21 +623,19 @@ export function generateStreams(rng: () => number, ctx: StreamContext, plan: Pic
 // Carving the ground
 // ---------------------------------------------------------------------------------------------------------------------
 
-export interface StreamField {
-  /** Distance from each height-lattice vertex to the nearest stream's centreline, minus the channel's half-width; Infinity beyond reach. */
+export interface WaterField {
+  /** Distance from each height-lattice vertex to the nearest water's edge, negative in the water; Infinity beyond reach. */
   rel: Float64Array;
+  /** The level of that water. */
   level: Float64Array;
-  depth: Float64Array;
-  eff: Float64Array;
 }
 
-/** For every vertex of the height lattice near a stream: how far it is from the channel, and the level and depth there. */
-export function streamField(streams: Stream[], W: number, H: number, reach: number): StreamField {
+/** For every vertex of the height lattice within `reach` of a stream's water: how far it is from it, and its level there. */
+export function streamField(streams: Stream[], W: number, H: number, reach = S.channel.valleyReach): WaterField {
   const VW = W + 1;
   const n = VW * (H + 1);
-  const f: StreamField = { rel: new Float64Array(n).fill(Infinity), level: new Float64Array(n), depth: new Float64Array(n), eff: new Float64Array(n) };
-  for (const s of streams) {
-    const depth = s.kind === 'river' ? S.rivers.depth : S.creeks.depth;
+  const f: WaterField = { rel: new Float64Array(n).fill(Infinity), level: new Float64Array(n) };
+  for (const s of streams)
     for (let i = 0; i + 1 < s.points.length; i++) {
       const [ax, ay] = s.points[i];
       const [bx, by] = s.points[i + 1];
@@ -604,34 +650,27 @@ export function streamField(streams: Stream[], W: number, H: number, reach: numb
       for (let y = y0; y <= y1; y++)
         for (let x = x0; x <= x1; x++) {
           const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2));
-          const d = Math.hypot(x - ax - dx * t, y - ay - dy * t);
-          const half = (s.widths[i] + (s.widths[i + 1] - s.widths[i]) * t) / 2;
-          const eff = Math.max(half, S.bedMinHalf);
+          const rel = Math.hypot(x - ax - dx * t, y - ay - dy * t) - lerp(s.widths[i], s.widths[i + 1], t) / 2;
           const k = y * VW + x;
-          if (d - eff < f.rel[k]) {
-            f.rel[k] = d - eff;
+          if (rel < f.rel[k]) {
+            f.rel[k] = rel;
             f.level[k] = lerp(s.levels[i], s.levels[i + 1], t);
-            f.depth[k] = depth;
-            f.eff[k] = eff;
           }
         }
     }
-  }
   return f;
 }
 
-/** How far from a channel's edge the hills keep clear and the banks ease down, for sizing `streamField`. */
-export const STREAM_REACH = Math.max(S.hillGap, S.bankWidth) + S.bedMinHalf + 1;
-
-/** The height a stream's channel gives a vertex: below the water in the bed, easing from the land down to the water over the bank. */
-export function carvedHeight(f: StreamField, k: number, ground: number): number {
-  const rel = f.rel[k];
-  if (rel >= S.bankWidth) return ground;
-  if (rel > 0) return lerp(f.level[k], ground, smoothstep(rel / S.bankWidth));
-  return f.level[k] - f.depth[k] * smoothstep(1 + rel / f.eff[k]);
+/** Lowers land that stands too high for the valley `rel` from a water of this level, rounding off where the valley meets it. */
+export function valleyHeight(ground: number, level: number, rel: number): number {
+  if (rel >= S.channel.valleyReach) return ground;
+  const cap = valleyCap(level, rel);
+  const round = 0.4;
+  const k = Math.max(0, round - Math.abs(ground - cap)) / round;
+  return Math.min(ground, cap) - (k * k * round) / 4;
 }
 
 /** How strongly the hills keep clear of the streams at a vertex: 0 on the channel, 1 beyond `hillGap`. */
-export function hillClearance(f: StreamField, k: number): number {
+export function hillClearance(f: WaterField, k: number): number {
   return smoothstep(f.rel[k] / S.hillGap);
 }

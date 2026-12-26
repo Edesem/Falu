@@ -191,6 +191,7 @@
     "startRadius": 15,
     "waterClayRadius": 30,
     "sightRadius": 5,
+    "farBank": 4,
     "sightStep": 0.004,
     "buildingRadius": 6
   },
@@ -221,12 +222,13 @@
       }
     },
     "pond": {
+      "shelf": 2.6,
       "stretch": [
         0.35,
         2.8
       ],
       "wobble": 0.35,
-      "depth": 0.25,
+      "depth": 1.1,
       "candidates": 8,
       "rimNoise": 0.3,
       "shoreWidth": 2
@@ -252,40 +254,58 @@
       "rivers": {
         "weights": [0.6, 0.36, 0.04],
         "minAreaForTwo": 14000,
-        "width": [1.2, 1.6],
-        "widening": [1.2, 1.5],
-        "maxWidth": 2.4,
-        "depth": 0.3,
-        "shoreWidth": 1.5
+        "width": [3.6, 5],
+        "widening": [1.15, 1.4],
+        "maxWidth": 7,
+        "depth": 0.95,
+        "shoreWidth": 1.5,
+        "minLakeArea": 80,
+        "candidates": 4
       },
       "creeks": {
         "weights": [0.55, 0.25, 0.12, 0.08],
-        "width": [0.3, 0.7],
-        "length": [10, 40],
-        "depth": 0.15,
-        "shoreWidth": 0.8
+        "width": [1.2, 2],
+        "length": [14, 45],
+        "depth": 0.45,
+        "shoreWidth": 0.9
       },
       "topology": {
-        "riverIntoLake": 0.55,
-        "outflow": 0.5,
+        "riverIntoLake": 0.4,
+        "outflow": 0.75,
         "creekToLake": 0.3,
         "creekToRiver": 0.4
       },
+      "worm": {
+        "wavelength": { "river": 26, "creek": 11 },
+        "wander": 1.25,
+        "turn": { "river": 0.16, "creek": 0.3 },
+        "settle": 14,
+        "look": 5,
+        "steer": 0.9
+      },
+      "channel": {
+        "bank": 1.1,
+        "freeboard": 0.14,
+        "levee": 2,
+        "minHalf": 0.5,
+        "steepest": 0.8,
+        "incision": { "river": 0.3, "creek": 0.16, "lake": 0.22 },
+        "valleyReach": 9,
+        "valleySlope": 0.28,
+        "valleyCurve": 0.06,
+        "outerValley": 9,
+        "tailLength": 56,
+        "tailStep": 1
+      },
       "step": 0.5,
-      "controlSpacing": 5,
-      "meander": 0.14,
-      "meanderMax": 6,
-      "lowGroundPull": 1,
-      "pullMax": 2.5,
-      "clearingGap": 3,
+      "widthWobble": 0.14,
+      "clearingGap": 4,
       "crossingGap": 0.8,
       "mouthDepth": 0.8,
       "joinZone": 4,
-      "levelTaper": 5,
+      "levelTaper": 6,
       "springCandidates": 10,
-      "tries": 30,
-      "bankWidth": 1.5,
-      "bedMinHalf": 1,
+      "tries": 40,
       "hillGap": 3,
       "hillLimit": 0.5,
       "hillLimitRetries": [1.5, 1000],
@@ -294,7 +314,7 @@
       "fisherSpacing": 3,
       "bankClearance": 0.9,
       "bankRetries": 24,
-      "look": { "edge": 0.3, "lift": 0.024, "bankSoft": 0.45 }
+      "look": { "bankSoft": 0.7 }
     },
     "clay": {
       "radius": [
@@ -1120,6 +1140,7 @@
     "simplifyEpsilon": 0.12,
     "snapRadius": 0.8,
     "minLength": 1,
+    "deck": { "over": 0.8, "arch": 0.16, "clear": 0.4, "thick": 0.03, "side": 0.2, "ford": 0.03 },
     "crossingSlack": 1,
     "crossingAngle": 30,
     "maxPoints": 200,

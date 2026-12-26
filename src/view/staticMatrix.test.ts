@@ -1,3 +1,4 @@
+import { buildWater } from './waterSurface';
 import { WITH_LAKE } from '../sim/testing/lakeGame';
 // @vitest-environment jsdom
 import * as THREE from 'three';
@@ -166,7 +167,7 @@ describe('builders freeze what never moves', () => {
     expect(pads!.matrixAutoUpdate).toBe(true);
     expect(boat.matrixAutoUpdate).toBe(true);
     expect(group.matrixAutoUpdate).toBe(false);
-    expect(group.getObjectByName('water')!.matrixAutoUpdate).toBe(false);
+    expect(buildWater(s.map).group.getObjectByName('water')!.matrixAutoUpdate).toBe(false);
     expect(group.getObjectByName('jetty')!.matrixAutoUpdate).toBe(false);
   });
 });

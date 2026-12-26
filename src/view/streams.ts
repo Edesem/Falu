@@ -1,130 +1,82 @@
 import * as THREE from 'three';
-import type { Season } from '../sim/calendar';
-import { pathCrossings, type Crossing } from '../sim/crossings';
-import type { GameMap, Stream } from '../sim/map';
-import balance from '../sim/balance.json';
+import { deckProfile, deckSpan, pathCrossings, type Crossing } from '../sim/crossings';
+import type { GameMap } from '../sim/map';
+import { terrainHeight } from '../sim/terrain';
 import { mat } from './materials';
 import { freeze } from './staticMatrix';
-import { waterMaterial } from './water';
 
-/** How far in from a bank the water is fully opaque, in world units; the foam band sits within it. */
-const EDGE = balance.map.streams.look.edge;
-/** A hair above the lake's water, so a river's mouth does not flicker against it. */
-const LIFT = balance.map.streams.look.lift;
+/** How far apart a bridge's piers stand, and how far they are driven into the bed. */
+const PIER_EVERY = 1.7;
+const PIER_FOOT = 0.25;
 
-/**
- * The water of a river or creek as a flat ribbon along its centreline, each point at its own water level. Three vertices
- * a point (left bank, middle, right bank). The uvs carry the distance in from the bank (0 at the bank, 1 from `EDGE` in),
- * which the shared alpha map turns into the soft edge and foam band the lake's shore mask gives the lake.
- */
-export function streamRibbon(s: Stream): THREE.BufferGeometry {
-  const n = s.points.length;
-  const pos = new Float32Array(n * 9);
-  const uv = new Float32Array(n * 6);
-  const normal = new Float32Array(n * 9);
-  for (let i = 0; i < n; i++) {
-    const a = s.points[Math.max(0, i - 1)];
-    const b = s.points[Math.min(n - 1, i + 1)];
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    const nx = -(b[1] - a[1]) / len;
-    const nz = (b[0] - a[0]) / len;
-    const half = s.widths[i] / 2;
-    const [x, z] = s.points[i];
-    const y = s.levels[i] + LIFT;
-    const mid = Math.min(1, half / EDGE);
-    const row = [
-      [x + nx * half, z + nz * half, 0],
-      [x, z, mid],
-      [x - nx * half, z - nz * half, 0],
-    ];
-    row.forEach(([px, pz, u], k) => {
-      const o = (i * 3 + k) * 3;
-      pos.set([px, y, pz], o);
-      normal.set([0, 1, 0], o);
-      uv.set([u, i / (n - 1)], (i * 3 + k) * 2);
-    });
-  }
-  const index: number[] = [];
-  for (let i = 0; i + 1 < n; i++) {
-    const L0 = i * 3;
-    const C0 = L0 + 1;
-    const R0 = L0 + 2;
-    const L1 = L0 + 3;
-    const C1 = L0 + 4;
-    const R1 = L0 + 5;
-    index.push(L0, L1, C0, C0, L1, C1, C0, C1, R0, R0, C1, R1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setIndex(index);
-  g.computeBoundingSphere();
-  return g;
-}
-
-/** A one-row alpha map: the water is half clear at the bank, as the lake's blurred mask is at its shore, and opaque further in. */
-function bankMask(): THREE.DataTexture {
-  const w = 32;
-  const data = new Uint8Array(w * 4);
-  for (let i = 0; i < w; i++) {
-    const t = i / (w - 1);
-    const v = Math.round((0.5 + 0.5 * (t * t * (3 - 2 * t))) * 255);
-    data.set([v, v, v, v], i * 4);
-  }
-  const tex = new THREE.DataTexture(data, w, 1, THREE.RGBAFormat);
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/** The rivers and creeks of a map, with the lake's water look (ripples, sky mirror, foam at the banks, ice in winter). */
-export function buildStreams(map: Pick<GameMap, 'streams'>): {
-  group: THREE.Group;
-  setSeason: (s: Season) => void;
-  setSky: (c: THREE.ColorRepresentation) => void;
-} {
-  const group = new THREE.Group();
-  group.name = 'streams';
-  const surface = waterMaterial();
-  surface.material.alphaMap = bankMask();
-  for (const s of map.streams ?? []) {
-    const mesh = new THREE.Mesh(streamRibbon(s), surface.material);
-    mesh.name = 'stream';
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-  freeze(group);
-  return { group, setSeason: surface.setSeason, setSky: surface.setSky };
-}
-
-function bridgeModel(c: Crossing): THREE.Group {
+/** A plank bridge from bank to bank, humped over the water, with rails along it and piers down to the bed. */
+function bridgeModel(map: GameMap, c: Crossing): THREE.Group {
   const g = new THREE.Group();
   g.name = 'bridge';
   const planks = mat('#8a6a45', { map: 'planks' });
   const wood = mat('#5a4030');
-  const span = c.length + 1.2;
+  const span = deckSpan(c);
   const width = c.pathWidth + 0.3;
+  const deckAt = deckProfile(map, c);
+  /** The deck's height over the group's origin, and its slope. */
+  const y = (along: number) => deckAt(along) - c.level;
+  const slope = (along: number) => Math.atan2(y(along + 0.1) - y(along - 0.1), 0.2);
+  const add = (m: THREE.Mesh) => {
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  };
   const count = Math.ceil(span / 0.18);
-  const deck = new THREE.BoxGeometry(0.17, 0.04, width);
+  const deck = new THREE.BoxGeometry(0.17, 0.05, width);
   for (let i = 0; i < count; i++) {
+    const along = (i - (count - 1) / 2) * (span / count);
     const plank = new THREE.Mesh(deck, planks);
-    plank.position.set((i - (count - 1) / 2) * (span / count), 0, 0);
-    plank.castShadow = plank.receiveShadow = true;
-    g.add(plank);
+    plank.position.set(along, y(along) - 0.03, 0);
+    plank.rotation.z = slope(Math.max(-span / 2 + 0.1, Math.min(span / 2 - 0.1, along)));
+    add(plank);
   }
+  // Beams under the deck and rails over it, in short lengths that follow the hump.
+  const pieces = Math.max(4, Math.round(span / 0.8));
+  const piece = span / pieces;
+  const rail = new THREE.BoxGeometry(piece + 0.04, 0.035, 0.045);
+  const beam = new THREE.BoxGeometry(piece + 0.04, 0.09, 0.09);
+  const post = new THREE.BoxGeometry(0.05, 0.3, 0.05);
   for (const side of [-1, 1]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(span, 0.03, 0.04), wood);
-    rail.position.set(0, 0.2, (side * width) / 2);
-    rail.castShadow = rail.receiveShadow = true;
-    g.add(rail);
-    for (const end of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.05), wood);
-      post.position.set((end * (span - 0.1)) / 2, 0.1, (side * width) / 2);
-      post.castShadow = post.receiveShadow = true;
-      g.add(post);
+    const z = (side * width) / 2;
+    for (let i = 0; i < pieces; i++) {
+      const [a, b] = [-span / 2 + i * piece, -span / 2 + (i + 1) * piece];
+      const tilt = Math.atan2(y(b) - y(a), piece);
+      const mid = (y(a) + y(b)) / 2;
+      for (const [shape, lift, inset] of [[rail, 0.27, 0], [beam, -0.1, 0.08 * side]] as const) {
+        const m = new THREE.Mesh(shape, wood);
+        m.position.set((a + b) / 2, mid + lift, z - inset);
+        m.rotation.z = tilt;
+        add(m);
+      }
+    }
+    for (let i = 0; i <= pieces; i++) {
+      const along = Math.max(-span / 2 + 0.05, Math.min(span / 2 - 0.05, -span / 2 + i * piece));
+      const m = new THREE.Mesh(post, wood);
+      m.position.set(along, y(along) + 0.13, z);
+      add(m);
     }
   }
-  g.position.set(c.x, c.level + 0.12, c.y);
+  // Pairs of piers with a cross-tie, standing on the bed.
+  const pairs = Math.max(1, Math.floor(c.length / PIER_EVERY));
+  for (let i = 0; i < pairs; i++) {
+    const along = (i - (pairs - 1) / 2) * (c.length / pairs);
+    const top = y(along) - 0.08;
+    for (const side of [-1, 1]) {
+      const z = side * (width / 2 - 0.1);
+      const bed = terrainHeight(map, c.x + Math.cos(c.angle) * along - Math.sin(c.angle) * z, c.y + Math.sin(c.angle) * along + Math.cos(c.angle) * z) - c.level - PIER_FOOT;
+      const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, top - bed, 7), wood);
+      pier.position.set(along, (top + bed) / 2, z);
+      add(pier);
+    }
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, width), wood);
+    tie.position.set(along, top - 0.06, 0);
+    add(tie);
+  }
+  g.position.set(c.x, c.level, c.y);
   g.rotation.y = -c.angle;
   return g;
 }
@@ -133,15 +85,15 @@ function fordModel(c: Crossing): THREE.Group {
   const g = new THREE.Group();
   g.name = 'ford';
   const stone = mat('#8f8a80', { flat: true });
-  const geometry = new THREE.DodecahedronGeometry(0.13, 0);
+  const geometry = new THREE.DodecahedronGeometry(0.17, 0);
   const count = Math.max(3, Math.round((c.length + 0.8) / 0.4));
   for (let i = 0; i < count; i++) {
     const m = new THREE.Mesh(geometry, stone);
     // Spread along the street, a little off its line, each a different squat size.
     const k = Math.sin(i * 12.9898 + c.x * 78.233 + c.y * 37.719) * 43758.5453;
     const r = k - Math.floor(k);
-    m.position.set((i - (count - 1) / 2) * 0.4, -0.04, (r - 0.5) * 0.25);
-    m.scale.set(1.1 + r * 0.5, 0.45, 0.9 + r * 0.4);
+    m.position.set((i - (count - 1) / 2) * 0.4, -0.07, (r - 0.5) * 0.25);
+    m.scale.set(1 + r * 0.4, 0.62, 1 + r * 0.5);
     m.castShadow = m.receiveShadow = true;
     g.add(m);
   }
@@ -151,13 +103,13 @@ function fordModel(c: Crossing): THREE.Group {
 }
 
 /** Plank bridges over rivers and stepping stones across creeks, wherever a street crosses one; `update` rebuilds them when the streets change. */
-export function buildCrossings(): { group: THREE.Group; update: (map: Pick<GameMap, 'paths' | 'streams'>) => void } {
+export function buildCrossings(): { group: THREE.Group; update: (map: GameMap) => void } {
   const group = new THREE.Group();
   group.name = 'crossings';
   let key = '';
   // A path that changes is a new object (or array), so the same objects mean the same crossings.
   let seen: readonly unknown[] = [];
-  const update = (map: Pick<GameMap, 'paths' | 'streams'>) => {
+  const update = (map: GameMap) => {
     const now = [map.streams, ...map.paths.flatMap((p) => [p.points, Math.floor(p.built ?? -1)])];
     if (now.length === seen.length && now.every((p, i) => p === seen[i])) return;
     seen = now;
@@ -168,7 +120,7 @@ export function buildCrossings(): { group: THREE.Group; update: (map: Pick<GameM
     // Free what the old bridges and fords used on the graphics card (the materials are shared).
     group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
     group.clear();
-    for (const c of crossings) group.add(c.kind === 'bridge' ? bridgeModel(c) : fordModel(c));
+    for (const c of crossings) group.add(c.kind === 'bridge' ? bridgeModel(map, c) : fordModel(c));
     freeze(group);
   };
   return { group, update };

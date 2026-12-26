@@ -1,3 +1,4 @@
+import { ringRiver } from './testing/ringRiver';
 import { describe, expect, it, afterEach } from 'vitest';
 import { applyCommand } from './commands';
 import { advanceDay } from './tick';
@@ -90,6 +91,8 @@ describe('conditions', () => {
   it('tells of hidden places only while there is one to hear of', () => {
     setEventCatalogue([base({ conditions: { unheardPlace: true } })]);
     const s = fresh();
+    const far = s.places.find((p) => p.rumouredOn === undefined && p.seenOn === undefined)!;
+    ringRiver(s, far.x, far.y);
     expect(eligibleEvents(s)).toHaveLength(1);
     giveRumours(s, 99);
     // Those left cannot be walked to: nothing to pay for hearing of, even before anyone has looked for a way.

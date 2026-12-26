@@ -3,12 +3,13 @@ import { createPerlin, fractalNoise } from './perlin';
 import { createRng } from './rng';
 import { distanceToPolygon, obbPointDistance, polygonArea } from './geom';
 import type { GameMap, Pad, Region, Stream } from './map';
+import { carve, outerHillShare, waterSurfaceAt } from './channel';
+import { landJoins } from './landmass';
 import { blobPolygon } from './regions';
 import { streamDistance } from './streams';
 import type { Rect } from './villagePlan';
 import { distanceToWater, nearRegion } from './world';
 import {
-  carvedHeight,
   cellsInside,
   clearingDistance,
   copseRoom,
@@ -19,8 +20,8 @@ import {
   placeLake,
   rollWaterPlan,
   type WaterPlan,
-  STREAM_REACH,
   streamField,
+  valleyHeight,
   type LakeOptions,
   type LakeSite,
 } from './water';
@@ -109,8 +110,18 @@ export function terrainHeight(map: GameMap, x: number, z: number): number {
   return h;
 }
 
-/** The land before any building pad levels it. */
+/** The height of what is seen at a point: the land, or the water's surface where there is water over it. */
+export function surfaceHeight(map: GameMap, x: number, z: number): number {
+  return waterSurfaceAt(map, x, z) ?? terrainHeight(map, x, z);
+}
+
+/** The land before any building pad levels it, with the beds and banks of the water cut into it. */
 export function naturalHeight(map: GameMap, x: number, z: number): number {
+  return carve(map, x, z, uncutHeight(map, x, z));
+}
+
+/** The land without the water's channels: the height lattice inside the map, and the hills beyond it. */
+function uncutHeight(map: GameMap, x: number, z: number): number {
   const inside = insideHeight(map, x, z);
   const dx = Math.max(0, -x, x - map.width);
   const dz = Math.max(0, -z, z - map.height);
@@ -122,7 +133,8 @@ export function naturalHeight(map: GameMap, x: number, z: number): number {
   const O = M.terrain.outer;
   const hills = fractalNoise(noise, x * O.noiseScale, z * O.noiseScale, 4) * 0.5 + 0.5;
   const ramp = Math.min(1, dist / O.reach);
-  return inside + ramp * ramp * (1 + hills * O.hillHeight) * (map.hills ?? 1) + dist * O.slope;
+  // Where a river comes in or leaves, the hills open into a valley for it.
+  return inside + (ramp * ramp * (1 + hills * O.hillHeight) * (map.hills ?? 1) + dist * O.slope) * outerHillShare(map, x, z);
 }
 
 /** The 4-connected part of the sampling lattice cells `cells` that contains `start`. */
@@ -398,7 +410,6 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
   };
 
   const clearingGap = (x: number, y: number) => clearingDistance(C, x + 0.5, y + 0.5) < 1.5;
-  const VWH = VW * (H + 1);
   const lakeFadeOf = (poly: [number, number][] | undefined, i: number) => (poly ? smoothstep(nearPolygon(poly, i % VW, Math.floor(i / VW), M.hills.lakeGap) / M.hills.lakeGap) : 1);
 
   // The water's roll comes first and has a random stream of its own, so the forest and outer hills are drawn as before.
@@ -420,7 +431,7 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
   });
   let lake: LakeSite | null = plan.lakeClass > 0 ? (placeLake(waterRng, lakeOptions([]), plan.lakeClass) ?? fallbackLake(lakeOptions([]))) : null;
 
-  // The lake lies in a hollow: its water level is the lowest ground near it, its shore sits at that level and its bed below.
+  // The lake lies in a hollow: its water level is a little below the lowest ground near it, and its bed is cut from there (`channel.ts`).
   // The hills fade out toward the lake, so none of them is cut through by its shore.
   const lakeGround = (poly: [number, number][] | undefined): { ground: number[]; level: number | undefined } => {
     const ground = heights.map((h, i) => round3(h + hillField[i] * lakeFadeOf(poly, i)));
@@ -428,6 +439,7 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
     if (poly) {
       level = Infinity;
       for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) if (nearPolygon(poly, x, y, 3) < 3) level = Math.min(level, ground[y * VW + x]);
+      level = round3(level - M.streams.channel.incision.lake);
     }
     return { ground, level };
   };
@@ -476,7 +488,10 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
   // Meadow along the shore, for reed beds and the fishers' path.
   const shore = ring(lake?.cells ?? [], M.pond.shoreWidth, W);
 
-  // The clay pit: on its own, off the clearing, the shore and the streams.
+  // The clay pit: on its own, off the clearing, the shore and the streams, and on the village's side of any river: houses need
+  // clay from the start, before there is a bridge.
+  const watered = { width: W, height: H, streams, regions: pondPolygon ? [{ kind: 'pond' as const, points: pondPolygon }] : [] } as unknown as GameMap;
+  const farBank = (x: number, y: number) => !landJoins(watered, [], [C.x + C.w / 2, C.y + C.h / 2], [x + 0.5, y + 0.5]);
   const nearStream = (x: number, y: number, r: number) => streams.some((st) => streamDistance(st, x + 0.5, y + 0.5, r) < r);
   const { polygon: clayPolygon } = placeBlob(
     rng,
@@ -484,38 +499,26 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
     H,
     M.clay,
     createPerlin(seed ^ 0xc1a7),
-    (x, y) => clearingGap(x, y) || shore.has(y * W + x) || pondCells.has(y * W + x) || nearStream(x, y, M.streams.clayGap),
-    { margin: 1, minArea: M.clay.minArea, core: 2, mustAvoid: (x, y) => clearingGap(x, y) || pondCells.has(y * W + x) || nearStream(x, y, 0.5) },
+    (x, y) => clearingGap(x, y) || shore.has(y * W + x) || pondCells.has(y * W + x) || nearStream(x, y, M.streams.clayGap) || farBank(x, y),
+    { margin: 1, minArea: M.clay.minArea, core: 2, mustAvoid: (x, y) => clearingGap(x, y) || pondCells.has(y * W + x) || nearStream(x, y, 0.5) || farBank(x, y) },
   );
 
   // How wooded the map is, from a bare plain with a copse to thick woods; `forestCells` plants it.
   const [coverLo, coverHi] = style.coverRange ?? [0, 1];
   const forestCover = round3(within([within([M.forest.minCover, M.forest.maxCover], coverLo), within([M.forest.minCover, M.forest.maxCover], coverHi)], rng()));
 
-  // The hills keep clear of the streams too, and the streams cut their channels.
-  const field = streamField(streams, W, H, STREAM_REACH);
-  for (let i = 0; i < VWH; i++) heights[i] = round3(heights[i] + hillField[i] * lakeFadeOf(pondPolygon, i) * (streams.length ? hillClearance(field, i) : 1));
-  if (pondPolygon && waterLevel !== undefined) {
-    const level = waterLevel;
-    for (let y = 0; y <= H; y++)
-      for (let x = 0; x <= W; x++) {
-        const d = nearPolygon(pondPolygon, x, y, 1);
-        const i = y * VW + x;
-        // Dry land within a unit of the shore falls to the water's level; inside, the bed deepens away from it.
-        // The village clearing stays level whatever the lake does near it.
-        if (d >= 1 || clearingDistance(C, x, y) <= 0) continue;
-        heights[i] = round3(d > 0 ? lerp(heights[i], level, 1 - d) : level - M.pond.depth * smoothstep(-d));
-      }
-  }
-  if (streams.length)
-    for (let y = 0; y <= H; y++)
-      for (let x = 0; x <= W; x++) {
-        const i = y * VW + x;
-        if (field.rel[i] >= M.streams.bankWidth || clearingDistance(C, x, y) <= 0) continue;
-        // The mouth runs into the lake without a step.
-        if (pondPolygon && nearPolygon(pondPolygon, x, y, 0) <= 0) continue;
-        heights[i] = round3(carvedHeight(field, i, heights[i]));
-      }
+  // The hills keep clear of the streams too, and the land falls to the water in a valley. The channel itself is finer than this
+  // lattice: `carve` in `channel.ts` cuts it whenever a height is asked for.
+  const field = streamField(streams, W, H);
+  for (let y = 0; y <= H; y++)
+    for (let x = 0; x <= W; x++) {
+      const i = y * VW + x;
+      const land = heights[i] + hillField[i] * lakeFadeOf(pondPolygon, i) * (streams.length ? hillClearance(field, i) : 1);
+      let low = valleyHeight(land, field.level[i], field.rel[i]);
+      if (pondPolygon && waterLevel !== undefined) low = Math.min(low, valleyHeight(land, waterLevel, nearPolygon(pondPolygon, x, y, M.streams.channel.valleyReach)));
+      // The village clearing stays level whatever the water does near it.
+      heights[i] = round3(lerp(land, low, smoothstep(clearingDistance(C, x, y) / M.streams.clearingGap)));
+    }
 
   return {
     regions: [...(pondPolygon ? [{ kind: 'pond' as const, points: pondPolygon }] : []), { kind: 'clay' as const, points: clayPolygon }],

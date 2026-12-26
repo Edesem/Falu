@@ -7,7 +7,7 @@ import balance from '../sim/balance.json';
 import { emptyDraft, eraseDraft, type PathDraft } from '../sim/pathBrush';
 import type { Pt } from '../sim/spline';
 import type { GameState } from '../sim/state';
-import { terrainHeight } from '../sim/terrain';
+import { surfaceHeight } from '../sim/terrain';
 import { markOverlay } from './aoLayer';
 import { PathStroke } from './pathInput';
 import { draftRibbons, paintStroke, previewStroke, type BrushRibbon } from './pathPreview';
@@ -57,7 +57,7 @@ export function createPathBrushView() {
   let moves = 0;
 
   function shape(target: THREE.Mesh, state: GameState, samples: Pt[], width: number, soft: number, colourAt: THREE.Color, blockedFrom: number | null, opacity: number, lift: number) {
-    const g = ribbonGeometry(samples, width, soft, (x, y) => terrainHeight(state.map, x, y), lift, blockedFrom ?? undefined);
+    const g = ribbonGeometry(samples, width, soft, (x, y) => surfaceHeight(state.map, x, y), lift, blockedFrom ?? undefined);
     const colours = new Float32Array(g.alpha.length * 4);
     g.alpha.forEach((a, i) => {
       const c = g.colorMix[i] ? RED : colourAt;

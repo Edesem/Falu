@@ -5,7 +5,7 @@ import type { GameMap, Path } from '../sim/map';
 import { pathSamples, pointAtLength } from '../sim/paths';
 import { markOverlay } from './aoLayer';
 import { ribbonGeometry } from './pathRibbon';
-import { terrainHeight } from '../sim/terrain';
+import { surfaceHeight } from '../sim/terrain';
 
 const P = balance.paths;
 
@@ -38,7 +38,7 @@ export function buildPlannedPaths(): { group: THREE.Group; update: (map: GameMap
     group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
     group.clear();
     for (const path of planned) {
-      const g = ribbonGeometry(unlaidSamples(path), path.width, P.softEdge, (x, y) => terrainHeight(map, x, y), 0.02);
+      const g = ribbonGeometry(unlaidSamples(path), path.width, P.softEdge, (x, y) => surfaceHeight(map, x, y), 0.02);
       const colours = new Float32Array(g.alpha.length * 4);
       g.alpha.forEach((a, i) => colours.set([colour.r, colour.g, colour.b, a * 0.45], i * 4));
       const geometry = new THREE.BufferGeometry();

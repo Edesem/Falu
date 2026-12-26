@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { landJoins } from './landmass';
 import { MinHeap } from './heap';
 import { roadRoute, routeCost } from './roads';
 import { closestOnSegment, obbCorners, pointInObb, type Pt } from './geom';
@@ -243,7 +244,7 @@ function streetsSignature(map: GameMap): string {
 
 /** Streets that run through a stream, found once per map and kept until the map's streets or streams change. */
 const crossingCache = new WeakMap<GameMap, { sig: string; list: Crossing[] }>();
-function crossingsOf(map: GameMap): Crossing[] {
+export function crossingsOf(map: GameMap): Crossing[] {
   if (!(map.streams ?? []).length || !map.paths.length) return [];
   const sig = `${streetsSignature(map)}:${map.streams!.length}:${map.paths.map((p) => Math.floor(p.built ?? -1)).join()}`;
   let c = crossingCache.get(map);
@@ -477,7 +478,7 @@ function search(world: PathWorld, from: Pt, to: Pt, bound: number, meter: { left
 export function findPath(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp: boolean }, checks = MAX_CHECKS): Pt[] | null {
   const { map } = world;
   const onMap = (p: Pt) => p[0] >= 0 && p[1] >= 0 && p[0] <= map.width && p[1] <= map.height;
-  if (!onMap(from) || !onMap(to)) return null;
+  if (!onMap(from) || !onMap(to) || !landJoins(map, crossingsOf(map), from, to)) return null;
   const direct = Math.hypot(to[0] - from[0], to[1] - from[1]);
   // First look only for a walk close to the straight line, and only at things near it: a walk that short cannot be beaten by
   // anything outside that area, so it is the shortest. If there is none, allow longer walks and look wider, up to the whole map.
@@ -499,7 +500,7 @@ export function findPath(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp: bo
  */
 export function findPathWithin(world: PathWorld, from: Pt, to: Pt, longest: number): Pt[] | null {
   const onMap = (p: Pt) => p[0] >= 0 && p[1] >= 0 && p[0] <= world.map.width && p[1] <= world.map.height;
-  return onMap(from) && onMap(to) ? search(world, from, to, longest, { left: MAX_CHECKS }) : null;
+  return onMap(from) && onMap(to) && landJoins(world.map, crossingsOf(world.map), from, to) ? search(world, from, to, longest, { left: MAX_CHECKS }) : null;
 }
 
 /**

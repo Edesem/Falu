@@ -2,6 +2,7 @@ import type { Aabb } from './geom';
 import balance from './balance.json';
 import type { GameMap } from './map';
 import type { GameState } from './state';
+import { nearestOnStream, streamDistance } from './streams';
 
 /**
  * Fog of war. The map is generated whole, but the player sees only what villagers have walked near.
@@ -81,6 +82,17 @@ export function reveal(state: Pick<GameState, 'map' | 'explored'>, x: number, y:
       state.explored[i] = 1;
       changed = true;
     }
+  return changed;
+}
+
+/** What someone standing at a point sees: the ground round them and, beside a river or creek, over the water to the other bank. */
+export function lookRound(state: Pick<GameState, 'map' | 'explored'>, x: number, y: number): boolean {
+  let changed = reveal(state, x, y, F.sightRadius);
+  for (const s of state.map.streams ?? []) {
+    if (streamDistance(s, x, y, F.sightRadius) >= F.sightRadius) continue;
+    const { point, half } = nearestOnStream(s, x, y);
+    if (reveal(state, point[0], point[1], half + F.farBank)) changed = true;
+  }
   return changed;
 }
 

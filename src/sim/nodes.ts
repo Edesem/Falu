@@ -210,7 +210,7 @@ export function addSheep(map: GameMap, seed: number, nodes: GameNode[], obstacle
   const others = nodes.filter((n) => n.kind !== 'tree');
   // One flock: the first sheep picks the meadow, the rest settle within `flockRadius` of it. A cramped meadow tries another.
   let best: GameNode[] = [];
-  for (let attempt = 0; attempt < 16 && best.length < count; attempt++) {
+  for (let attempt = 0; attempt < 40 && best.length < count; attempt++) {
     const flock: GameNode[] = [];
     let home: [number, number] | undefined;
     for (let tries = 0; flock.length < count && tries < 200; tries++) {

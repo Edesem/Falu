@@ -1,6 +1,8 @@
+import balance from './balance.json';
 import type { GameMap } from './map';
 import { laidSamples } from './paths';
 import { nearestOnStream, segmentCrossesStream, streamDistance } from './streams';
+import { terrainHeight } from './terrain';
 
 /** Where a street crosses a river (a plank bridge) or a creek (stepping stones in a ford). */
 export interface Crossing {
@@ -56,4 +58,40 @@ export function pathCrossings(map: Pick<GameMap, 'paths' | 'streams'>): Crossing
     }
   }
   return out;
+}
+
+const D = balance.paths.deck;
+
+/** How long a bridge or ford is from end to end: it reaches past the water on to both banks. */
+export const deckSpan = (c: Crossing) => c.length + 2 * (c.kind === 'bridge' ? D.over : 0);
+
+/**
+ * The height of what is walked on, by how far along a crossing from its middle. A bridge springs from the ground at
+ * both its ends and arches clear of the water; a ford's stones just show above it.
+ */
+export function deckProfile(map: GameMap, c: Crossing): (along: number) => number {
+  if (c.kind === 'ford') return () => c.level + D.ford;
+  const half = deckSpan(c) / 2;
+  const ground = (side: number) => terrainHeight(map, c.x + Math.cos(c.angle) * half * side, c.y + Math.sin(c.angle) * half * side);
+  const [from, to] = [ground(-1), ground(1)];
+  const rise = Math.max(D.arch, c.level + D.clear - (from + to) / 2);
+  return (along) => {
+    const t = Math.min(1, Math.max(0, along / (2 * half) + 0.5));
+    return from + (to - from) * t + rise * 4 * t * (1 - t) + D.thick;
+  };
+}
+
+/** The height someone stands at: the ground, or the deck of a bridge or the stones of a ford over it. `crossings` are the map's (see `crossingsOf`). */
+export function standHeight(map: GameMap, crossings: readonly Crossing[], x: number, y: number): number {
+  let h = terrainHeight(map, x, y);
+  for (const c of crossings) {
+    const dx = x - c.x;
+    const dy = y - c.y;
+    const half = deckSpan(c) / 2;
+    if (Math.abs(dx) > half + c.pathWidth || Math.abs(dy) > half + c.pathWidth) continue;
+    const along = dx * Math.cos(c.angle) + dy * Math.sin(c.angle);
+    const across = -dx * Math.sin(c.angle) + dy * Math.cos(c.angle);
+    if (Math.abs(along) <= half && Math.abs(across) <= c.pathWidth / 2 + D.side) h = Math.max(h, deckProfile(map, c)(along));
+  }
+  return h;
 }

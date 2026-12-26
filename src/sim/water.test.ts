@@ -115,6 +115,40 @@ describe('rivers and creeks', () => {
       }
   });
 
+  it('are big: a river takes a bridge to cross, a creek more than a stride', () => {
+    const wide = (kind: Stream['kind']) => maps.flatMap((m) => streamsOf(m).filter((s) => s.kind === kind).flatMap((s) => s.widths));
+    expect(Math.min(...wide('river'))).toBeGreaterThan(2.5);
+    expect(Math.max(...wide('river'))).toBeGreaterThan(5.5);
+    expect(Math.min(...wide('creek'))).toBeGreaterThan(0.9);
+  });
+
+  it('wind like a worm: always turning, never sharply', () => {
+    let winding = 0;
+    let rivers = 0;
+    for (const m of maps)
+      for (const s of streamsOf(m)) {
+        let length = 0;
+        for (let i = 1; i < s.points.length; i++) {
+          const [a, b] = [s.points[i - 1], s.points[i]];
+          length += Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const c = s.points[i + 1];
+          if (!c) continue;
+          const turn = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]);
+          expect(Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)))).toBeLessThan(0.6);
+        }
+        if (s.kind !== 'river') continue;
+        rivers++;
+        if (length > Math.hypot(end(s)[0] - start(s)[0], end(s)[1] - start(s)[1]) * 1.05) winding++;
+      }
+    expect(winding).toBeGreaterThan(rivers * 0.6);
+  });
+
+  it('cut many a map in two: most rivers leave no dry way round from one bank to the other', () => {
+    const across = maps.filter((m) => streamsOf(m).some((s) => s.kind === 'river' && atEdge(m, start(s)) && atEdge(m, end(s)))).length;
+    const rivers = maps.filter((m) => streamsOf(m).some((s) => s.kind === 'river')).length;
+    expect(across).toBeGreaterThan(rivers * 0.4);
+  });
+
   it('never run uphill: levels do not rise from the source to the mouth', () => {
     for (const m of maps)
       for (const s of streamsOf(m)) for (let i = 1; i < s.levels.length; i++) expect(s.levels[i]).toBeLessThanOrEqual(s.levels[i - 1]);

@@ -3,7 +3,7 @@
  * a drawing would do without doing it, so the preview and the command always agree.
  */
 import balance from './balance.json';
-import { canAfford, cancelSite, clearBareBushes, reedWaterProblem, restoreCleared, shapeSiteProblem } from './building';
+import { canAfford, cancelSite, clearBareBushes, cutOffProblem, reedWaterProblem, restoreCleared, shapeSiteProblem } from './building';
 import { fieldArea, fieldBuildPoints, fieldMoving, fieldPaid, fieldPlaces, fieldPrice, plotPlaces } from './fields';
 import { boxRound, cutShape, edgeGap, furrowDirection, ringsOf, isDrawn, joinShapes, placesFor, DRAWN_JOBS, DRAWN_NAMES, standardArea, shapeArea, shapeProblem, tidyShape, type Shape } from './fieldShape';
 import { obbCorners, type Obb, type Pt } from './geom';
@@ -91,7 +91,7 @@ export function planField(state: GameState, points: readonly Pt[], kind: DrawnKi
   }
   for (const p of pieces) {
     // A reed bed grows from the water, or from a bed already there.
-    const problem = shapeSiteProblem(state, p.rings, kind) ?? (kind === 'reedBed' && !fields.some((b) => touches(p.rings, b)) ? reedWaterProblem(state, p.rings) : null);
+    const problem = shapeSiteProblem(state, p.rings, kind) ?? (kind === 'reedBed' && !fields.some((b) => touches(p.rings, b)) ? reedWaterProblem(state, p.rings) : null) ?? cutOffProblem(state, p.rings[0][0][0], p.rings[0][0][1]);
     if (problem) return { problem };
   }
   const cost: Partial<Resources> = {};

@@ -40,7 +40,11 @@ export interface SeasonLook {
    * The lake: body colour (ice in winter), foam colour and amount along the shore, how much the sky shows by
    * Fresnel, ripple slope, roughness and opacity.
    */
-  water: { color: string; foam: string; foamAmount: number; skyMix: number; ripple: number; roughness: number; opacity: number };
+  /**
+   * `color` is what deep water scatters back, `bed` the stones and mud under it, `absorb` how fast the water swallows red, green and
+   * blue light on its way through (per unit), `caustics` how brightly the sun's net of light plays on the bed.
+   */
+  water: { color: string; bed: string; absorb: [number, number, number]; caustics: number; foam: string; foamAmount: number; skyMix: number; ripple: number; roughness: number; opacity: number };
 }
 
 /** Scene fog (a world-unit range): it starts well out so the mid-ground stays crisp; the post haze does the aerial tint. */
@@ -59,7 +63,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     rim: 0.55,
     ao: { radius: 1.2, thickness: 1, intensity: 0.8 },
     grass: { root: [0.18, 0.34, 0.14], tip: [0.72, 1.05, 0.42], glow: 0.9 },
-    water: { color: '#3d7aa6', foam: '#eef3ec', foamAmount: 0.75, skyMix: 0.6, ripple: 0.14, roughness: 0.14, opacity: 0.9 },
+    water: { color: '#33747c', bed: '#83755a', absorb: [2.1, 0.85, 0.7], caustics: 0.9, foam: '#eef3ec', foamAmount: 0.75, skyMix: 0.5, ripple: 0.16, roughness: 0.14, opacity: 0.98 },
   },
   summer: {
     meadow: '#94a954', meadowDark: '#6f8a40', meadowDry: '#bdb469', forestFloor: '#40522d', clay: '#c19256', street: '#b89d78',
@@ -73,7 +77,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     rim: 0.6,
     ao: { radius: 1.2, thickness: 1, intensity: 0.82 },
     grass: { root: [0.16, 0.32, 0.12], tip: [0.7, 1.05, 0.38], glow: 1.0 },
-    water: { color: '#3a77a0', foam: '#f2f3ea', foamAmount: 0.7, skyMix: 0.6, ripple: 0.12, roughness: 0.14, opacity: 0.9 },
+    water: { color: '#2f7078', bed: '#8a7b5c', absorb: [1.9, 0.75, 0.65], caustics: 0.95, foam: '#f2f3ea', foamAmount: 0.7, skyMix: 0.5, ripple: 0.14, roughness: 0.14, opacity: 0.98 },
   },
   autumn: {
     meadow: '#aeb06a', meadowDark: '#8c9050', meadowDry: '#b8a66a', forestFloor: '#634a2c', clay: '#b4834f', street: '#a89070',
@@ -87,7 +91,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     rim: 0.7,
     ao: { radius: 1.2, thickness: 1, intensity: 0.84 },
     grass: { root: [0.4, 0.38, 0.28], tip: [1.24, 1.1, 0.82], glow: 1.1 },
-    water: { color: '#4a7090', foam: '#ece6da', foamAmount: 0.85, skyMix: 0.55, ripple: 0.17, roughness: 0.16, opacity: 0.9 },
+    water: { color: '#426a70', bed: '#776548', absorb: [2.1, 1.1, 1.1], caustics: 0.6, foam: '#ece6da', foamAmount: 0.85, skyMix: 0.5, ripple: 0.19, roughness: 0.16, opacity: 0.98 },
   },
   winter: {
     meadow: '#eef3f6', meadowDark: '#d4dfe7', meadowDry: '#e4eaee', forestFloor: '#dfe6ea', clay: '#e7e2dc', street: '#b8b0a6',
@@ -101,7 +105,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     rim: 0.45,
     ao: { radius: 1.1, thickness: 1, intensity: 0.7 },
     grass: { root: [0.6, 0.56, 0.5], tip: [1.08, 1.04, 0.96], glow: 0.6 },
-    water: { color: '#9fc3d8', foam: '#ffffff', foamAmount: 0, skyMix: 0.35, ripple: 0, roughness: 0.15, opacity: 0.97 },
+    water: { color: '#9fc3d8', bed: '#8a8f92', absorb: [2.2, 1.0, 0.8], caustics: 0, foam: '#ffffff', foamAmount: 0, skyMix: 0.35, ripple: 0, roughness: 0.15, opacity: 1 },
   },
 };
 

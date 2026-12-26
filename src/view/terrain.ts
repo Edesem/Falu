@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import { watersNear } from '../sim/channel';
+import { standHeight } from '../sim/crossings';
 import type { GameMap } from '../sim/map';
+import { crossingsOf } from '../sim/pathfinding';
 import { terrainHeight } from '../sim/terrain';
 import { freeze, refreeze } from './staticMatrix';
 
@@ -55,8 +58,14 @@ export function footingHeight(map: GameMap, x: number, z: number, radius = TRUNK
   return low;
 }
 
-/** Stands an object on the land under its x and z, `lift` above it. A frozen object's matrices follow. */
+/** How near the water the ends of a bridge can lie: further off there is only the ground to stand on. */
+const DECK_REACH = 1.2;
+
+/** Stands an object on the land under its x and z (or on the bridge or ford there), `lift` above it. A frozen object's matrices follow. */
 export function seat(map: GameMap, obj: THREE.Object3D, lift = 0): void {
-  obj.position.y = terrainHeight(map, obj.position.x, obj.position.z) + lift;
+  const { x, z } = obj.position;
+  // Looked up for everyone, every frame: the bridges only matter beside a stream.
+  const byStream = !!map.streams?.length && map.paths.length > 0 && watersNear(map, x, z, DECK_REACH).some((w) => w.on);
+  obj.position.y = (byStream ? standHeight(map, crossingsOf(map), x, z) : terrainHeight(map, x, z)) + lift;
   refreeze(obj);
 }

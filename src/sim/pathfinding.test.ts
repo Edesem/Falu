@@ -360,6 +360,14 @@ describe('findPath says when it gave up rather than found no way', () => {
     expect(info.gaveUp).toBe(true);
   });
 
+  it('knows without searching that a river with no bridge cannot be got over', () => {
+    const river: GameMap['streams'] = [{ kind: 'river', points: [[20, 0], [20, 20], [20, 40]], widths: [3, 3, 3], levels: [0, 0, 0] }];
+    const w = meadow({ buildings: [house(10, 20)] }, { streams: river });
+    const info = { gaveUp: false };
+    expect(findPath(w, [5, 20], [35, 20], info, 1)).toBeNull();
+    expect(info.gaveUp).toBe(false);
+  });
+
   it('does not say so when there really is no way', () => {
     const w = meadow({ buildings: [house(20, 17, 8, 1), house(20, 23, 8, 1), house(16.5, 20, 1, 7), house(23.5, 20, 1, 7)] });
     const info = { gaveUp: false };
