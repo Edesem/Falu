@@ -1,12 +1,13 @@
 /**
- * The field tool's drawing before it is done: its corners, snapping, the dragged rectangle and the words under it. Plain
+ * The drawing of a field, vineyard, orchard or reed bed before it is done: its corners, snapping, the dragged rectangle and the words under it. Plain
  * values, so the view and the bar over the dock share one drawing and it can be tested without either.
  */
 import balance from '../sim/balance.json';
 import { canAfford } from '../sim/building';
 import type { Command } from '../sim/commands';
 import { fieldArea } from '../sim/fields';
-import { edgesOf, ringsOf } from '../sim/fieldShape';
+import { DRAWN_JOBS, DRAWN_NAMES, edgesOf, isDrawn, ringsOf } from '../sim/fieldShape';
+import type { DrawnKind } from '../sim/map';
 import { planCut, planField } from '../sim/fieldWork';
 import type { Pt } from '../sim/geom';
 import { pathSamples } from '../sim/paths';
@@ -21,6 +22,8 @@ const ALIGN_REACH = 2;
 
 export interface FieldTool {
   type: 'field';
+  /** What is being drawn. */
+  kind: DrawnKind;
   mode: 'add' | 'cut';
   /** The corners set so far. */
   points: Pt[];
@@ -28,7 +31,7 @@ export interface FieldTool {
   hover?: Pt[];
 }
 
-export const fieldTool = (mode: 'add' | 'cut' = 'add'): FieldTool => ({ type: 'field', mode, points: [] });
+export const fieldTool = (mode: 'add' | 'cut' = 'add', kind: DrawnKind = 'field'): FieldTool => ({ type: 'field', kind, mode, points: [] });
 
 /** The outline to show and to judge. */
 export const draftOutline = (tool: FieldTool): Pt[] => tool.hover ?? tool.points;
@@ -47,7 +50,7 @@ export const undoCorner = (points: Pt[]): Pt[] => points.slice(0, -1);
 
 /** What Esc leaves: the tool with its drawing dropped, or nothing when there was no drawing. */
 export function stepBack(tool: FieldTool): FieldTool | null {
-  return tool.points.length || tool.hover ? fieldTool(tool.mode) : null;
+  return tool.points.length || tool.hover ? fieldTool(tool.mode, tool.kind) : null;
 }
 
 /** The tool showing the corner under the pointer. */
@@ -73,7 +76,7 @@ export function fieldKey(key: string, { dialog, inBar }: { dialog: boolean; inBa
   return act && (dialog || (inBar && act !== 'back')) ? 'leave' : act;
 }
 
-const fieldsOf = (s: GameState) => s.buildings.filter((b) => b.kind === 'field');
+const drawnOf = (s: GameState) => s.buildings.filter((b) => isDrawn(b.kind));
 
 /** The nearest point to `p` on a segment. */
 function onSegment(p: Pt, a: Pt, b: Pt): Pt {
@@ -83,7 +86,7 @@ function onSegment(p: Pt, a: Pt, b: Pt): Pt {
   return [a[0] + dx * t, a[1] + dy * t];
 }
 
-/** A point moved onto a field's corner, or failing that its edge, when it is near one. */
+/** A point moved onto a drawn plot's corner, or failing that its edge, when it is near one. */
 export function snapPoint(s: GameState, p: Pt): { point: Pt; snapped: boolean } {
   let best: Pt | undefined;
   let far = F.snap;
@@ -91,7 +94,7 @@ export function snapPoint(s: GameState, p: Pt): { point: Pt; snapped: boolean } 
     const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
     if (d <= far) [best, far] = [q, d];
   };
-  const fields = fieldsOf(s).map(ringsOf);
+  const fields = drawnOf(s).map(ringsOf);
   for (const rings of fields) for (const ring of rings) ring.forEach(take);
   if (!best) for (const rings of fields) for (const [a, b] of edgesOf(rings)) take(onSegment(p, a, b));
   return best ? { point: best, snapped: true } : { point: p, snapped: false };
@@ -106,7 +109,7 @@ export function dragRectangle(s: GameState, from: Pt, to: Pt): Pt[] {
     const d = Math.hypot(q[0] - from[0], q[1] - from[1]);
     if (d < far && !near(a, b, 0.05)) [angle, far] = [Math.atan2(b[1] - a[1], b[0] - a[0]), d];
   };
-  for (const b of fieldsOf(s)) for (const [a, c] of edgesOf(ringsOf(b))) consider(a, c);
+  for (const b of drawnOf(s)) for (const [a, c] of edgesOf(ringsOf(b))) consider(a, c);
   for (const path of s.map.paths) {
     const line = pathSamples(path);
     for (let i = 0; i + 1 < line.length; i++) consider(line[i], line[i + 1]);
@@ -121,7 +124,8 @@ export function dragRectangle(s: GameState, from: Pt, to: Pt): Pt[] {
 }
 
 const metres = (area: number) => Math.round(area * 25);
-const farmers = (n: number) => `${n} ${n === 1 ? 'farmer' : 'farmers'}`;
+const WORKERS = { farmer: ['farmer', 'farmers'], vintner: ['vintner', 'vintners'], fruitGrower: ['fruit grower', 'fruit growers'], reedCutter: ['reed cutter', 'reed cutters'] } as const;
+export const workersText = (kind: DrawnKind, n: number): string => `${n} ${WORKERS[DRAWN_JOBS[kind]][n === 1 ? 0 : 1]}`;
 const given = (r: Partial<Resources>) => (RESOURCES.some((k) => r[k]) ? fmtCost(r) : 'nothing');
 
 /** What the drawing would do, in a line, and whether it can be done. */
@@ -131,24 +135,29 @@ export function draftReadout(s: GameState, tool: FieldTool): { ok: boolean; text
     return { ok: false, text: tool.mode === 'add' ? 'Set the corners, or drag out a rectangle' : 'Draw round the part to cut away' };
   }
   if (tool.mode === 'cut') {
-    const plan = planCut(s, points);
+    const plan = planCut(s, points, tool.kind);
     if ('problem' in plan) return { ok: false, text: plan.problem };
-    const lost = plan.idle ? ` · ${farmers(plan.idle)} will have no field` : '';
+    const lost = plan.idle ? ` · ${workersText(tool.kind, plan.idle)} will have no ${DRAWN_NAMES[tool.kind]}` : '';
     return { ok: true, text: `Removes ${metres(plan.area)} m² · gives back ${given(plan.refund)}${lost}` };
   }
-  const plan = planField(s, points);
+  const plan = planField(s, points, tool.kind);
   if ('problem' in plan) return { ok: false, text: plan.problem };
   if (!canAfford(s, plan.cost)) return { ok: false, text: `Not enough materials: needs ${fmtCost(plan.cost)}` };
   const { area, places } = plan.total;
-  const text = plan.joins
-    ? `Adds ${metres(plan.area)} m² · field becomes ${metres(area)} m², ${farmers(places)} · ${fmtCost(plan.cost)}`
-    : `${metres(area)} m² · ${farmers(places)} · ${fmtCost(plan.cost)}`;
+  const workers = workersText(tool.kind, places);
+  // New vines and trees join old ones only once they have grown.
+  const planting = tool.kind === 'vineyard' || tool.kind === 'orchard';
+  const text = !plan.joins
+    ? `${metres(area)} m² · ${workers} · ${fmtCost(plan.cost)}`
+    : planting
+      ? `Adds ${metres(plan.area)} m² of young ${tool.kind === 'vineyard' ? 'vines' : 'trees'} · ${metres(area)} m² in all once they join · ${fmtCost(plan.cost)}`
+      : `Adds ${metres(plan.area)} m² · ${DRAWN_NAMES[tool.kind]} becomes ${metres(area)} m², ${workers} · ${fmtCost(plan.cost)}`;
   return { ok: true, text };
 }
 
 /** Carries a finished outline out. Returns why it was refused, or what there is to say about it. */
-export function finishDraft(game: { state: GameState; dispatch: (cmd: Command) => string | null }, mode: FieldTool['mode'], points: Pt[]): string | null {
-  return game.dispatch({ type: mode === 'add' ? 'drawField' : 'cutField', points });
+export function finishDraft(game: { state: GameState; dispatch: (cmd: Command) => string | null }, { mode, kind }: FieldTool, points: Pt[]): string | null {
+  return game.dispatch({ type: mode === 'add' ? 'drawField' : 'cutField', kind, points });
 }
 
 /** The ground a field has, in m². */

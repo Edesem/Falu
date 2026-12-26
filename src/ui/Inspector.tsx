@@ -29,9 +29,11 @@ import { TowerCard } from './TowerCard';
 import { isChurch } from '../sim/churches';
 import { PixelSelect } from './PixelSelect';
 import { useUi } from './uiState';
-import { AREA_PER_FARMER, fieldArea, fieldPlaces } from '../sim/fields';
+import { fieldArea, fieldPlaces } from '../sim/fields';
+import { areaPerWorker, DRAWN_JOBS, DRAWN_NAMES, isDrawn } from '../sim/fieldShape';
+import type { DrawnKind } from '../sim/map';
 import { sharedPlace } from '../sim/workShare';
-import { fieldMetres, fieldTool } from '../view/fieldDraft';
+import { fieldMetres, fieldTool, workersText } from '../view/fieldDraft';
 import { useGame } from './useGame';
 
 const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes', outcrop: 'rock outcrops', sheep: 'sheep' } as const;
@@ -247,8 +249,8 @@ export function Inspector() {
       {b.done && b.kind === 'saltWorks' && <p>Salt in store saves half of the food that would spoil, and is used up doing it</p>}
       {b.done && b.kind === 'pressHouse' && <p>The vintners' grapes are pressed here: without it there is no wine</p>}
       {b.done && <Intermediates state={state} kind={b.kind} />}
-      {b.kind === 'field' && <FieldCard state={state} field={b} />}
-      {b.done && b.kind !== 'house' && b.kind !== 'field' && (
+      {isDrawn(b.kind) && <FieldCard state={state} field={b} kind={b.kind} />}
+      {b.done && b.kind !== 'house' && !isDrawn(b.kind) && (
         <p>
           <button className="small" onClick={() => notify(game.dispatch({ type: 'rotateBuilding', buildingId: b.id, steps: -1 }))}>
             Turn left
@@ -258,7 +260,7 @@ export function Inspector() {
           </button>
         </p>
       )}
-      {b.done && !BUILDING_SPECS[b.kind].founding && b.kind !== 'field' && (
+      {b.done && !BUILDING_SPECS[b.kind].founding && !isDrawn(b.kind) && (
         <p>
           <button
             className="small"
@@ -303,17 +305,21 @@ export function Inspector() {
   );
 }
 
-/** A field's size, the farmers it feeds and how well they are spread over it, and the ways to reshape or remove it. */
-function FieldCard({ state, field }: { state: GameState; field: Building }) {
+const LOST: Record<DrawnKind, string> = { field: 'Its crops are lost.', vineyard: 'Its vines are lost.', orchard: 'Its trees are lost.', reedBed: 'Its reeds are lost.' };
+
+/** A drawn plot's size, the workers it takes and how well they are spread over it, and the ways to reshape or remove it. */
+function FieldCard({ state, field, kind }: { state: GameState; field: Building; kind: DrawnKind }) {
   const game = useGame();
   const { setTool, select, notify } = useUi();
   const [asking, setAsking] = useState(false);
   // Selecting another field starts the question over.
   useEffect(() => setAsking(false), [field.id]);
-  const farmers = state.villagers.filter((v) => v.job === 'farmer' && sharedPlace(state, v, 'farmer', 'field')?.building.id === field.id).length;
-  const used = Math.round(Math.min(1, (farmers * AREA_PER_FARMER) / fieldArea(field)) * 100);
+  const job = DRAWN_JOBS[kind];
+  const name = DRAWN_NAMES[kind];
+  const hands = state.villagers.filter((v) => v.job === job && sharedPlace(state, v, job, kind)?.building.id === field.id).length;
+  const used = Math.round(Math.min(1, (hands * areaPerWorker(kind)) / fieldArea(field)) * 100);
   const take = (mode: 'add' | 'cut') => {
-    setTool(fieldTool(mode));
+    setTool(fieldTool(mode, kind));
     select(null);
   };
   return (
@@ -321,7 +327,7 @@ function FieldCard({ state, field }: { state: GameState; field: Building }) {
       <p className="facts">{fieldMetres(field)} m²</p>
       {field.done && (
         <p>
-          {farmers} of {fieldPlaces(field)} {fieldPlaces(field) === 1 ? 'farmer' : 'farmers'} · {used}% of the land worked
+          {hands} of {workersText(kind, fieldPlaces(field))} · {used}% of the land worked
         </p>
       )}
       <p>
@@ -333,8 +339,10 @@ function FieldCard({ state, field }: { state: GameState; field: Building }) {
         </button>
       </p>
       {asking ? (
-        <div className="save-confirm" role="group" aria-label="Remove field" onKeyDown={(e) => e.key === 'Escape' && setAsking(false)}>
-          <p>Remove this whole field? Its crops are lost.</p>
+        <div className="save-confirm" role="group" aria-label={`Remove ${name}`} onKeyDown={(e) => e.key === 'Escape' && setAsking(false)}>
+          <p>
+            Remove this whole {name}? {LOST[kind]}
+          </p>
           <button type="button" autoFocus onClick={() => setAsking(false)}>
             Keep it
           </button>
@@ -352,7 +360,7 @@ function FieldCard({ state, field }: { state: GameState; field: Building }) {
       ) : (
         <p>
           <button className="small" onClick={() => setAsking(true)}>
-            Remove field
+            Remove {name}
           </button>
         </p>
       )}

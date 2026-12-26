@@ -108,7 +108,7 @@ function shoot(): THREE.BufferGeometry {
 }
 
 /** How high the ground is at a point of the field's own frame, above the field's own height. */
-type Ground = (x: number, z: number) => number;
+export type Ground = (x: number, z: number) => number;
 
 const level: Ground = () => 0;
 
@@ -320,13 +320,56 @@ function drawnSoil({ x, z, lift, shade, index }: SoilLayout, season: Season, gro
 }
 
 /** Where a plant stands, and the numbers that make it unlike the next. */
-interface Plant {
+export interface Plant {
   x: number;
   z: number;
   /** World coordinates along and across the furrows, for patches of growth. */
   wx: number;
   wz: number;
   rand: (n: number) => number;
+}
+
+/** Ever looser ways of fitting a lattice in: a shape too narrow for the first is tried finer and nearer its edges. */
+const FITS = [[1, 1], [0.5, 0.3], [0.25, 0]] as const;
+
+/**
+ * Spots for planting a drawn plot, in rows along its furrows `dv` apart and `du` apart in a row, `margin` in from the
+ * edge; at most about `max`, a larger plot being planted thinner. Seeded from the shared frame (`wx`, `wz`), so what
+ * stands stays put when the plot is extended or cut.
+ */
+export function plotSpots(b: Building, du: number, dv: number, margin: number, max: number): Plant[] {
+  const frame = layoutOf(b).frame;
+  const edges = edgeList(frame.rings);
+  const xs = frame.rings[0].map((p) => p[0]);
+  const zs = frame.rings[0].map((p) => p[1]);
+  const thin = Math.max(1, Math.sqrt(shapeArea(frame.rings) / (du * dv * max)));
+  const out: Plant[] = [];
+  for (const [finer, inner] of FITS) {
+    const [su, sv, m] = [du * thin * finer, dv * thin * finer, margin * inner];
+    for (let j = Math.floor((Math.min(...zs) + frame.v) / sv); j * sv <= Math.max(...zs) + frame.v; j++)
+      for (let i = Math.floor((Math.min(...xs) + frame.u) / su); i * su <= Math.max(...xs) + frame.u; i++) {
+        const wx = (i + 0.5) * su;
+        const wz = (j + 0.5) * sv;
+        const x = wx - frame.u;
+        const z = wz - frame.v;
+        if (edgeSigned(edges, x, z, margin + 0.01) <= -m) out.push({ x, z, wx, wz, rand: (n) => hash2(i, j, n) });
+      }
+    if (out.length) break;
+  }
+  return out;
+}
+
+/** The ground of a drawn plot in one colour, laid and ridged as a field's soil is. */
+export function plotGround(b: Building, colour: string, ground: Ground): THREE.Mesh {
+  const layout = layoutOf(b);
+  const soil = drawnSoil((layout.soil ??= soilLayout(layout.frame)), 'summer', ground);
+  const c = new THREE.Color(colour);
+  const at = soil.attributes.color as THREE.BufferAttribute;
+  for (let i = 0; i < at.count; i++) at.setXYZ(i, c.r, c.g, c.b);
+  const mesh = new THREE.Mesh(soil, mat('#ffffff', { vertex: true }));
+  mesh.receiveShadow = true;
+  mesh.userData.ownGeometry = true;
+  return mesh;
 }
 
 /** The plants of a square field: two or three side by side in every row, so the rows look full. */

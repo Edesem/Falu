@@ -1,4 +1,6 @@
 import { plotUnbuilt } from '../sim/sites';
+import { fieldPlaces } from '../sim/fieldShape';
+import { slotPoint } from '../sim/slots';
 import * as THREE from 'three';
 import balance from '../sim/balance.json';
 import { buildingObb, constructionStage } from '../sim/building';
@@ -15,7 +17,7 @@ import { embroideredGoods } from './embroideredGoods';
 import { stitches } from './figureParts';
 import { houseStyleFor, type Home, type HouseStyle } from './houseStyles';
 import { DECOR_LOOKS, VINE_EARTH, VINE_LEAVES } from './looks';
-import { field } from './crops';
+import { field, plotGround, plotSpots, type Ground } from './crops';
 import { carverWorkshop, fishPond, saltWorks, still } from './productBuildings';
 import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
@@ -885,6 +887,100 @@ function orchard(g: THREE.Group, b: Building, look: BuildingLook, fill: number):
   }
 }
 
+/** Many of one shape, each at its own place (and, given an angle, leaning). */
+function many(parent: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material, at: [number, number, number, number?][]): void {
+  if (!at.length) return;
+  const inst = new THREE.InstancedMesh(geometry, material, at.length);
+  const m = new THREE.Matrix4();
+  at.forEach(([x, y, z, lean = 0], i) => inst.setMatrixAt(i, m.makeRotationZ(lean).setPosition(x, y, z)));
+  inst.castShadow = true;
+  inst.receiveShadow = true;
+  parent.add(inst);
+}
+
+/** A vineyard drawn in any shape: rows of vines along its longest side. */
+function drawnVineyard(g: THREE.Group, b: Building, look: BuildingLook, fill: number, ground: Ground): void {
+  const vines = new THREE.Group();
+  vines.name = 'vines';
+  g.add(vines);
+  const spots = plotSpots(b, 0.32, 0.45, 0.12, 2400);
+  const planted = spots.slice(0, Math.ceil(spots.length * fill));
+  const stakeH = look.young ? 0.16 : 0.26;
+  const leaf = VINE_LEAVES[look.season];
+  many(g, box(0.34, 0.01, 0.16), mat(VINE_EARTH[look.season]), planted.map(({ x, z }) => [x, ground(x, z) + 0.008, z]));
+  many(vines, box(0.016, stakeH, 0.016), mat('#7a5a38'), planted.map(({ x, z }) => [x, ground(x, z) + stakeH / 2, z]));
+  if (!look.young) many(vines, box(0.2, 0.008, 0.008), mat('#6b5238'), planted.map(({ x, z }) => [x, ground(x, z) + stakeH * 0.8, z]));
+  if (!leaf) return;
+  const r = look.young ? 0.04 : 0.085;
+  many(vines, geo(`vine${r}`, () => new THREE.IcosahedronGeometry(r, 0)), mat(leaf, { rough: 0.9 }), planted.map(({ x, z }) => [x, ground(x, z) + stakeH - r * 0.6, z]));
+  if (!look.young && look.season === 'autumn')
+    many(vines, geo('grapes', () => new THREE.IcosahedronGeometry(0.038, 0)), mat('#5b2a5e', { rough: 0.6 }), planted.map(({ x, z }) => [x + 0.06, ground(x, z) + stakeH - 0.14, z - 0.04]));
+}
+
+/** An orchard drawn in any shape: trees in rows, a spot left clear where each grower stands. */
+function drawnOrchard(g: THREE.Group, b: Building, look: BuildingLook, fill: number, ground: Ground): void {
+  const trees = new THREE.Group();
+  trees.name = 'trees';
+  g.add(trees);
+  const [c, s] = [Math.cos(b.rot), Math.sin(b.rot)];
+  // Only the first few: finding every spot of a great orchard takes far too long.
+  const stands = Array.from({ length: Math.min(fieldPlaces(b), 16) }, (_, i) => {
+    const [x, y] = slotPoint(b, i);
+    return [(x - b.x) * c + (y - b.y) * s, (y - b.y) * c - (x - b.x) * s];
+  });
+  const all = plotSpots(b, 0.9, 0.9, 0.2, 700);
+  const clear = all.filter((p) => stands.every(([x, z]) => Math.hypot(p.x - x, p.z - z) > 0.25));
+  const spots = clear.length ? clear : all;
+  const planted = spots.slice(0, Math.ceil(spots.length * fill));
+  const trunk = look.young ? 0.14 : 0.28;
+  const r = look.young ? 0.11 : 0.27;
+  const leaf = look.season === 'autumn' ? '#8f8a2e' : look.season === 'spring' ? '#6f9e42' : '#4f8a34';
+  many(trees, cyl(0.025, 0.035, trunk, 6), mat('#6b4a30'), planted.map(({ x, z }) => [x, ground(x, z) + trunk / 2, z]));
+  if (look.season === 'winter') {
+    for (const lean of [-0.6, 0.6]) many(trees, box(0.014, r, 0.014), mat('#6b4a30'), planted.map(({ x, z }) => [x - lean * r * 0.3, ground(x, z) + trunk + r * 0.3, z, lean]));
+    return;
+  }
+  const crown = (x: number, z: number) => ground(x, z) + trunk + r * 0.7;
+  many(trees, geo(`crown${r}`, () => new THREE.IcosahedronGeometry(r, 1)), mat(leaf, { rough: 0.9 }), planted.map(({ x, z }) => [x, crown(x, z), z]));
+  if (look.young) return;
+  const dots = [[0.9, 0, 0.1], [-0.7, -0.4, 0.5], [0, -0.3, -0.95], [-0.5, 0.5, -0.6], [0.3, 0.9, 0.2], [0.3, 0.2, 0.92]];
+  const spring = look.season === 'spring';
+  // Blossom in spring; apples and plums, tree about, the rest of the warm year.
+  for (const odd of [0, 1]) {
+    const at = planted.filter((_, i) => i % 2 === odd).flatMap(({ x, z }) => dots.map(([dx, dy, dz]): [number, number, number] => [x + dx * r, crown(x, z) + dy * r, z + dz * r]));
+    many(trees, geo('orchardFruit', () => new THREE.IcosahedronGeometry(0.035, 0)), mat(spring ? '#f3e6e8' : odd ? '#c0392b' : '#6b2d6e', { rough: 0.6 }), at);
+  }
+}
+
+/** A reed bed drawn in any shape: wet ground thick with reeds. */
+function drawnReedBed(g: THREE.Group, b: Building, look: BuildingLook, fill: number, ground: Ground): void {
+  const winter = look.season === 'winter';
+  g.add(plotGround(b, winter ? '#cfe0ea' : '#4f6b4a', ground));
+  const reeds = new THREE.Group();
+  reeds.name = 'reeds';
+  g.add(reeds);
+  const spots = plotSpots(b, 0.17, 0.17, 0.08, 9000);
+  const planted = spots.slice(0, Math.ceil(spots.length * fill));
+  if (!planted.length) return;
+  const color = winter ? '#cdb98a' : look.season === 'autumn' ? '#b9a05a' : '#6f9a45';
+  const blades = new THREE.InstancedMesh(geo('reed', () => new THREE.ConeGeometry(1, 1, 4)), mat(color, { flat: true }), planted.length);
+  const tips: [number, number, number][] = [];
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  planted.forEach(({ x, z, rand }, i) => {
+    const h = 0.35 + rand(3) * 0.3;
+    const [px, pz] = [x + (rand(1) - 0.5) * 0.12, z + (rand(2) - 0.5) * 0.12];
+    q.setFromEuler(e.set((rand(4) - 0.5) * 0.25, 0, (rand(5) - 0.5) * 0.25));
+    blades.setMatrixAt(i, m.compose(new THREE.Vector3(px, ground(px, pz) + h / 2, pz), q, new THREE.Vector3(0.018, h, 0.018)));
+    if (rand(6) < 0.25 && !winter) tips.push([px, ground(px, pz) + h * 0.82, pz]);
+  });
+  blades.castShadow = true;
+  blades.receiveShadow = true;
+  reeds.add(blades);
+  many(reeds, geo('cattailTip', () => new THREE.CapsuleGeometry(0.012, 0.036, 2, 6)), mat('#6b4426'), tips);
+}
+
 /** The press house: a low stone house over its cellar, with a wine press and barrels outside. */
 function pressHouse(g: THREE.Group, look: BuildingLook): void {
   const hw = 0.27;
@@ -1269,10 +1365,19 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
     }
     // A picture of a field (the ghost, the build menu) stands on no ground of its own.
     if (b.kind === 'field') field(g, b, look.season, fill, b.id < 0 ? undefined : ground);
-    else if (b.kind === 'reedBed') reedBed(g, b, look, fill);
+    else if (b.kind === 'reedBed') {
+      if (b.shape) drawnReedBed(g, b, look, fill, ground);
+      else reedBed(g, b, look, fill);
+    }
     else if (b.kind === 'clayPit') clayPit(g, look, fill);
-    else if (b.kind === 'vineyard') vineyard(g, b, look, fill);
-    else if (b.kind === 'orchard') orchard(g, b, look, fill);
+    else if (b.kind === 'vineyard') {
+      if (b.shape) drawnVineyard(g, b, look, fill, ground);
+      else vineyard(g, b, look, fill);
+    }
+    else if (b.kind === 'orchard') {
+      if (b.shape) drawnOrchard(g, b, look, fill, ground);
+      else orchard(g, b, look, fill);
+    }
     else if (b.kind === 'fishPond') fishPond(g, b, look, fill);
     else green(g, b, look);
     return g;
